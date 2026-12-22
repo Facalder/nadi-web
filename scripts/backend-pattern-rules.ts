@@ -2,6 +2,7 @@ import type { FileAstFacts } from './backend-ast-facts'
 import type { RuleViolation } from './complexity-rules'
 
 const ENV_ALLOWLIST = new Set(['src/server/env.ts', 'src/shared/env.ts', 'src/instrumentation.ts'])
+const HARD_DELETE_REPOS = new Set(['trash', 'session', 'auth', 'verification'])
 
 function checkGlobalServerRules(facts: FileAstFacts): RuleViolation[] {
   const violations: RuleViolation[] = []
@@ -94,6 +95,125 @@ function checkGlobalServerRules(facts: FileAstFacts): RuleViolation[] {
   return violations
 }
 
+function checkTypesLayer(facts: FileAstFacts): RuleViolation[] {
+  const violations: RuleViolation[] = []
+  for (const imp of facts.imports) {
+    if (!imp.isTypeOnly && imp.specifier !== 'server-only') {
+      violations.push({
+        file: facts.file,
+        line: imp.line,
+        rule: 'backend-types-pure',
+        message: '*.types.ts hanya boleh memakai import type (selain server-only)'
+      })
+    }
+  }
+  for (const exp of facts.nonTypeExports) {
+    violations.push({
+      file: facts.file,
+      line: exp.line,
+      rule: 'backend-types-pure',
+      message: '*.types.ts hanya boleh mengekspor type/interface'
+    })
+  }
+  return violations
+}
+
+function checkControllerLayer(facts: FileAstFacts): RuleViolation[] {
+  const violations: RuleViolation[] = []
+  for (const imp of facts.imports) {
+    if (
+      imp.specifier.startsWith('drizzle-orm') ||
+      imp.specifier.startsWith('@/server/db') ||
+      imp.specifier.startsWith('@/server/cache') ||
+      imp.specifier.startsWith('@/server/storage') ||
+      imp.specifier.endsWith('.repository')
+    ) {
+      violations.push({
+        file: facts.file,
+        line: imp.line,
+        rule: 'controller-layer',
+        message: `Controller dilarang mengimpor ${imp.specifier}`
+      })
+    }
+  }
+  for (const call of facts.calls) {
+    if (call.callee === 'c.req' && call.propertyName === 'json') {
+      violations.push({
+        file: facts.file,
+        line: call.line,
+        rule: 'controller-zvalidator',
+        message: 'Controller wajib memakai zValidator, dilarang c.req.json() mentah'
+      })
+    }
+    if (call.callee === 'zValidator' && call.argCount < 3) {
+      violations.push({
+        file: facts.file,
+        line: call.line,
+        rule: 'controller-zvalidator-hook',
+        message: 'zValidator wajib menyertakan zodValidationHook sebagai argumen ke-3'
+      })
+    }
+  }
+  return violations
+}
+
+function checkServiceLayer(facts: FileAstFacts, moduleName: string): RuleViolation[] {
+  const violations: RuleViolation[] = []
+  for (const imp of facts.imports) {
+    if (imp.specifier === 'hono' || imp.specifier.startsWith('hono/')) {
+      violations.push({
+        file: facts.file,
+        line: imp.line,
+        rule: 'service-framework-agnostic',
+        message: 'Service harus framework-agnostic dan dilarang mengimpor hono'
+      })
+    }
+    const isOwnRepo = imp.specifier === `./${moduleName}.repository`
+    if (imp.specifier.endsWith('.repository') && !isOwnRepo) {
+      violations.push({
+        file: facts.file,
+        line: imp.line,
+        rule: 'service-no-cross-repo',
+        message: `Service dilarang mengimpor repository modul lain: ${imp.specifier}`
+      })
+    }
+  }
+  return violations
+}
+
+function checkRepositoryLayer(facts: FileAstFacts, moduleName: string): RuleViolation[] {
+  const violations: RuleViolation[] = []
+  for (const imp of facts.imports) {
+    if (
+      imp.specifier === 'hono' ||
+      imp.specifier.startsWith('@/server/cache') ||
+      imp.specifier.endsWith('.service') ||
+      imp.specifier.endsWith('.controller')
+    ) {
+      violations.push({
+        file: facts.file,
+        line: imp.line,
+        rule: 'repository-layer',
+        message: `Repository dilarang mengimpor ${imp.specifier}`
+      })
+    }
+  }
+  if (!HARD_DELETE_REPOS.has(moduleName)) {
+    for (const call of facts.calls) {
+      if (call.propertyName === 'delete' && (call.callee === 'db' || call.callee.endsWith('.db'))) {
+        violations.push({
+          file: facts.file,
+          line: call.line,
+          rule: 'soft-delete-to-trash',
+          message:
+            'Dilarang hard-delete via db.delete(); gunakan soft-delete ke tabel trash via db.batch()'
+        })
+      }
+    }
+  }
+  return violations
+}
+
 function checkBackendModuleLayer(facts: FileAstFacts): RuleViolation[] {
   const match =
     /^src\/server\/modules\/([^/]+)\/\1\.(controller|service|repository|types)\.ts$/.exec(
@@ -103,6 +223,7 @@ function checkBackendModuleLayer(facts: FileAstFacts): RuleViolation[] {
     return []
   }
 
+  const moduleName = match[1]
   const role = match[2]
   const violations: RuleViolation[] = []
 
@@ -117,88 +238,29 @@ function checkBackendModuleLayer(facts: FileAstFacts): RuleViolation[] {
     }
   }
 
+  if (role === 'controller' || role === 'service') {
+    for (const ctor of facts.newClassNames) {
+      if (ctor.name === 'Error') {
+        violations.push({
+          file: facts.file,
+          line: ctor.line,
+          rule: 'use-app-error',
+          message: 'Gunakan subclass AppError dari @/server/api/errors, dilarang new Error()'
+        })
+      }
+    }
+  }
+
   if (role === 'types') {
-    for (const imp of facts.imports) {
-      if (!imp.isTypeOnly && imp.specifier !== 'server-only') {
-        violations.push({
-          file: facts.file,
-          line: imp.line,
-          rule: 'backend-types-pure',
-          message: '*.types.ts hanya boleh memakai import type (selain server-only)'
-        })
-      }
-    }
-    for (const exp of facts.nonTypeExports) {
-      violations.push({
-        file: facts.file,
-        line: exp.line,
-        rule: 'backend-types-pure',
-        message: '*.types.ts hanya boleh mengekspor type/interface'
-      })
-    }
-    return violations
+    return [...violations, ...checkTypesLayer(facts)]
   }
-
   if (role === 'controller') {
-    for (const imp of facts.imports) {
-      if (
-        imp.specifier.startsWith('drizzle-orm') ||
-        imp.specifier.startsWith('@/server/db') ||
-        imp.specifier.endsWith('.repository')
-      ) {
-        violations.push({
-          file: facts.file,
-          line: imp.line,
-          rule: 'controller-layer',
-          message: `Controller dilarang mengimpor ${imp.specifier}`
-        })
-      }
-    }
-    for (const call of facts.calls) {
-      if (call.callee === 'c.req' && call.propertyName === 'json') {
-        violations.push({
-          file: facts.file,
-          line: call.line,
-          rule: 'controller-zvalidator',
-          message: 'Controller wajib memakai zValidator, dilarang c.req.json() mentah'
-        })
-      }
-    }
-    return violations
+    return [...violations, ...checkControllerLayer(facts)]
   }
-
   if (role === 'service') {
-    for (const imp of facts.imports) {
-      if (imp.specifier === 'hono' || imp.specifier.startsWith('hono/')) {
-        violations.push({
-          file: facts.file,
-          line: imp.line,
-          rule: 'service-framework-agnostic',
-          message: 'Service harus framework-agnostic dan dilarang mengimpor hono'
-        })
-      }
-    }
-    return violations
+    return [...violations, ...checkServiceLayer(facts, moduleName)]
   }
-
-  if (role === 'repository') {
-    for (const imp of facts.imports) {
-      if (
-        imp.specifier === 'hono' ||
-        imp.specifier.endsWith('.service') ||
-        imp.specifier.endsWith('.controller')
-      ) {
-        violations.push({
-          file: facts.file,
-          line: imp.line,
-          rule: 'repository-layer',
-          message: `Repository dilarang mengimpor ${imp.specifier}`
-        })
-      }
-    }
-  }
-
-  return violations
+  return [...violations, ...checkRepositoryLayer(facts, moduleName)]
 }
 
 export function checkBackendRules(facts: FileAstFacts): RuleViolation[] {

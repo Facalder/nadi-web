@@ -4,7 +4,10 @@ import ts from 'typescript'
 import { extractAstFacts } from './backend-ast-facts'
 import { checkBackendRules } from './backend-pattern-rules'
 import {
+  checkDirectoryDepth,
+  checkFunctionLength,
   checkIfDepth,
+  checkKebabCaseFilename,
   checkLineCount,
   checkZeroComments,
   type RuleViolation
@@ -64,9 +67,12 @@ function analyzeFile(rootDir: string, relFile: string): RuleViolation[] {
   const facts = extractAstFacts(relFile, sourceFile)
 
   return [
+    ...checkDirectoryDepth(relFile),
+    ...checkKebabCaseFilename(relFile),
     ...checkLineCount(relFile, sourceText),
     ...checkZeroComments(relFile, sourceText, sourceFile),
     ...checkIfDepth(relFile, sourceFile),
+    ...checkFunctionLength(relFile, sourceFile),
     ...checkBackendRules(facts),
     ...checkFrontendRules(facts),
     ...checkFrontendA11yRules(relFile, sourceFile)

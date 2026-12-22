@@ -8,6 +8,9 @@ const isProduction = process.env.NODE_ENV === 'production'
 const hstsMaxAge = Number(process.env.SECURITY_HSTS_MAX_AGE ?? '31536000')
 
 const nextConfig: NextConfig = {
+  images: {
+    formats: ['image/avif', 'image/webp']
+  },
   async headers() {
     return [
       {

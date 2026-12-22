@@ -3,6 +3,23 @@ import type { RuleViolation } from './complexity-rules'
 
 const FORM_CONTROL_TAGS = new Set(['Input', 'Textarea', 'input', 'textarea'])
 
+const FORBIDDEN_HTML_TAGS = new Map<string, { rule: string; message: string }>([
+  [
+    'hr',
+    {
+      rule: 'no-hr-tag',
+      message: 'Dilarang <hr>; gunakan whitespace, kontras permukaan, atau Separator'
+    }
+  ],
+  [
+    'img',
+    {
+      rule: 'no-img-element',
+      message: 'Dilarang <img>; gunakan Image resmi dari next/image'
+    }
+  ]
+])
+
 function getAttr(attrs: ts.JsxAttributes, name: string): ts.JsxAttribute | undefined {
   for (const prop of attrs.properties) {
     if (ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === name) {
@@ -100,10 +117,62 @@ function checkSelectStructure(
   return violations
 }
 
+function collectPhosphorIconImports(sourceFile: ts.SourceFile): Set<string> {
+  const icons = new Set<string>()
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) {
+      continue
+    }
+    if (stmt.moduleSpecifier.text !== '@phosphor-icons/react') {
+      continue
+    }
+    const namedBindings = stmt.importClause?.namedBindings
+    if (!namedBindings || !ts.isNamedImports(namedBindings)) {
+      continue
+    }
+    for (const element of namedBindings.elements) {
+      if (element.name.text.endsWith('Icon')) {
+        icons.add(element.name.text)
+      }
+    }
+  }
+  return icons
+}
+
+function checkPhosphorIconA11y(
+  file: string,
+  tagName: string,
+  attrs: ts.JsxAttributes,
+  line: number,
+  phosphorIcons: Set<string>
+): RuleViolation[] {
+  const isEnforcedScope =
+    file.startsWith('src/features/') ||
+    file.startsWith('src/components/layout/') ||
+    file.startsWith('src/app/')
+  if (!isEnforcedScope || !phosphorIcons.has(tagName)) {
+    return []
+  }
+  const hasAriaHidden = Boolean(getAttr(attrs, 'aria-hidden'))
+  const hasAriaLabel = Boolean(getAttr(attrs, 'aria-label') || getAttr(attrs, 'aria-labelledby'))
+  if (hasAriaHidden || hasAriaLabel) {
+    return []
+  }
+  return [
+    {
+      file,
+      line,
+      rule: 'a11y-phosphor-aria-hidden',
+      message: `Ikon dekoratif ${tagName} wajib memiliki aria-hidden="true" atau aria-label`
+    }
+  ]
+}
+
 export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
   if (!file.endsWith('.tsx')) {
     return []
   }
+  const phosphorIcons = collectPhosphorIconImports(sourceFile)
   const violations: RuleViolation[] = []
 
   function visit(node: ts.Node): void {
@@ -140,15 +209,17 @@ export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile):
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       const tagName = node.tagName.getText(sourceFile)
       const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
-      if (tagName === 'hr') {
+      const forbiddenTag = FORBIDDEN_HTML_TAGS.get(tagName)
+      if (forbiddenTag) {
         violations.push({
           file,
           line,
-          rule: 'no-hr-tag',
-          message: 'Dilarang <hr>; gunakan whitespace, kontras permukaan, atau Separator'
+          rule: forbiddenTag.rule,
+          message: forbiddenTag.message
         })
       }
       violations.push(...checkFormControlAttrs(file, tagName, node.attributes, line))
+      violations.push(...checkPhosphorIconA11y(file, tagName, node.attributes, line, phosphorIcons))
     }
 
     if (ts.isJsxElement(node)) {

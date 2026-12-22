@@ -1,3 +1,4 @@
+import path from 'node:path'
 import ts from 'typescript'
 
 export type RuleViolation = {
@@ -8,7 +9,11 @@ export type RuleViolation = {
 }
 
 const MAX_LOC = 300
+const MAX_FN_LOC = 120
 const MAX_IF_DEPTH = 4
+const MAX_DIR_DEPTH = 4
+const DEPTH_EXEMPT_PREFIXES = ['src/app/']
+const KEBAB_SEGMENT_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export function checkLineCount(file: string, sourceText: string): RuleViolation[] {
   const lines = sourceText.split(/\r?\n/)
@@ -21,6 +26,47 @@ export function checkLineCount(file: string, sourceText: string): RuleViolation[
       line: MAX_LOC + 1,
       rule: 'max-loc',
       message: `File melebihi batas ${MAX_LOC} baris (${lines.length} baris)`
+    }
+  ]
+}
+
+export function checkDirectoryDepth(file: string): RuleViolation[] {
+  if (DEPTH_EXEMPT_PREFIXES.some((prefix) => file.startsWith(prefix))) {
+    return []
+  }
+  const dirDepth = file.split('/').length - 1
+  if (dirDepth <= MAX_DIR_DEPTH) {
+    return []
+  }
+  return [
+    {
+      file,
+      line: 1,
+      rule: 'max-dir-depth',
+      message: `Kedalaman direktori melebihi batas ${MAX_DIR_DEPTH} segmen (${dirDepth})`
+    }
+  ]
+}
+
+export function checkKebabCaseFilename(file: string): RuleViolation[] {
+  if (!file.includes('/') || file.startsWith('src/app/')) {
+    return []
+  }
+  const baseName = path.posix.basename(file)
+  const segments = baseName.split('.')
+  if (segments.length < 2) {
+    return []
+  }
+  const stem = segments[0]
+  if (KEBAB_SEGMENT_RE.test(stem)) {
+    return []
+  }
+  return [
+    {
+      file,
+      line: 1,
+      rule: 'kebab-case-filename',
+      message: `Nama file wajib kebab-case: ${baseName}`
     }
   ]
 }
@@ -100,5 +146,33 @@ function walkIfDepth(
 export function checkIfDepth(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
   const violations: RuleViolation[] = []
   walkIfDepth(sourceFile, 0, sourceFile, file, violations)
+  return violations
+}
+
+export function checkFunctionLength(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
+  const violations: RuleViolation[] = []
+
+  function visit(node: ts.Node): void {
+    if (
+      ts.isFunctionDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isArrowFunction(node)
+    ) {
+      const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line
+      const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd()).line
+      const span = end - start + 1
+      if (span > MAX_FN_LOC) {
+        violations.push({
+          file,
+          line: start + 1,
+          rule: 'max-fn-loc',
+          message: `Fungsi melebihi batas ${MAX_FN_LOC} baris (${span} baris)`
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
   return violations
 }

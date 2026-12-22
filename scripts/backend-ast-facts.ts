@@ -9,6 +9,7 @@ export type ImportFact = {
 export type CallFact = {
   callee: string
   propertyName: string
+  argCount: number
   line: number
 }
 
@@ -16,6 +17,7 @@ export type FileAstFacts = {
   file: string
   imports: ImportFact[]
   calls: CallFact[]
+  newClassNames: Array<{ name: string; line: number }>
   directives: Array<{ text: string; line: number }>
   hasProcessEnv: Array<{ line: number }>
   firstStatementIsServerOnly: boolean
@@ -68,6 +70,7 @@ function collectNonTypeExport(
 export function extractAstFacts(file: string, sourceFile: ts.SourceFile): FileAstFacts {
   const imports: ImportFact[] = []
   const calls: CallFact[] = []
+  const newClassNames: Array<{ name: string; line: number }> = []
   const directives: Array<{ text: string; line: number }> = []
   const hasProcessEnv: Array<{ line: number }> = []
   const nonTypeExports: Array<{ name: string; line: number }> = []
@@ -98,18 +101,24 @@ export function extractAstFacts(file: string, sourceFile: ts.SourceFile): FileAs
     ) {
       hasProcessEnv.push({ line: getLine(sourceFile, node) })
     }
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
+      newClassNames.push({ name: node.expression.text, line: getLine(sourceFile, node) })
+    }
     if (ts.isCallExpression(node)) {
       const line = getLine(sourceFile, node)
+      const argCount = node.arguments.length
       if (ts.isPropertyAccessExpression(node.expression)) {
         calls.push({
           callee: node.expression.expression.getText(sourceFile),
           propertyName: node.expression.name.text,
+          argCount,
           line
         })
       } else if (ts.isIdentifier(node.expression)) {
         calls.push({
           callee: node.expression.text,
           propertyName: '',
+          argCount,
           line
         })
       }
@@ -123,6 +132,7 @@ export function extractAstFacts(file: string, sourceFile: ts.SourceFile): FileAs
     file,
     imports,
     calls,
+    newClassNames,
     directives,
     hasProcessEnv,
     firstStatementIsServerOnly: checkFirstServerOnly(sourceFile),
