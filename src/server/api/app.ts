@@ -16,6 +16,7 @@ import { createCatalogController } from '@/server/modules/catalog/catalog.contro
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
+import { createImportsController } from '@/server/modules/imports/imports.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
@@ -39,15 +40,19 @@ export function createApiApp() {
   })
   app.use('*', securityHeadersMiddleware())
   app.use('*', requestLoggerMiddleware())
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
-      onError: () => {
-        throw new BadRequestError('Ukuran payload melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
-      }
-    })
-  )
+  const jsonBodyLimit = bodyLimit({
+    maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
+    onError: () => {
+      throw new BadRequestError('Ukuran payload melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
+    }
+  })
+  app.use('*', async (c, next) => {
+    if (c.req.path === `/api/v1${API_ROUTES.IMPORTS}/upload`) {
+      await next()
+      return
+    }
+    return jsonBodyLimit(c, next)
+  })
   app.use('*', csrfProtectionMiddleware())
   app.use('*', apiRateLimitMiddleware())
 
@@ -71,6 +76,7 @@ export function createApiApp() {
     .route(API_ROUTES.CATALOG, createCatalogController())
     .route(API_ROUTES.CUSTOMERS, createCustomersController())
     .route(API_ROUTES.POS, createPosController())
+    .route(API_ROUTES.IMPORTS, createImportsController())
 }
 
 const app = createApiApp()
