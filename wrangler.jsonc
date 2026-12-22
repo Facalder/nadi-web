@@ -1,0 +1,67 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nadi-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nadi-db",
+      "database_id": "e6610a84-9a49-42ab-9958-a357bf24eec7",
+      "migrations_dir": "src/server/db/migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE_KV",
+      "id": "f2771e588f054d598aa4534bd46854d6"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2_BUCKET",
+      "bucket_name": "nadi-bucket"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "nadi-web-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "nadi-web-staging",
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "src/server/db/migrations"
+        }
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "CACHE_KV",
+          "id": "00000000000000000000000000000001"
+        }
+      ]
+    },
+    "production": {
+      "name": "nadi-web-production",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "nadi-web-production",
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "src/server/db/migrations"
+        }
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "CACHE_KV",
+          "id": "00000000000000000000000000000002"
+        }
+      ]
+    }
+  }
+}

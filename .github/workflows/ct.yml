@@ -1,0 +1,31 @@
+name: CT
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  continuous-testing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: cp .env.example .env
+      - name: Audit keamanan dependensi
+        run: bun audit --audit-level=high
+      - name: Unit & Integration tests dengan coverage
+        run: bun run test:unit -- --coverage && bun run test:integration
+      - name: Pasang browser Playwright
+        run: bunx playwright install chromium --with-deps
+      - name: Jalankan E2E Playwright
+        run: bun run test:e2e
+      - name: Unggah laporan Playwright jika gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
