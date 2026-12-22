@@ -11,6 +11,7 @@ import { securityHeadersMiddleware } from '@/server/api/middleware/security-head
 import { jsonFail } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
+import { createAdminController } from '@/server/modules/admin/admin.controller'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
@@ -81,6 +82,7 @@ export function createApiApp() {
     .route(API_ROUTES.IMPORTS, createImportsController())
     .route(API_ROUTES.FORECAST, createForecastController())
     .route(API_ROUTES.HITL, createHitlController())
+    .route(API_ROUTES.ADMIN, createAdminController())
 }
 
 const app = createApiApp()
