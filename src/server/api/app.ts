@@ -17,6 +17,7 @@ import { createCustomersController } from '@/server/modules/customers/customers.
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
+import { createPosController } from '@/server/modules/pos/pos.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
 import { createTrashController } from '@/server/modules/trash/trash.controller'
 import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
@@ -69,6 +70,7 @@ export function createApiApp() {
     .route(API_ROUTES.TRASH, createTrashController())
     .route(API_ROUTES.CATALOG, createCatalogController())
     .route(API_ROUTES.CUSTOMERS, createCustomersController())
+    .route(API_ROUTES.POS, createPosController())
 }
 
 const app = createApiApp()
