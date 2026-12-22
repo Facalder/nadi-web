@@ -1,7 +1,22 @@
 export const ROUTES = {
-  HOME: '/'
+  HOME: '/',
+  LOGIN: '/login',
+  REGISTER: '/register',
+  VERIFY_EMAIL: '/verify-email',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
+  CHANGE_PASSWORD: '/change-password',
+  ONBOARDING: '/onboarding',
+  DASHBOARD: '/dashboard',
+  POS: '/pos',
+  KITCHEN: '/kitchen',
+  ADMIN: '/admin'
 } as const
 
 export const API_ROUTES = {
-  HEALTH: '/health'
+  HEALTH: '/health',
+  AUTH: '/auth',
+  WORKSPACES: '/workspaces',
+  ROLES: '/roles',
+  MEMBERS: '/members'
 } as const

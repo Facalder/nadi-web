@@ -87,8 +87,8 @@ describe('Integrasi Drizzle D1 UUID, Enum & Partial Index di workerd', () => {
       .returning({ id: user.id, role: user.role })
 
     expect(createdUser.id).toMatch(UUID_V4_RE)
-    expect(createdUser.role).toBe('owner')
-    expect(USER_ROLES).toEqual(['super_admin', 'owner', 'manager', 'cashier', 'staff'])
+    expect(createdUser.role).toBe('user')
+    expect(USER_ROLES).toEqual(['super_admin', 'user'])
     expect(WORKSPACE_ROLES).toEqual(['owner', 'manager', 'cashier', 'staff'])
 
     const { userId, workspaceId, productId } = await seedWorkspaceAndProduct(db, 'a')
