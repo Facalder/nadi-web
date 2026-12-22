@@ -1,0 +1,46 @@
+# Standar Frontend, Fetch Client, Media, dan Notifikasi (`nadi-web`)
+
+Dokumen ini melengkapi `docs/design-spec.md` dan `docs/antislop-ai.md` untuk seluruh kode di `src/app/**`, `src/components/**`, `src/features/**`, dan `src/lib/**`.
+
+## 1. Orkestrasi Skills UI
+
+Setiap perubahan antarmuka wajib mengikuti urutan analisis berikut sebelum implementasi:
+
+1. **`design-taste-frontend`:** Menentukan komposisi layout, hierarki tipografi, proporsi whitespace, dan memastikan nol elemen AI slop.
+2. **`modern-web-guidance`:** Menjalankan `search` + `retrieve` untuk memverifikasi pola HTML/CSS modern, aksesibilitas keyboard/ARIA, semantik form/autofill, dialog/popover, dan Core Web Vitals.
+3. **`apple-design`:** Menyetel respons instan pada `pointer-down`, transisi interruptible tanpa `transition-all`, konsistensi spasial, dan dukungan penuh `prefers-reduced-motion`.
+4. **`shadcn` & `tailwind-design-system`:** Memakai primitif `@base-ui/react` (`src/components/ui/*`) dan token CSS di `src/app/css/{color,typography,globals}.css`.
+5. **`ponytail`:** Menulis implementasi paling ringkas tanpa komponen/wrapper spekulatif dan tanpa komentar kode.
+
+## 2. Optimasi API Fetching (Client)
+
+Seluruh komunikasi HTTP klien terpusat di `src/features/<fitur>/api/*.api.ts` melalui `apiClient` (`src/lib/axios.ts`) dan dikonsumsi lewat hook TanStack Query di `src/features/<fitur>/hooks/`.
+
+- **Wajib `AbortSignal`:** Setiap fungsi API menerima `signal?: AbortSignal` dan meneruskannya ke `apiClient`; hook meneruskannya lewat `queryFn: ({ signal }) => fetchFn(params, signal)`.
+- **Smart Retry (`src/lib/query-client.ts`):** Client tidak melakukan retry pada respons `4xx` (`400`, `401`, `403`, `404`, `422`) kecuali `408` dan `429`.
+- **Query Key Factory:** Setiap fitur mendefinisikan object key hierarkis (mis. `all`, `lists()`, `list(normalizedParams)`, `detail(id)`) agar invalidasi pasca-mutasi hanya menargetkan slice terkait atau memperbarui cache langsung via `setQueryData`.
+- **Normalisasi Filter & Anti-Flicker:** Hapus field `undefined` / string kosong dari query params sebelum membentuk `queryKey`; gunakan `debounce >= 250ms` untuk pencarian teks dan `placeholderData: keepPreviousData` pada paginasi.
+- **RSC Hydration:** Untuk data kritis _above-the-fold_, muat data awal di Server Component (`page.tsx`) atau hydrate ke query client guna menghindari waterfall klien.
+
+## 3. Resources Optimization (`next/image`, Fonts, & Cloudflare R2)
+
+- **Gambar (`next/image` Resmi):**
+  - Tag `<img>` mentah dilarang oleh `oxlint` (`nextjs/no-img-element`) dan `bun run check:rules` (`no-img-element`).
+  - Wajib memakai `Image` dari `next/image` dengan format AVIF/WebP aktif di `next.config.ts`.
+  - Wajib menyertakan `alt` deskriptif (`alt=""` untuk gambar dekoratif) serta `width`/`height` eksplisit atau `fill` + `sizes` untuk mencegah CLS. Gunakan `priority` hanya pada gambar LCP utama.
+- **Font Lokal:** Seluruh font memakai bundel `@fontsource/ibm-plex-sans` dan `@fontsource/ibm-plex-mono` lokal; dilarang memuat stylesheet font eksternal saat runtime.
+- **Upload & Penyajian Berkas (`R2_BUCKET`):**
+  - Upload biner tidak melewati batas JSON `512 KiB`, melainkan memakai jalur upload khusus / presigned URL R2 dengan validasi **magic-bytes MIME**, allowlist ekstensi, dan batas ukuran per kategori berkas.
+  - Simpan objek dengan key acak/UUID (bukan nama file mentah pengguna); sajikan berkas unduhan dengan header `Content-Disposition: attachment` dan `X-Content-Type-Options: nosniff` untuk mencegah eksekusi XSS.
+
+## 4. Sistem Notifikasi (Notification Matrix)
+
+Gunakan komponen notifikasi sesuai tingkat urgensi dan konteks interaksi. Dilarang memakai `window.alert()`, `window.confirm()`, atau `window.prompt()`.
+
+| Jenis Notifikasi        | Komponen / Mekanisme                             | Kapan Digunakan                                                                                         | Aturan A11y & UX                                                                                             |
+| :---------------------- | :----------------------------------------------- | :------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------- |
+| **Field Error**         | Pesan error di bawah `Field`                     | Error validasi `422` (`issues` per-field)                                                               | Terhubung via `aria-describedby` dan `aria-invalid="true"`; tidak perlu toast tambahan                       |
+| **Inline Alert**        | `<Alert>` (`role="alert"` / `role="status"`)     | Status atau galat kontekstual di dalam card/form/section                                                | Wajib set `meta: { suppressGlobalErrorToast: true }` pada query/mutation agar tidak terjadi notifikasi ganda |
+| **Toast**               | `sonner` (`showApiErrorToast` / `toast.success`) | Umpan balik singkat hasil mutasi atau galat latar belakang non-blokir                                   | Maksimal 1–2 baris; tidak untuk konfirmasi aksi atau pesan panjang yang wajib dibaca teliti                  |
+| **System Banner**       | Banner persisten di layout                       | Kondisi global (offline, degradasi layanan, sesi segera berakhir)                                       | Jangan auto-dismiss selama kondisi masih berlangsung                                                         |
+| **Confirmation Dialog** | `<AlertDialog>` (`@base-ui/react/alert-dialog`)  | **Wajib** sebelum aksi destruktif (soft-delete ke Trash, purge permanen, revoke akses, buang perubahan) | Label tombol konfirmasi eksplisit (mis. `"Pindahkan ke Sampah"`), fokus awal aman, tombol batal jelas        |

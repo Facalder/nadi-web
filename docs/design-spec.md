@@ -8,6 +8,7 @@
 - **Tipografi:** `IBM Plex Sans` untuk UI/bacaan (tracking adaptif `-0.025em` pada display, `0em` pada body) dan `IBM Plex Mono` dengan `tabular-nums` untuk pengidentifikasi teknis serta metrik.
 - **Ikonografi:** `@phosphor-icons/react` varian `duotone` (ukuran default `18px`), ikon dekoratif wajib `aria-hidden="true"`.
 - **Primitif UI:** `@base-ui/react` (`shadcn` preset `base-nova`) tanpa `@radix-ui/*`, tanpa `<hr>`, dan tanpa `transition-all`.
+- **Media & Gambar:** Wajib memakai komponen resmi `Image` dari `next/image` (dilarang `<img>` mentah), dengan `alt` deskriptif (`alt=""` untuk dekoratif) serta `width`/`height` atau `fill` + `sizes` untuk mencegah CLS.
 
 ## Breakpoint & Responsivitas
 
