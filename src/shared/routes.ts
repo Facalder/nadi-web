@@ -22,5 +22,6 @@ export const API_ROUTES = {
   GOVERNANCE: '/governance',
   TRASH: '/trash',
   CATALOG: '/catalog',
-  CUSTOMERS: '/customers'
+  CUSTOMERS: '/customers',
+  POS: '/pos'
 } as const

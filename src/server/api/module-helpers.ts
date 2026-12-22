@@ -104,3 +104,21 @@ export function slugifyKebab(value: string, fallback: string): string {
 export function computeTrashPurgeDate(now: Date): Date {
   return new Date(now.getTime() + APP_CONSTANTS.TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000)
 }
+
+export function formatBusinessDate(date: Date, timezone = 'Asia/Jakarta'): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date)
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date)
+  }
+}
