@@ -14,6 +14,7 @@ import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
+import { createForecastController } from '@/server/modules/forecast/forecast.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
 import { createImportsController } from '@/server/modules/imports/imports.controller'
@@ -77,6 +78,7 @@ export function createApiApp() {
     .route(API_ROUTES.CUSTOMERS, createCustomersController())
     .route(API_ROUTES.POS, createPosController())
     .route(API_ROUTES.IMPORTS, createImportsController())
+    .route(API_ROUTES.FORECAST, createForecastController())
 }
 
 const app = createApiApp()
