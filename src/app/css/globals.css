@@ -48,9 +48,3 @@
 @utility scroll-contain {
   overscroll-behavior: contain;
 }
-
-@utility zebra-rows {
-  & > *:nth-child(even) {
-    background-color: var(--muted);
-  }
-}

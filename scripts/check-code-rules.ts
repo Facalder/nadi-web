@@ -47,7 +47,7 @@ function collectFiles(rootDir: string): string[] {
   for (const dir of SCAN_DIRS) {
     walk(dir)
   }
-  return results.sort()
+  return results.sort((a, b) => a.localeCompare(b))
 }
 
 function analyzeFile(rootDir: string, relFile: string): RuleViolation[] {
