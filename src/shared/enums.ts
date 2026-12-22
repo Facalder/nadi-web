@@ -203,3 +203,20 @@ export const AUDIT_EVENT_CATEGORIES = [
   'platform'
 ] as const
 export type AuditEventCategory = (typeof AUDIT_EVENT_CATEGORIES)[number]
+
+export const TRASH_ENTITY_TYPES = [
+  'workspace_role',
+  'workspace_member',
+  'product',
+  'supplier',
+  'promo',
+  'purchase_order',
+  'customer',
+  'cashflow_entry',
+  'data_import',
+  'business_calendar_event',
+  'ai_insight',
+  'ai_action_proposal',
+  'customer_message_simulation'
+] as const
+export type TrashEntityType = (typeof TRASH_ENTITY_TYPES)[number]

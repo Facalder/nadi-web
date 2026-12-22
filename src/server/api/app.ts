@@ -12,9 +12,11 @@ import { jsonFail } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
+import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
+import { createTrashController } from '@/server/modules/trash/trash.controller'
 import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { API_ROUTES } from '@/shared/routes'
@@ -61,6 +63,8 @@ export function createApiApp() {
     .route(API_ROUTES.WORKSPACES, createWorkspaceController())
     .route(API_ROUTES.ROLES, createRolesController())
     .route(API_ROUTES.MEMBERS, createMembersController())
+    .route(API_ROUTES.GOVERNANCE, createGovernanceController())
+    .route(API_ROUTES.TRASH, createTrashController())
 }
 
 const app = createApiApp()
