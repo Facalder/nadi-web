@@ -12,6 +12,8 @@ import { jsonFail } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
+import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
+import { createCustomersController } from '@/server/modules/customers/customers.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
@@ -65,6 +67,8 @@ export function createApiApp() {
     .route(API_ROUTES.MEMBERS, createMembersController())
     .route(API_ROUTES.GOVERNANCE, createGovernanceController())
     .route(API_ROUTES.TRASH, createTrashController())
+    .route(API_ROUTES.CATALOG, createCatalogController())
+    .route(API_ROUTES.CUSTOMERS, createCustomersController())
 }
 
 const app = createApiApp()
