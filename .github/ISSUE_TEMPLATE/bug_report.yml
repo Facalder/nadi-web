@@ -1,0 +1,32 @@
+name: Laporan Bug
+description: Laporkan perilaku tak terduga atau regresi non-keamanan pada nadi-web.
+title: 'fix: '
+labels: ['bug']
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan Masalah
+      description: Jelaskan bug yang terjadi secara singkat dan jelas.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah Reproduksi
+      description: Tuliskan langkah minimal untuk mereproduksi masalah pada lingkungan lokal.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Hasil yang Diharapkan vs Aktual
+    validations:
+      required: true
+  - type: checkboxes
+    id: security-confirm
+    attributes:
+      label: Konfirmasi Keamanan
+      options:
+        - label: Laporan ini bukan kerentanan keamanan dan tidak mengandung kredensial/token/PII.
+          required: true

@@ -1,0 +1,19 @@
+name: Permintaan Fitur
+description: Ajukan peningkatan atau modul baru sesuai arsitektur nadi-web.
+title: 'feat: '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah / Kebutuhan
+      description: Mengapa perubahan ini dibutuhkan dan skenario pengguna mana yang terbantu?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan Minimal (Ponytail)
+      description: Jelaskan solusi paling sederhana yang memenuhi kebutuhan tanpa abstraksi berlebih.
+    validations:
+      required: true

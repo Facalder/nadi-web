@@ -8,8 +8,11 @@
     "eqeqeq": "error",
     "no-var": "error",
     "prefer-const": "error",
+    "no-empty": "error",
+    "no-alert": "error",
     "typescript/no-explicit-any": "error",
-    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }]
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "nextjs/no-img-element": "error"
   },
   "ignorePatterns": [
     ".next/**",

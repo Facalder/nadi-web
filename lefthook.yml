@@ -1,6 +1,8 @@
 pre-commit:
   parallel: true
   commands:
+    staged-artifacts:
+      run: bun run scripts/check-staged-artifacts.ts
     format:
       run: bun run format:check
     lint:

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Laporkan Kerentanan Keamanan (Privat)
+    url: https://github.com/calderaly/nadi-web/security/advisories/new
+    about: Jangan laporkan celah keamanan atau kebocoran kredensial di issue publik.
