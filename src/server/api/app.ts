@@ -1,0 +1,59 @@
+import 'server-only'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { requestId } from 'hono/request-id'
+import { BadRequestError } from '@/server/api/errors'
+import { csrfProtectionMiddleware } from '@/server/api/middleware/csrf'
+import { globalErrorHandler } from '@/server/api/middleware/error-handler'
+import { apiRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
+import { requestLoggerMiddleware } from '@/server/api/middleware/request-logger'
+import { securityHeadersMiddleware } from '@/server/api/middleware/security-headers'
+import { jsonFail } from '@/server/api/response'
+import type { AppEnv } from '@/server/api/types'
+import { getRuntimeBindings } from '@/server/cloudflare/context'
+import { createHealthController } from '@/server/modules/health/health.controller'
+import { APP_CONSTANTS } from '@/shared/constants'
+import { API_ROUTES } from '@/shared/routes'
+
+export function createApiApp() {
+  const app = new Hono<AppEnv>().basePath('/api/v1')
+
+  app.use('*', requestId({ headerName: APP_CONSTANTS.REQUEST_ID_HEADER }))
+  app.use('*', async (c, next) => {
+    const runtimeBindings = await getRuntimeBindings()
+    c.set('bindings', {
+      ...runtimeBindings,
+      ...(c.env ?? {})
+    })
+    await next()
+  })
+  app.use('*', securityHeadersMiddleware())
+  app.use('*', requestLoggerMiddleware())
+  app.use(
+    '*',
+    bodyLimit({
+      maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
+      onError: () => {
+        throw new BadRequestError('Ukuran payload melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
+      }
+    })
+  )
+  app.use('*', csrfProtectionMiddleware())
+  app.use('*', apiRateLimitMiddleware())
+
+  app.onError(globalErrorHandler)
+  app.notFound((c) =>
+    jsonFail(c, {
+      status: 404,
+      code: 'ROUTE_NOT_FOUND',
+      message: 'Endpoint API tidak ditemukan'
+    })
+  )
+
+  return app.route(API_ROUTES.HEALTH, createHealthController())
+}
+
+const app = createApiApp()
+
+export type AppType = typeof app
+export default app

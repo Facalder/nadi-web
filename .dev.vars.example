@@ -1,0 +1,5 @@
+APP_NAME="nadi-web"
+LOG_LEVEL="info"
+CACHE_DRIVER="cloudflare-kv"
+AI_GATEWAY_API_KEY="replace-with-vercel-ai-gateway-key"
+AI_MODEL_ID="openai/gpt-4o-mini"

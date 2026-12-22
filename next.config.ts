@@ -1,0 +1,24 @@
+import type { NextConfig } from 'next'
+import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare'
+import { buildSecurityHeaders } from './src/shared/security-headers'
+
+initOpenNextCloudflareForDev()
+
+const isProduction = process.env.NODE_ENV === 'production'
+const hstsMaxAge = Number(process.env.SECURITY_HSTS_MAX_AGE ?? '31536000')
+
+const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: buildSecurityHeaders({
+          isProduction,
+          hstsMaxAge: Number.isFinite(hstsMaxAge) ? hstsMaxAge : 31536000
+        })
+      }
+    ]
+  }
+}
+
+export default nextConfig

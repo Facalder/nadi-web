@@ -1,0 +1,163 @@
+import ts from 'typescript'
+import type { RuleViolation } from './complexity-rules'
+
+const FORM_CONTROL_TAGS = new Set(['Input', 'Textarea', 'input', 'textarea'])
+
+function getAttr(attrs: ts.JsxAttributes, name: string): ts.JsxAttribute | undefined {
+  for (const prop of attrs.properties) {
+    if (ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === name) {
+      return prop
+    }
+  }
+  return undefined
+}
+
+function getStringLiteralAttrValue(attr: ts.JsxAttribute | undefined): string | null {
+  if (!attr?.initializer) {
+    return null
+  }
+  if (ts.isStringLiteral(attr.initializer)) {
+    return attr.initializer.text
+  }
+  if (
+    ts.isJsxExpression(attr.initializer) &&
+    attr.initializer.expression &&
+    ts.isStringLiteral(attr.initializer.expression)
+  ) {
+    return attr.initializer.expression.text
+  }
+  return null
+}
+
+function checkFormControlAttrs(
+  file: string,
+  tagName: string,
+  attrs: ts.JsxAttributes,
+  line: number
+): RuleViolation[] {
+  const isEnforcedScope =
+    file.startsWith('src/features/') || file.startsWith('src/components/layout/')
+  if (!isEnforcedScope || !FORM_CONTROL_TAGS.has(tagName)) {
+    return []
+  }
+
+  const violations: RuleViolation[] = []
+  if (!getAttr(attrs, 'name')) {
+    violations.push({
+      file,
+      line,
+      rule: 'a11y-form-name',
+      message: `${tagName} wajib memiliki prop name`
+    })
+  }
+  if (!getAttr(attrs, 'autoComplete')) {
+    violations.push({
+      file,
+      line,
+      rule: 'a11y-form-autocomplete',
+      message: `${tagName} wajib memiliki prop autoComplete eksplisit`
+    })
+  }
+  const placeholderAttr = getAttr(attrs, 'placeholder')
+  const placeholderVal = getStringLiteralAttrValue(placeholderAttr)
+  if (!placeholderAttr || (placeholderVal !== null && !placeholderVal.endsWith('…'))) {
+    violations.push({
+      file,
+      line,
+      rule: 'a11y-form-placeholder',
+      message: `${tagName} wajib memiliki placeholder berakhiran elipsis tunggal …`
+    })
+  }
+  return violations
+}
+
+function checkSelectStructure(
+  file: string,
+  node: ts.JsxElement,
+  sourceFile: ts.SourceFile
+): RuleViolation[] {
+  const tagName = node.openingElement.tagName.getText(sourceFile)
+  if (tagName !== 'SelectContent') {
+    return []
+  }
+  const violations: RuleViolation[] = []
+  for (const child of node.children) {
+    if (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) {
+      const childTag = ts.isJsxElement(child)
+        ? child.openingElement.tagName.getText(sourceFile)
+        : child.tagName.getText(sourceFile)
+      if (childTag === 'SelectItem') {
+        const line = sourceFile.getLineAndCharacterOfPosition(child.getStart(sourceFile)).line + 1
+        violations.push({
+          file,
+          line,
+          rule: 'a11y-select-group',
+          message: '<SelectItem> di dalam <SelectContent> wajib dibungkus <SelectGroup>'
+        })
+      }
+    }
+  }
+  return violations
+}
+
+export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
+  if (!file.endsWith('.tsx')) {
+    return []
+  }
+  const violations: RuleViolation[] = []
+
+  function visit(node: ts.Node): void {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+      if (node.text.includes('transition-all')) {
+        violations.push({
+          file,
+          line,
+          rule: 'no-transition-all',
+          message: 'Dilarang transition-all; tentukan properti transisi spesifik'
+        })
+      }
+      if (node.text.includes('...')) {
+        violations.push({
+          file,
+          line,
+          rule: 'use-unicode-ellipsis',
+          message: 'Gunakan elipsis tunggal … alih-alih ... ASCII di UI'
+        })
+      }
+    }
+
+    if (ts.isJsxText(node) && node.text.includes('...')) {
+      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+      violations.push({
+        file,
+        line,
+        rule: 'use-unicode-ellipsis',
+        message: 'Gunakan elipsis tunggal … alih-alih ... ASCII di teks JSX'
+      })
+    }
+
+    if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+      const tagName = node.tagName.getText(sourceFile)
+      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+      if (tagName === 'hr') {
+        violations.push({
+          file,
+          line,
+          rule: 'no-hr-tag',
+          message: 'Dilarang <hr>; gunakan whitespace, kontras permukaan, atau Separator'
+        })
+      }
+      violations.push(...checkFormControlAttrs(file, tagName, node.attributes, line))
+    }
+
+    if (ts.isJsxElement(node)) {
+      violations.push(...checkSelectStructure(file, node, sourceFile))
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return violations
+}
