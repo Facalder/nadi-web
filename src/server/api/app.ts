@@ -17,6 +17,7 @@ import { createCustomersController } from '@/server/modules/customers/customers.
 import { createForecastController } from '@/server/modules/forecast/forecast.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
+import { createHitlController } from '@/server/modules/hitl/hitl.controller'
 import { createImportsController } from '@/server/modules/imports/imports.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
@@ -79,6 +80,7 @@ export function createApiApp() {
     .route(API_ROUTES.POS, createPosController())
     .route(API_ROUTES.IMPORTS, createImportsController())
     .route(API_ROUTES.FORECAST, createForecastController())
+    .route(API_ROUTES.HITL, createHitlController())
 }
 
 const app = createApiApp()
