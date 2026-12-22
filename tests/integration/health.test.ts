@@ -94,6 +94,25 @@ describe('Integrasi Hono API + Cloudflare D1 & KV di workerd', () => {
     expect(body.error.code).toBe('FORBIDDEN')
   })
 
+  it('memblokir mutasi dengan cookie yang menghilangkan origin dan sec-fetch-site', async () => {
+    const bindings = cfEnv as unknown as TestBindings
+    const res = await app.request(
+      'http://localhost:3000/api/v1/health',
+      {
+        method: 'POST',
+        headers: {
+          cookie: 'session=dummy'
+        }
+      },
+      bindings
+    )
+
+    expect(res.status).toBe(403)
+    const body = (await res.json()) as { success: boolean; error: { code: string } }
+    expect(body.success).toBe(false)
+    expect(body.error.code).toBe('FORBIDDEN')
+  })
+
   it('mengembalikan 404 terstandar untuk rute tidak dikenal', async () => {
     const bindings = cfEnv as unknown as TestBindings
     const res = await app.request(

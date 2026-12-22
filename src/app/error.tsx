@@ -4,6 +4,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 
 export default function ErrorPage({
+  error,
   reset
 }: {
   error: Error & { digest?: string }
@@ -18,6 +19,11 @@ export default function ErrorPage({
       <p className="type-body text-muted-foreground">
         Terjadi gangguan saat memproses tampilan ini. Muat ulang halaman untuk mencoba kembali.
       </p>
+      {error.digest ? (
+        <p className="type-mono text-xs text-muted-foreground" spellCheck={false} translate="no">
+          Kode referensi: {error.digest}
+        </p>
+      ) : null}
       <Button type="button" size="lg" onClick={() => reset()}>
         Muat Ulang Halaman
       </Button>

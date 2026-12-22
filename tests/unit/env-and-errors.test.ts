@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
 import { toAppError } from '@/server/api/errors'
@@ -91,5 +92,22 @@ describe('toAppError dan normalizeOperationalError', () => {
     )
     expect(serverErr.requestId).toBe('req-500')
     expect(serverErr.message).not.toContain('Detail internal')
+  })
+
+  it('mensanitasi pesan HTTPException 5xx dan mempertahankan issues pada 422', () => {
+    const mappedHttp = toAppError(new HTTPException(500, { message: 'select * from secret_tbl' }))
+    expect(mappedHttp.statusCode).toBe(500)
+    expect(mappedHttp.isOperational).toBe(false)
+    expect(mappedHttp.message).not.toContain('secret_tbl')
+
+    const validationErr = normalizeOperationalError(
+      new ApiClientError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: 'Validasi input gagal',
+        issues: [{ path: 'email', message: 'Email tidak valid' }]
+      })
+    )
+    expect(validationErr.issues).toEqual([{ path: 'email', message: 'Email tidak valid' }])
   })
 })

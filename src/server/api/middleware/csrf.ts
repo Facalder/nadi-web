@@ -26,6 +26,10 @@ export function csrfProtectionMiddleware(): MiddlewareHandler<AppEnv> {
       }
     }
 
+    if (c.req.header('cookie') && !fetchSite && !origin) {
+      throw new ForbiddenError('Header Origin atau Sec-Fetch-Site wajib pada mutasi berbasis sesi')
+    }
+
     await next()
   }
 }

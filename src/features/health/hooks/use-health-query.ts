@@ -8,6 +8,6 @@ export const healthQueryKey = ['system', 'health'] as const
 export function useHealthQuery() {
   return useQuery({
     queryKey: healthQueryKey,
-    queryFn: fetchSystemHealth
+    queryFn: ({ signal }) => fetchSystemHealth(signal)
   })
 }

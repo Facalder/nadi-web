@@ -20,13 +20,28 @@ export function normalizeApiError(error: unknown): ApiClientError {
     return error
   }
   if (error instanceof AxiosError) {
-    const status = error.response?.status ?? 500
-    const body = error.response?.data as ApiErrorResponse | undefined
+    if (error.code === 'ECONNABORTED') {
+      return new ApiClientError({
+        status: 504,
+        code: 'REQUEST_TIMEOUT',
+        message: 'Waktu permintaan ke server habis. Silakan coba lagi.'
+      })
+    }
+    if (!error.response) {
+      return new ApiClientError({
+        status: 503,
+        code: 'NETWORK_ERROR',
+        message: 'Gagal terhubung ke server. Periksa koneksi jaringan Anda.'
+      })
+    }
+    const status = error.response.status
+    const body = error.response.data as ApiErrorResponse | undefined
     return new ApiClientError({
       status,
       code: body?.error?.code ?? 'HTTP_ERROR',
-      message: body?.error?.message ?? error.message ?? 'Permintaan gagal diproses',
-      requestId: body?.meta?.requestId
+      message: body?.error?.message ?? 'Permintaan gagal diproses',
+      requestId: body?.meta?.requestId,
+      issues: body?.error?.issues
     })
   }
   return new ApiClientError({
@@ -43,7 +58,8 @@ export function unwrapApiResponse<T>(response: AxiosResponse<ApiResponse<T>>): T
       status: response.status,
       code: payload.error.code,
       message: payload.error.message,
-      requestId: payload.meta.requestId
+      requestId: payload.meta.requestId,
+      issues: payload.error.issues
     })
   }
   return payload.data

@@ -89,7 +89,9 @@ function collectErrorText(error: unknown): string {
     return String(error ?? '')
   }
   const causeText = error.cause ? collectErrorText(error.cause) : ''
-  return `${error.message} ${causeText}`.trim()
+  const aggregateText =
+    error instanceof AggregateError ? error.errors.map(collectErrorText).join(' ') : ''
+  return `${error.message} ${causeText} ${aggregateText}`.trim()
 }
 
 function mapSqliteError(text: string): AppError | null {
@@ -130,10 +132,14 @@ export function toAppError(error: unknown): AppError {
     )
   }
   if (error instanceof HTTPException) {
+    const isServerError = error.status >= 500
     return new AppError({
-      message: error.message || 'Kesalahan permintaan HTTP',
+      message: isServerError
+        ? 'Terjadi kesalahan internal pada server'
+        : error.message || 'Kesalahan permintaan HTTP',
       statusCode: error.status,
-      code: `HTTP_${error.status}`
+      code: `HTTP_${error.status}`,
+      isOperational: !isServerError
     })
   }
   const sqliteMapped = mapSqliteError(collectErrorText(error))
