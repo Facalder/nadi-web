@@ -18,5 +18,7 @@ export const API_ROUTES = {
   AUTH: '/auth',
   WORKSPACES: '/workspaces',
   ROLES: '/roles',
-  MEMBERS: '/members'
+  MEMBERS: '/members',
+  GOVERNANCE: '/governance',
+  TRASH: '/trash'
 } as const
