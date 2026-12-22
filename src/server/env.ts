@@ -30,6 +30,17 @@ export const serverEnvSchema = z
     TRUST_PROXY_HEADERS: booleanFlagSchema,
     API_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(10000).default(60),
     SECURITY_HSTS_MAX_AGE: z.coerce.number().int().min(0).default(31536000),
+    BETTER_AUTH_SECRET: z.string().default(''),
+    BETTER_AUTH_URL: z.string().default(''),
+    AUTH_SESSION_EXPIRES_IN_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
+    AUTH_SESSION_UPDATE_AGE_SECONDS: z.coerce.number().int().min(60).max(604800).default(86400),
+    AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .min(1, 'EMAIL_FROM wajib diisi')
+      .default('Nadi <noreply@nadi.local>'),
+    RESEND_API_KEY: z.string().default(''),
     AI_GATEWAY_API_KEY: z.string().default(''),
     AI_GATEWAY_BASE_URL: z.string().url().default('https://ai-gateway.vercel.sh/v1/ai'),
     AI_MODEL_ID: z.string().trim().min(1).default('openai/gpt-4o-mini'),
@@ -60,6 +71,37 @@ export const serverEnvSchema = z
         code: z.ZodIssueCode.custom,
         path: ['CACHE_VERSION_TTL_SECONDS'],
         message: 'CACHE_VERSION_TTL_SECONDS harus >= CACHE_DEFAULT_TTL_SECONDS'
+      })
+    }
+    if (
+      env.BETTER_AUTH_URL.trim().length > 0 &&
+      !z.string().url().safeParse(env.BETTER_AUTH_URL.trim()).success
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BETTER_AUTH_URL'],
+        message: 'BETTER_AUTH_URL harus berupa URL valid'
+      })
+    }
+    if (env.AUTH_SESSION_UPDATE_AGE_SECONDS > env.AUTH_SESSION_EXPIRES_IN_SECONDS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AUTH_SESSION_UPDATE_AGE_SECONDS'],
+        message: 'AUTH_SESSION_UPDATE_AGE_SECONDS harus <= AUTH_SESSION_EXPIRES_IN_SECONDS'
+      })
+    }
+    if (env.NODE_ENV === 'production' && env.BETTER_AUTH_SECRET.trim().length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BETTER_AUTH_SECRET'],
+        message: 'BETTER_AUTH_SECRET minimal 32 karakter pada production'
+      })
+    }
+    if (env.NODE_ENV === 'production' && env.RESEND_API_KEY.trim().length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY wajib diisi pada production'
       })
     }
   })

@@ -12,7 +12,7 @@ export const user = sqliteTable(
     email: text('email').notNull().unique(),
     emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
     image: text('image'),
-    role: text('role', { enum: USER_ROLES }).notNull().default('owner'),
+    role: text('role', { enum: USER_ROLES }).notNull().default('user'),
     mustChangePassword: integer('must_change_password', { mode: 'boolean' })
       .notNull()
       .default(false),

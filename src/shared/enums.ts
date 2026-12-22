@@ -1,4 +1,4 @@
-export const USER_ROLES = ['super_admin', 'owner', 'manager', 'cashier', 'staff'] as const
+export const USER_ROLES = ['super_admin', 'user'] as const
 export type UserRole = (typeof USER_ROLES)[number]
 
 export const WORKSPACE_ROLES = ['owner', 'manager', 'cashier', 'staff'] as const

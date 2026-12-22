@@ -11,7 +11,11 @@ import { securityHeadersMiddleware } from '@/server/api/middleware/security-head
 import { jsonFail } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
+import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
+import { createMembersController } from '@/server/modules/members/members.controller'
+import { createRolesController } from '@/server/modules/roles/roles.controller'
+import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { API_ROUTES } from '@/shared/routes'
 
@@ -25,6 +29,7 @@ export function createApiApp() {
       ...runtimeBindings,
       ...(c.env ?? {})
     })
+    c.set('actor', null)
     await next()
   })
   app.use('*', securityHeadersMiddleware())
@@ -50,7 +55,12 @@ export function createApiApp() {
     })
   )
 
-  return app.route(API_ROUTES.HEALTH, createHealthController())
+  return app
+    .route(API_ROUTES.HEALTH, createHealthController())
+    .route(API_ROUTES.AUTH, createAuthController())
+    .route(API_ROUTES.WORKSPACES, createWorkspaceController())
+    .route(API_ROUTES.ROLES, createRolesController())
+    .route(API_ROUTES.MEMBERS, createMembersController())
 }
 
 const app = createApiApp()

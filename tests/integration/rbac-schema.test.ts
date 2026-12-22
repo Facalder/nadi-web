@@ -101,7 +101,7 @@ describe('Integrasi Custom Roles & Provisioning Karyawan Mode B di workerd', () 
         name: 'Sari Barista',
         email: 'sari-modeb@nadi.test',
         emailVerified: true,
-        role: 'staff',
+        role: 'user',
         mustChangePassword: true,
         provisionedBy: ownerId
       }),
@@ -126,7 +126,7 @@ describe('Integrasi Custom Roles & Provisioning Karyawan Mode B di workerd', () 
       .from(user)
       .where(eq(user.id, employeeId))
 
-    expect(employeeRow).toEqual({ role: 'staff', mustChangePassword: true, provisionedBy: ownerId })
+    expect(employeeRow).toEqual({ role: 'user', mustChangePassword: true, provisionedBy: ownerId })
 
     const memberDetail = await db.query.workspaceMembers.findFirst({
       where: and(eq(workspaceMembers.id, memberId), isNull(workspaceMembers.deletedAt)),
@@ -222,7 +222,7 @@ describe('Integrasi Soft-Delete Member & Query Plan di workerd', () => {
         name: 'Budi Kasir',
         email: 'budi-soft@nadi.test',
         emailVerified: true,
-        role: 'staff',
+        role: 'user',
         mustChangePassword: true,
         provisionedBy: ownerId
       }),

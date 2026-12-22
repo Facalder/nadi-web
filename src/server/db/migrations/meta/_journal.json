@@ -15,6 +15,13 @@
       "when": 1797925912535,
       "tag": "0001_custom_roles_and_employee_provisioning",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797935152219,
+      "tag": "0002_user_role_platform_enum",
+      "breakpoints": true
     }
   ]
 }

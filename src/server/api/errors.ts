@@ -43,26 +43,26 @@ export class ValidationError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = 'Autentikasi diperlukan') {
-    super({ message, statusCode: 401, code: 'UNAUTHORIZED' })
+  constructor(message = 'Autentikasi diperlukan', code = 'UNAUTHORIZED') {
+    super({ message, statusCode: 401, code })
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Akses ditolak') {
-    super({ message, statusCode: 403, code: 'FORBIDDEN' })
+  constructor(message = 'Akses ditolak', code = 'FORBIDDEN') {
+    super({ message, statusCode: 403, code })
   }
 }
 
 export class NotFoundError extends AppError {
-  constructor(message = 'Resource tidak ditemukan') {
-    super({ message, statusCode: 404, code: 'NOT_FOUND' })
+  constructor(message = 'Resource tidak ditemukan', code = 'NOT_FOUND') {
+    super({ message, statusCode: 404, code })
   }
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Data sudah ada atau terjadi konflik') {
-    super({ message, statusCode: 409, code: 'CONFLICT' })
+  constructor(message = 'Data sudah ada atau terjadi konflik', code = 'CONFLICT') {
+    super({ message, statusCode: 409, code })
   }
 }
 
@@ -102,7 +102,10 @@ function mapSqliteError(text: string): AppError | null {
     text.includes('SQLITE_CONSTRAINT_FOREIGNKEY') ||
     text.includes('FOREIGN KEY constraint failed')
   ) {
-    return new BadRequestError('Referensi relasi data tidak valid', 'FOREIGN_KEY_VIOLATION')
+    return new BadRequestError(
+      'Data terkait tidak ditemukan atau masih digunakan',
+      'FOREIGN_KEY_VIOLATION'
+    )
   }
   if (
     text.includes('SQLITE_CONSTRAINT_CHECK') ||
@@ -110,7 +113,10 @@ function mapSqliteError(text: string): AppError | null {
     text.includes('NOT NULL constraint failed') ||
     text.includes('CHECK constraint failed')
   ) {
-    return new BadRequestError('Data melanggar aturan integritas skema', 'CONSTRAINT_VIOLATION')
+    return new BadRequestError(
+      'Isian data belum sesuai aturan yang berlaku',
+      'CONSTRAINT_VIOLATION'
+    )
   }
   if (text.includes('SQLITE_BUSY') || text.includes('D1_ERROR')) {
     return new ServiceUnavailableError('Database sedang sibuk, silakan ulangi sesaat lagi')
