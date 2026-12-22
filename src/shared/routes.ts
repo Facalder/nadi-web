@@ -25,5 +25,6 @@ export const API_ROUTES = {
   CUSTOMERS: '/customers',
   POS: '/pos',
   IMPORTS: '/imports',
-  FORECAST: '/forecast'
+  FORECAST: '/forecast',
+  HITL: '/hitl'
 } as const

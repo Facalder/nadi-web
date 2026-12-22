@@ -55,3 +55,34 @@ export function authRateLimitMiddleware(): MiddlewareHandler<AppEnv> {
     return inner(c, next)
   }
 }
+
+export function aiRateLimitMiddleware(): MiddlewareHandler<AppEnv> {
+  let inner: MiddlewareHandler<AppEnv> | null = null
+
+  return async (c, next) => {
+    if (SAFE_METHODS.has(c.req.method)) {
+      await next()
+      return
+    }
+    if (!inner) {
+      const env = getServerEnv(c.get('bindings'))
+      inner = rateLimiter<AppEnv>({
+        windowMs: env.RATE_LIMIT_WINDOW_SECONDS * 1000,
+        limit: env.AI_RATE_LIMIT_PER_MIN,
+        standardHeaders: env.RATE_LIMIT_STANDARD_HEADERS,
+        keyGenerator: (ctx) => {
+          const actor = ctx.get('actor')
+          const workspaceId = actor?.activeWorkspaceId ?? 'no-ws'
+          const actorId = actor?.userId ?? extractClientIp(ctx, env.TRUST_PROXY_HEADERS)
+          return `ai:${workspaceId}:${actorId}`
+        },
+        handler: () => {
+          throw new RateLimitError(
+            'Terlalu banyak permintaan pemindaian AI, silakan tunggu beberapa saat'
+          )
+        }
+      })
+    }
+    return inner(c, next)
+  }
+}
