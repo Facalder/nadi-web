@@ -1,5 +1,5 @@
 import 'server-only'
-import type { Context, MiddlewareHandler } from 'hono'
+import type { Context, Env, MiddlewareHandler } from 'hono'
 import type { Hook } from '@hono/zod-validator'
 import { TimeoutError, ValidationError } from './errors'
 import type { AppEnv } from './types'
@@ -32,7 +32,9 @@ export function asyncHandler(
   return async (c) => handler(c)
 }
 
-export const zodValidationHook: Hook<unknown, AppEnv, string> = (result) => {
+export function zodValidationHook<T, E extends Env, P extends string>(
+  result: Parameters<Hook<T, E, P>>[0]
+): void {
   if (!result.success) {
     throw new ValidationError(
       'Validasi input gagal',
