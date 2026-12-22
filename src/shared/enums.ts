@@ -1,0 +1,205 @@
+export const USER_ROLES = ['super_admin', 'owner', 'manager', 'cashier', 'staff'] as const
+export type UserRole = (typeof USER_ROLES)[number]
+
+export const WORKSPACE_ROLES = ['owner', 'manager', 'cashier', 'staff'] as const
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number]
+
+export const BUSINESS_TYPES = ['coffee_shop', 'fashion', 'catering', 'retail', 'culinary'] as const
+export type BusinessType = (typeof BUSINESS_TYPES)[number]
+
+export const WORKSPACE_STATUSES = ['active', 'suspended'] as const
+export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number]
+
+export const PRODUCT_ITEM_TYPES = ['finished_good', 'raw_material'] as const
+export type ProductItemType = (typeof PRODUCT_ITEM_TYPES)[number]
+
+export const PRODUCT_UNITS = ['pcs', 'gram', 'ml', 'kg', 'liter', 'porsi'] as const
+export type ProductUnit = (typeof PRODUCT_UNITS)[number]
+
+export const CUSTOMER_SEGMENTS = ['new', 'regular', 'vip', 'dormant'] as const
+export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number]
+
+export const PROMO_TYPES = ['percentage', 'fixed', 'bundle'] as const
+export type PromoType = (typeof PROMO_TYPES)[number]
+
+export const PURCHASE_ORDER_STATUSES = ['draft', 'issued', 'received', 'cancelled'] as const
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number]
+
+export const IMPORT_TYPES = ['transactions', 'products', 'customers', 'expenses'] as const
+export type ImportType = (typeof IMPORT_TYPES)[number]
+
+export const IMPORT_STATUSES = ['uploaded', 'validated', 'committed', 'failed'] as const
+export type ImportStatus = (typeof IMPORT_STATUSES)[number]
+
+export const POS_SHIFT_STATUSES = ['open', 'closed'] as const
+export type PosShiftStatus = (typeof POS_SHIFT_STATUSES)[number]
+
+export const POS_ORDER_TYPES = ['dine_in', 'takeaway', 'retail'] as const
+export type PosOrderType = (typeof POS_ORDER_TYPES)[number]
+
+export const POS_FULFILLMENT_STATUSES = [
+  'queued',
+  'preparing',
+  'ready',
+  'completed',
+  'voided'
+] as const
+export type PosFulfillmentStatus = (typeof POS_FULFILLMENT_STATUSES)[number]
+
+export const POS_PAYMENT_METHODS = ['cash', 'qris', 'transfer', 'card'] as const
+export type PosPaymentMethod = (typeof POS_PAYMENT_METHODS)[number]
+
+export const POS_TRANSACTION_STATUSES = ['completed', 'voided'] as const
+export type PosTransactionStatus = (typeof POS_TRANSACTION_STATUSES)[number]
+
+export const POS_ENTRY_SOURCES = ['pos_local', 'csv_import', 'excel_import'] as const
+export type PosEntrySource = (typeof POS_ENTRY_SOURCES)[number]
+
+export const CASHFLOW_ENTRY_TYPES = ['expense', 'other_income'] as const
+export type CashflowEntryType = (typeof CASHFLOW_ENTRY_TYPES)[number]
+
+export const CASHFLOW_CATEGORIES = [
+  'bahan_baku',
+  'operasional',
+  'gaji',
+  'marketing',
+  'lainnya',
+  'uncategorized'
+] as const
+export type CashflowCategory = (typeof CASHFLOW_CATEGORIES)[number]
+
+export const CASHFLOW_ENTRY_SOURCES = ['manual', 'csv_import', 'excel_import'] as const
+export type CashflowEntrySource = (typeof CASHFLOW_ENTRY_SOURCES)[number]
+
+export const STOCK_MOVEMENT_TYPES = [
+  'pos_sale',
+  'pos_recipe_sale',
+  'pos_void',
+  'po_receipt',
+  'manual_adjustment',
+  'ai_approved_adjustment',
+  'import_seed'
+] as const
+export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number]
+
+export const CALENDAR_EVENT_CATEGORIES = [
+  'payday',
+  'national_holiday',
+  'weekend_peak',
+  'local_event'
+] as const
+export type CalendarEventCategory = (typeof CALENDAR_EVENT_CATEGORIES)[number]
+
+export const FORECAST_HORIZON_TYPES = ['daily', 'weekly'] as const
+export type ForecastHorizonType = (typeof FORECAST_HORIZON_TYPES)[number]
+
+export const FORECAST_METHODS = ['seasonal_baseline', 'weighted_calendar_ts'] as const
+export type ForecastMethod = (typeof FORECAST_METHODS)[number]
+
+export const AI_RISK_TIERS = [1, 2] as const
+export type AiRiskTier = (typeof AI_RISK_TIERS)[number]
+
+export const AI_AGENT_TRIGGER_TYPES = [
+  'proactive_scan',
+  'scheduled_daily',
+  'scheduled_weekly',
+  'scheduled_monthly',
+  'scheduled_yearly',
+  'post_import',
+  'low_stock_event',
+  'manual'
+] as const
+export type AiAgentTriggerType = (typeof AI_AGENT_TRIGGER_TYPES)[number]
+
+export const AI_AGENT_RUN_STATUSES = [
+  'running',
+  'completed',
+  'skipped_no_changes',
+  'halted_kill_switch',
+  'failed'
+] as const
+export type AiAgentRunStatus = (typeof AI_AGENT_RUN_STATUSES)[number]
+
+export const AI_REPORT_PERIODS = [
+  'realtime_warning',
+  'daily',
+  'weekly',
+  'monthly',
+  'yearly'
+] as const
+export type AiReportPeriod = (typeof AI_REPORT_PERIODS)[number]
+
+export const AI_INSIGHT_TYPES = [
+  'business_health_pulse',
+  'daily_cashflow',
+  'stockout_warning',
+  'overstock_warning',
+  'slow_moving',
+  'calendar_opportunity',
+  'shift_variance_alert',
+  'periodic_summary'
+] as const
+export type AiInsightType = (typeof AI_INSIGHT_TYPES)[number]
+
+export const BUSINESS_HEALTH_STATUSES = ['healthy', 'attention', 'critical'] as const
+export type BusinessHealthStatus = (typeof BUSINESS_HEALTH_STATUSES)[number]
+
+export const AI_INSIGHT_SEVERITIES = ['info', 'warning', 'critical'] as const
+export type AiInsightSeverity = (typeof AI_INSIGHT_SEVERITIES)[number]
+
+export const AI_ACTION_TYPES = [
+  'po_draft',
+  'promo_draft',
+  'bundle_draft',
+  'customer_followup_draft',
+  'expense_categorization',
+  'po_issue',
+  'promo_activate',
+  'price_change_apply',
+  'customer_blast_simulate',
+  'stock_adjustment_apply'
+] as const
+export type AiActionType = (typeof AI_ACTION_TYPES)[number]
+
+export const AI_PROPOSAL_STATUSES = [
+  'draft',
+  'dismissed',
+  'pending_approval',
+  'approved',
+  'modified_approved',
+  'rejected',
+  'executed',
+  'stale_conflict',
+  'execution_failed',
+  'expired',
+  'halted_by_kill_switch'
+] as const
+export type AiProposalStatus = (typeof AI_PROPOSAL_STATUSES)[number]
+
+export const AI_TARGET_ENTITY_TYPES = [
+  'product',
+  'promo',
+  'purchase_order',
+  'cashflow_entry',
+  'customer_message'
+] as const
+export type AiTargetEntityType = (typeof AI_TARGET_ENTITY_TYPES)[number]
+
+export const MESSAGE_SIMULATION_CHANNELS = ['whatsapp_simulation'] as const
+export type MessageSimulationChannel = (typeof MESSAGE_SIMULATION_CHANNELS)[number]
+
+export const MESSAGE_SIMULATION_STATUSES = ['draft', 'simulated_sent', 'cancelled'] as const
+export type MessageSimulationStatus = (typeof MESSAGE_SIMULATION_STATUSES)[number]
+
+export const SCAN_INTERVAL_HOURS = [6, 24, 72, 168] as const
+export type ScanIntervalHours = (typeof SCAN_INTERVAL_HOURS)[number]
+
+export const AUDIT_EVENT_CATEGORIES = [
+  'auth',
+  'pos',
+  'hitl',
+  'governance',
+  'trash',
+  'platform'
+] as const
+export type AuditEventCategory = (typeof AUDIT_EVENT_CATEGORIES)[number]
