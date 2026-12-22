@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { slugifyKebab } from '@/server/api/module-helpers'
 import { hashPassword, verifyPassword } from '@/server/auth/password'
 import { validateServerEnv } from '@/server/env'
 import { sendEmailWithResend } from '@/server/mail/resend'
@@ -15,7 +16,7 @@ import {
   parseRolePermissionsJson,
   resolveEffectivePermissions
 } from '@/shared/permissions'
-import { buildSuperAdminSeedSql } from '../../scripts/seed-super-admin'
+import { buildSuperAdminSeedSql, resolveWranglerSeedArgs } from '../../scripts/seed-super-admin'
 
 describe('Shared permissions catalog and RBAC resolver', () => {
   it('selalu memberi seluruh permission untuk systemKey owner (anti-lockout)', () => {
@@ -168,5 +169,31 @@ describe('Email templates dan provider Resend', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.resend.com/emails')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer re_test_key_123')
+  })
+})
+
+describe('Helper slugifyKebab dan argumen wrangler seeder', () => {
+  it('menormalkan slug tanpa backtracking regex dan menjaga batas 48 karakter', () => {
+    expect(slugifyKebab('  ---Toko Kopi & Kue!!!---  ', 'toko')).toBe('toko-kopi-kue')
+    expect(slugifyKebab('---', 'fallback')).toBe('fallback')
+    expect(slugifyKebab(`${'a'.repeat(47)} b`, 'toko')).toBe('a'.repeat(47))
+    expect(slugifyKebab('a'.repeat(60), 'toko')).toBe('a'.repeat(48))
+  })
+
+  it('menyusun argumen wrangler lokal, remote, dan env untuk seeder', () => {
+    expect(resolveWranglerSeedArgs(['bun', 'script'], 'SELECT 1;')).toEqual([
+      'd1',
+      'execute',
+      'DB',
+      '--local',
+      '--command',
+      'SELECT 1;'
+    ])
+    expect(
+      resolveWranglerSeedArgs(['bun', 'script', '--remote', '--env', 'staging'], 'SELECT 1;')
+    ).toEqual(['d1', 'execute', 'DB', '--remote', '--env', 'staging', '--command', 'SELECT 1;'])
+    expect(
+      resolveWranglerSeedArgs(['bun', 'script', '--remote', '--env=production'], 'SELECT 1;')
+    ).toEqual(['d1', 'execute', 'DB', '--remote', '--env', 'production', '--command', 'SELECT 1;'])
   })
 })

@@ -30,13 +30,24 @@ export async function bumpRbacCache(workspaceId: string, bindings: RuntimeBindin
 }
 
 export function slugifyKebab(value: string, fallback: string): string {
-  const slug = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48)
-  return slug || fallback
+  const lower = value.trim().toLowerCase()
+  let out = ''
+  let prevDash = true
+  for (const ch of lower) {
+    const isAlphaNum = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')
+    if (isAlphaNum) {
+      out += ch
+      prevDash = false
+    } else if (!prevDash) {
+      out += '-'
+      prevDash = true
+    }
+    if (out.length >= 48) {
+      break
+    }
+  }
+  const cleaned = out.endsWith('-') ? out.slice(0, -1) : out
+  return cleaned || fallback
 }
 
 export function computeTrashPurgeDate(now: Date): Date {

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import path from 'node:path'
 import { z } from 'zod'
 import { hashPassword } from '@/server/auth/password'
 
@@ -37,6 +38,26 @@ export function buildSuperAdminSeedSql(params: {
   ].join('\n')
 }
 
+export function resolveWranglerSeedArgs(argv: readonly string[], sql: string): string[] {
+  const targetFlag = argv.includes('--remote') ? '--remote' : '--local'
+  const args = ['d1', 'execute', 'DB', targetFlag]
+  const envEq = argv.find((arg) => arg.startsWith('--env='))
+  if (envEq) {
+    const envName = envEq.slice('--env='.length).trim()
+    if (envName) {
+      args.push('--env', envName)
+    }
+  } else {
+    const envIdx = argv.indexOf('--env')
+    const nextArg = envIdx !== -1 ? argv[envIdx + 1] : undefined
+    if (nextArg && !nextArg.startsWith('-')) {
+      args.push('--env', nextArg.trim())
+    }
+  }
+  args.push('--command', sql)
+  return args
+}
+
 async function main(): Promise<void> {
   const parsed = seedEnvSchema.parse({
     SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL,
@@ -49,16 +70,16 @@ async function main(): Promise<void> {
     name: parsed.SUPER_ADMIN_NAME,
     passwordHash
   })
-  const isDryRun = process.argv.includes('--dry-run')
-  if (isDryRun) {
+  if (process.argv.includes('--dry-run')) {
     console.log(sql)
     return
   }
-  const targetFlag = process.argv.includes('--remote') ? '--remote' : '--local'
-  execFileSync('bunx', ['wrangler', 'd1', 'execute', 'DB', targetFlag, '--command', sql], {
+  const wranglerBin = path.resolve(process.cwd(), 'node_modules/wrangler/bin/wrangler.js')
+  const wranglerArgs = resolveWranglerSeedArgs(process.argv, sql)
+  execFileSync(process.execPath, [wranglerBin, ...wranglerArgs], {
     stdio: 'inherit'
   })
-  console.log(`Super admin siap (${targetFlag}): ${parsed.SUPER_ADMIN_EMAIL.toLowerCase()}`)
+  console.log(`Super admin siap (${wranglerArgs[3]}): ${parsed.SUPER_ADMIN_EMAIL.toLowerCase()}`)
 }
 
 if (import.meta.main) {
