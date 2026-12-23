@@ -1,107 +1,128 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState, type FormEvent } from 'react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useState } from 'react'
+import { useForm } from '@tanstack/react-form'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  extractServerErrorNotice,
+  focusFirstInvalidField,
+  getFirstFieldError
+} from '@/features/auth/components/auth-form-errors'
+import { AuthNoticeAlert, type AuthNoticeState } from '@/features/auth/components/auth-notice-alert'
+import { useRequestPasswordResetMutation } from '@/features/auth/hooks/use-auth'
+import { forgotPasswordFormSchema } from '@/shared/auth-schemas'
 import { ROUTES } from '@/shared/routes'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 export function ForgotPasswordForm() {
-  const emailRef = useRef<HTMLInputElement>(null)
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState<string | undefined>()
-  const [notice, setNotice] = useState<string | null>(null)
+  const resetMutation = useRequestPasswordResetMutation()
+  const [notice, setNotice] = useState<AuthNoticeState | null>(null)
 
-  function validate(value: string): string | undefined {
-    if (!value.trim()) {
-      return 'Masukkan alamat email terdaftar.'
+  const form = useForm({
+    defaultValues: { email: '' },
+    validators: { onBlur: forgotPasswordFormSchema, onSubmit: forgotPasswordFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField([
+        { id: 'forgot-email', errors: formApi.getFieldMeta('email')?.errors ?? [] }
+      ])
+    },
+    onSubmit: async ({ value }) => {
+      setNotice(null)
+      const trimmed = value.email.trim()
+      try {
+        await resetMutation.mutateAsync({
+          email: trimmed,
+          redirectTo: `${window.location.origin}${ROUTES.RESET_PASSWORD}`
+        })
+        setNotice({
+          variant: 'success',
+          title: 'Permintaan tautan dikirim',
+          message: `Jika ${trimmed} terdaftar di Nadi Web, tautan atur ulang kata sandi telah dikirim (berlaku 4 jam). Cek juga folder Spam atau Promosi.`
+        })
+      } catch (error) {
+        setNotice(extractServerErrorNotice(error, { title: 'Gagal mengirim tautan' }).notice)
+      }
     }
-    if (!EMAIL_RE.test(value.trim())) {
-      return 'Format email belum sesuai.'
-    }
-    return undefined
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setNotice(null)
-    const nextError = validate(email)
-    setError(nextError)
-    if (nextError) {
-      emailRef.current?.focus()
-      return
-    }
-    setNotice(
-      `Permintaan atur ulang kata sandi untuk ${email.trim()} valid. Hubungkan ke endpoint auth untuk mengirim tautan email.`
-    )
-  }
+  })
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="type-heading text-foreground">Atur ulang kata sandi</h1>
-        <p className="type-body-sm text-muted-foreground">
-          Masukkan email akun Anda untuk menerima tautan pemulihan.
-        </p>
+      <div>
+        <div className="flex flex-col gap-2 text-center">
+          <h1 className="type-heading text-foreground">Atur ulang kata sandi</h1>
+          <p className="type-body-sm text-muted-foreground">
+            Masukkan email akun kamu untuk menerima tautan pemulihan.
+          </p>
+        </div>
+
+        <AuthNoticeAlert notice={notice} onDismiss={() => setNotice(null)} />
       </div>
 
-      {notice && (
-        <Alert variant="info" role="status">
-          <AlertTitle>Mode pratinjau antarmuka</AlertTitle>
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
+      <form
+        method="POST"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          void form.handleSubmit()
+        }}
+        className="flex flex-col gap-4"
+      >
+        <form.Field name="email">
+          {(field) => {
+            const error = getFirstFieldError(
+              field.state.meta.errors,
+              field.state.meta.isBlurred || form.state.submissionAttempts > 0
+            )
+            return (
+              <Field data-invalid={error ? 'true' : undefined}>
+                <FieldLabel htmlFor="forgot-email">Alamat email</FieldLabel>
+                <Input
+                  id="forgot-email"
+                  name="email"
+                  type="email"
+                  size="lg"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  placeholder="nama@gmail.com…"
+                  required
+                  value={field.state.value}
+                  aria-invalid={error ? 'true' : undefined}
+                  aria-describedby={error ? 'forgot-email-error' : undefined}
+                  onChange={(event) => {
+                    setNotice(null)
+                    field.handleChange(event.target.value)
+                  }}
+                  onBlur={field.handleBlur}
+                />
+                {error && (
+                  <FieldError id="forgot-email-error" className="ui-reveal-enter">
+                    {error}
+                  </FieldError>
+                )}
+              </Field>
+            )
+          }}
+        </form.Field>
 
-      <form method="POST" noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <Field data-invalid={error ? 'true' : undefined}>
-          <FieldLabel htmlFor="forgot-email">Email</FieldLabel>
-          <Input
-            ref={emailRef}
-            id="forgot-email"
-            name="email"
-            type="email"
-            size="lg"
-            autoComplete="username"
-            spellCheck={false}
-            enterKeyHint="done"
-            placeholder="nama@usaha.com…"
-            required
-            value={email}
-            aria-invalid={error ? 'true' : undefined}
-            aria-describedby={error ? 'forgot-email-error' : undefined}
-            onChange={(event) => {
-              setEmail(event.target.value)
-              setNotice(null)
-              if (error) {
-                setError(undefined)
-              }
-            }}
-            onBlur={() => {
-              if (email.length > 0) {
-                setError(validate(email))
-              }
-            }}
-          />
-          {error && <FieldError id="forgot-email-error">{error}</FieldError>}
-        </Field>
-
-        <Button type="submit" size="lg" className="w-full">
-          Kirim tautan pemulihan
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={resetMutation.isPending}>
+          {resetMutation.isPending ? 'Mengirim tautan…' : 'Kirim tautan pemulihan'}
         </Button>
-
-        <p className="text-center text-sm text-muted-foreground">
-          <Link
-            href={ROUTES.LOGIN}
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-          >
-            Kembali ke halaman masuk
-          </Link>
-        </p>
       </form>
+
+      <p className="type-body-sm text-center">
+        <Link
+          href={ROUTES.LOGIN}
+          className="inline-flex min-h-9 items-center rounded-sm px-1 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+        >
+          Kembali ke halaman masuk
+        </Link>
+      </p>
     </div>
   )
 }
