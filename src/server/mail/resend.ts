@@ -28,6 +28,20 @@ export function clearTestEmailOutbox(): void {
   testEmailOutbox.length = 0
 }
 
+async function readResendErrorDetail(
+  response: Response
+): Promise<{ errorName?: string; errorMessage?: string }> {
+  try {
+    const payload = (await response.json()) as { name?: unknown; message?: unknown }
+    return {
+      ...(typeof payload.name === 'string' ? { errorName: payload.name } : {}),
+      ...(typeof payload.message === 'string' ? { errorMessage: payload.message } : {})
+    }
+  } catch {
+    return {}
+  }
+}
+
 export async function sendEmailWithResend(
   message: EmailMessage,
   bindings?: RuntimeBindings
@@ -67,7 +81,8 @@ export async function sendEmailWithResend(
   })
 
   if (!response.ok) {
-    getLogger().error({ status: response.status }, 'Gagal mengirim email lewat Resend')
+    const detail = await readResendErrorDetail(response)
+    getLogger().error({ status: response.status, ...detail }, 'Gagal mengirim email lewat Resend')
     throw new ServiceUnavailableError('Gagal mengirim email verifikasi atau pemulihan akun')
   }
 }
