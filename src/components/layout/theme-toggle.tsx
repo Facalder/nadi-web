@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 
 const emptySubscribe = () => () => {}
 
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme()
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -21,16 +21,16 @@ export function ThemeToggle() {
     <Button
       type="button"
       variant="outline"
-      size="lg"
+      size={compact ? 'icon-lg' : 'lg'}
       aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
       {isDark ? (
-        <SunIcon data-icon="inline-start" aria-hidden="true" />
+        <SunIcon data-icon={compact ? undefined : 'inline-start'} aria-hidden="true" />
       ) : (
-        <MoonIcon data-icon="inline-start" aria-hidden="true" />
+        <MoonIcon data-icon={compact ? undefined : 'inline-start'} aria-hidden="true" />
       )}
-      <span>{isDark ? 'Mode Terang' : 'Mode Gelap'}</span>
+      {!compact && <span>{isDark ? 'Mode Terang' : 'Mode Gelap'}</span>}
     </Button>
   )
 }
