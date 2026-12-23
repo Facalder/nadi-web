@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { ListIcon } from '@phosphor-icons/react'
+import { NadiLogo } from '@/components/layout/nadi-logo'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -27,14 +28,14 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/90 backdrop-blur-md">
+      <header
+        data-slot="app-header"
+        className="sticky top-0 z-30 h-16 border-b border-border bg-background/85 backdrop-blur-xl"
+      >
         <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-8">
-            <Link
-              href={ROUTES.HOME}
-              className="font-heading text-lg font-bold tracking-normal text-foreground"
-            >
-              Nadi
+            <Link href={ROUTES.HOME} className="inline-flex min-h-11 items-center rounded-lg">
+              <NadiLogo />
             </Link>
             <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
               {NAV_LINKS.map((item) => (
@@ -130,7 +131,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-border bg-[var(--surface-footer)]">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>Nadi Web</span>
+          <NadiLogo size="sm" tone="muted" className="self-start sm:self-auto" />
           <span>Fondasi operasional toko, katalog, dan kasir.</span>
         </div>
       </footer>

@@ -8,7 +8,8 @@ const LAYOUT_CARDS = [
   {
     href: ROUTES.LOGIN,
     title: 'Autentikasi',
-    description: 'Layout split-screen untuk masuk, daftar, dan atur ulang kata sandi.'
+    description:
+      'Layout satu kolom terpusat untuk masuk, daftar, verifikasi email, dan atur ulang kata sandi.'
   },
   {
     href: ROUTES.ONBOARDING,

@@ -1,0 +1,20 @@
+import type { Metadata } from 'next'
+import { ResetPasswordForm } from '@/features/auth/components/reset-password-form'
+
+export const metadata: Metadata = {
+  title: 'Atur Ulang Kata Sandi | Nadi Web'
+}
+
+export default async function ResetPasswordPage({
+  searchParams
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const params = await searchParams
+  const rawToken = Array.isArray(params.token) ? params.token[0] : params.token
+  const rawError = Array.isArray(params.error) ? params.error[0] : params.error
+
+  return (
+    <ResetPasswordForm token={rawToken?.trim()} invalidTokenError={rawError === 'INVALID_TOKEN'} />
+  )
+}

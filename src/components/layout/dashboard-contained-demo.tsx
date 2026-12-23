@@ -27,20 +27,26 @@ const LAYOUT_DIRECTORY = [
   {
     name: 'Masuk akun',
     route: ROUTES.LOGIN,
-    shell: 'Auth split',
-    width: '50 / 50 (form 24rem)'
+    shell: 'Auth terpusat',
+    width: 'max-w-md'
   },
   {
     name: 'Daftar akun',
     route: ROUTES.REGISTER,
-    shell: 'Auth split',
-    width: '50 / 50 (form 24rem)'
+    shell: 'Auth terpusat',
+    width: 'max-w-md'
+  },
+  {
+    name: 'Verifikasi email',
+    route: ROUTES.VERIFY_EMAIL,
+    shell: 'Auth terpusat',
+    width: 'max-w-md'
   },
   {
     name: 'Lupa kata sandi',
     route: ROUTES.FORGOT_PASSWORD,
-    shell: 'Auth split',
-    width: '50 / 50 (form 24rem)'
+    shell: 'Auth terpusat',
+    width: 'max-w-md'
   },
   {
     name: 'Penyiapan ruang kerja',
