@@ -15,26 +15,42 @@ function shouldRetryQuery(failureCount: number, error: unknown, maxRetries: numb
   return true
 }
 
+function isAuthStateInvalidationError(error: ApiClientError): boolean {
+  return (
+    error.status === 401 ||
+    error.code === 'USER_BANNED' ||
+    error.code === 'PASSWORD_CHANGE_REQUIRED'
+  )
+}
+
 export function makeQueryClient(): QueryClient {
   const publicEnv = getPublicEnv()
-
-  return new QueryClient({
+  const queryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        const normalized = normalizeApiError(error)
+        const isAuthMeQuery = query.queryKey[0] === 'auth' && query.queryKey[1] === 'me'
+        if (!isAuthMeQuery && isAuthStateInvalidationError(normalized)) {
+          void queryClient.invalidateQueries({ queryKey: ['auth'] })
+        }
         const meta = query.meta as { suppressGlobalErrorToast?: boolean } | undefined
         if (meta?.suppressGlobalErrorToast) {
           return
         }
-        showApiErrorToast(normalizeApiError(error))
+        showApiErrorToast(normalized)
       }
     }),
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
+        const normalized = normalizeApiError(error)
+        if (isAuthStateInvalidationError(normalized)) {
+          void queryClient.invalidateQueries({ queryKey: ['auth'] })
+        }
         const meta = mutation.meta as { suppressGlobalErrorToast?: boolean } | undefined
         if (meta?.suppressGlobalErrorToast) {
           return
         }
-        showApiErrorToast(normalizeApiError(error))
+        showApiErrorToast(normalized)
       }
     }),
     defaultOptions: {
@@ -46,4 +62,5 @@ export function makeQueryClient(): QueryClient {
       }
     }
   })
+  return queryClient
 }

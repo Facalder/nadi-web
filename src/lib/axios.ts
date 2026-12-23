@@ -35,11 +35,13 @@ export function normalizeApiError(error: unknown): ApiClientError {
       })
     }
     const status = error.response.status
-    const body = error.response.data as ApiErrorResponse | undefined
+    const body = error.response.data as
+      | (Partial<ApiErrorResponse> & { code?: string; message?: string })
+      | undefined
     return new ApiClientError({
       status,
-      code: body?.error?.code ?? 'HTTP_ERROR',
-      message: body?.error?.message ?? 'Permintaan gagal diproses',
+      code: body?.error?.code ?? body?.code ?? 'HTTP_ERROR',
+      message: body?.error?.message ?? body?.message ?? 'Permintaan gagal diproses',
       requestId: body?.meta?.requestId,
       issues: body?.error?.issues
     })
@@ -64,3 +66,8 @@ export function unwrapApiResponse<T>(response: AxiosResponse<ApiResponse<T>>): T
   }
   return payload.data
 }
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => Promise.reject(normalizeApiError(error))
+)

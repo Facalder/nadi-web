@@ -1,0 +1,202 @@
+import { z } from 'zod'
+import { APP_CONSTANTS } from '@/shared/constants'
+import { BUSINESS_TYPES, PRODUCT_UNITS } from '@/shared/enums'
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .min(1, 'Masukkan alamat email.')
+  .email('Format email belum sesuai.')
+
+export const newPasswordSchema = z
+  .string()
+  .min(
+    APP_CONSTANTS.MIN_PASSWORD_LENGTH,
+    `Kata sandi minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter.`
+  )
+  .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH, 'Kata sandi terlalu panjang.')
+
+export const loginFormSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Masukkan kata sandi.')
+})
+
+export const registerFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Nama lengkap minimal 2 karakter.')
+      .max(100, 'Nama lengkap maksimal 100 karakter.'),
+    email: emailSchema,
+    password: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Ulangi kata sandi kamu.')
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Konfirmasi kata sandi belum sama.'
+  })
+
+export const forgotPasswordFormSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Masukkan alamat email terdaftar.')
+    .email('Format email belum sesuai.')
+})
+
+export const emailOnlyFormSchema = z.object({
+  email: emailSchema
+})
+
+export const sendVerificationOtpRequestSchema = z
+  .object({
+    email: emailSchema,
+    type: z.enum(['email-verification', 'sign-in', 'forget-password'])
+  })
+  .strict()
+
+export const verifyOtpFormSchema = z.object({
+  email: emailSchema,
+  otp: z.string().regex(/^\d{6}$/, 'Masukkan lengkap 6 angka dari email kamu.')
+})
+
+export const resetPasswordFormSchema = z
+  .object({
+    password: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Ulangi kata sandi baru kamu.')
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Konfirmasi kata sandi belum sama.'
+  })
+
+export const changeFirstPasswordFormSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Masukkan kata sandi sementara.')
+      .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH),
+    newPassword: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Ulangi kata sandi baru kamu.')
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    path: ['newPassword'],
+    message: 'Kata sandi baru harus berbeda dari kata sandi sementara.'
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Konfirmasi kata sandi belum sama.'
+  })
+
+export function isValidIanaTimezone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const createWorkspaceFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Nama toko minimal 2 karakter.')
+    .max(100, 'Nama toko maksimal 100 karakter.'),
+  businessType: z.enum(BUSINESS_TYPES),
+  timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone, {
+    message: 'Zona waktu tidak valid.'
+  })
+})
+
+export const onboardingDraftSchema = z.object({
+  workspaceName: z.string().max(100),
+  businessType: z.enum(BUSINESS_TYPES),
+  timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone),
+  dataSetup: z.enum(['starter_pack', 'manual_quick', 'import_csv', 'skip']),
+  excludedStarterSkus: z.array(z.string().max(40)).max(50),
+  quickProducts: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        name: z.string().min(1).max(120),
+        price: z.number().int().min(1).max(1000000000),
+        stock: z.number().int().min(0).max(1000000),
+        unit: z.enum(PRODUCT_UNITS)
+      })
+    )
+    .max(5),
+  stepIndex: z.number().int().min(0).max(2).optional(),
+  workspaceIdempotencyKey: z.string().uuid().optional(),
+  createdWorkspaceId: z.string().uuid().nullable().optional(),
+  insertedQuickIds: z.array(z.string().max(80)).max(20).optional(),
+  uploadedImportId: z.string().uuid().nullable().optional(),
+  importIdempotencyKey: z.string().uuid().optional(),
+  importFileName: z.string().max(120).nullable().optional(),
+  needsImportReupload: z.boolean().optional()
+})
+
+export const seedStarterRequestSchema = z
+  .object({
+    excludeSkus: z.array(z.string().trim().min(1).max(40)).max(50).optional()
+  })
+  .strict()
+
+export const quickProductSchema = z.object({
+  name: z.string().trim().min(2, 'Nama barang minimal 2 karakter.').max(120),
+  price: z
+    .string()
+    .trim()
+    .refine((value) => value !== '' && Number.isFinite(Number(value)) && Number(value) > 0, {
+      message: 'Masukkan harga jual lebih dari 0.'
+    }),
+  stock: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0), {
+      message: 'Stok awal tidak boleh minus.'
+    }),
+  unit: z.enum(PRODUCT_UNITS)
+})
+
+const BLOCKED_NEXT_PREFIXES = [
+  '/api',
+  '/login',
+  '/register',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+  '/change-password'
+] as const
+
+function hasControlOrBackslash(raw: string): boolean {
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) {
+      return true
+    }
+  }
+  return false
+}
+
+export function resolveSafeNextPath(raw: string | null | undefined, fallback: string): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || hasControlOrBackslash(raw)) {
+    return fallback
+  }
+  try {
+    const parsed = new URL(raw, 'https://nadi.invalid')
+    if (parsed.origin !== 'https://nadi.invalid' || !parsed.pathname.startsWith('/')) {
+      return fallback
+    }
+    const blocked = BLOCKED_NEXT_PREFIXES.some(
+      (prefix) => parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`)
+    )
+    if (blocked) {
+      return fallback
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return fallback
+  }
+}
