@@ -1,40 +1,186 @@
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-sans/700.css';
+@import 'allo-font/allo.css';
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/inter/opsz-italic.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
-@theme inline {
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+@theme {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Allo', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
+@layer base {
+  body {
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    font-size-adjust: from-font;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    font-size-adjust: from-font;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2 {
+    font-weight: 700;
+    letter-spacing: 0em;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 600;
+    letter-spacing: 0em;
+  }
+}
+
 @utility type-display {
-  font-size: clamp(1.875rem, 3.2vw, 2.75rem);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-weight: 600;
+  font-family: var(--font-heading);
+  font-size: clamp(2.25rem, 1.5rem + 2.8vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: 0em;
+  font-weight: 700;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+@utility type-headline {
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: 0em;
+  font-weight: 700;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
 @utility type-heading {
-  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-family: var(--font-heading);
+  font-size: clamp(1.375rem, 1.05rem + 1.1vw, 1.875rem);
+  line-height: 1.18;
+  letter-spacing: 0em;
   font-weight: 600;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+@utility type-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+  line-height: 1.25;
+  letter-spacing: 0em;
+  font-weight: 600;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+@utility type-lead {
+  font-family: var(--font-sans);
+  font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 
 @utility type-body {
+  font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.6;
   letter-spacing: 0em;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+@utility type-body-sm {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+@utility type-label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  font-weight: 500;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+}
+
+@utility type-caption {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  font-size-adjust: from-font;
 }
 
 @utility type-mono {
   font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size-adjust: from-font;
+  letter-spacing: 0em;
+}
+
+@utility type-numeric {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 @utility prose-measure {
   max-width: 65ch;
+}
+
+@utility type-trim {
+  text-box: trim-both cap alphabetic;
+}
+
+@supports not (font-size-adjust: from-font) {
+  :where(.type-body, .type-lead, .type-body-sm) :where(code, kbd, .type-mono) {
+    font-size: 0.9375em;
+  }
 }
