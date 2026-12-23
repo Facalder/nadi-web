@@ -16,11 +16,14 @@ async function probeD1(db?: D1Database): Promise<DependencyProbeStatus> {
   }
 }
 
-async function probeCache(kv?: KVNamespace): Promise<{
+async function probeCache(
+  kv?: KVNamespace,
+  bindings?: Record<string, unknown>
+): Promise<{
   driver: 'memory' | 'cloudflare-kv'
   status: DependencyProbeStatus
 }> {
-  const store = getCacheStore(kv)
+  const store = getCacheStore(kv, bindings)
   try {
     const healthy = await store.ping()
     return {
@@ -36,10 +39,10 @@ async function probeCache(kv?: KVNamespace): Promise<{
 }
 
 export async function checkSystemHealth(deps: HealthServiceDeps = {}): Promise<HealthCheckResult> {
-  const env = getServerEnv()
+  const env = getServerEnv(deps.bindings)
   const [d1Status, cacheStatus] = await Promise.all([
     probeD1(deps.bindings?.DB),
-    probeCache(deps.bindings?.CACHE_KV)
+    probeCache(deps.bindings?.CACHE_KV, deps.bindings)
   ])
   const llm = getLlmPool().getSnapshot()
   const isDegraded = d1Status === 'degraded' || cacheStatus.status === 'degraded'

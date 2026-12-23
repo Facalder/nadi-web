@@ -36,7 +36,7 @@ async function markPostImportDirtyFlag(
   bindings: RuntimeBindings
 ): Promise<void> {
   try {
-    await getCacheStore(bindings.CACHE_KV).set(
+    await getCacheStore(bindings.CACHE_KV, bindings).set(
       `ai:dirty:${workspaceId}`,
       { postImport: true, at: Date.now() },
       3600

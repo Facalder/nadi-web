@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getCacheStore } from '@/server/cache'
 import { MemoryCacheStore } from '@/server/cache/memory-cache'
 import { LlmPool } from '@/server/llm/pool'
 
@@ -30,6 +31,19 @@ describe('MemoryCacheStore', () => {
 
     expect(await cache.getVersion('health')).toBe(1)
     expect(await cache.bumpVersion('health')).toBe(2)
+  })
+
+  it('memilih cloudflare-kv saat bindingOverrides menetapkan CACHE_DRIVER cloudflare-kv', () => {
+    const fakeKv = {
+      get: async () => null,
+      put: async () => {},
+      delete: async () => {}
+    } as unknown as KVNamespace
+    const store = getCacheStore(fakeKv, {
+      APP_NAME: 'nadi-web',
+      CACHE_DRIVER: 'cloudflare-kv'
+    })
+    expect(store.driver).toBe('cloudflare-kv')
   })
 })
 
