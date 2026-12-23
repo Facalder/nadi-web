@@ -28,7 +28,7 @@ Seluruh komunikasi HTTP klien terpusat di `src/features/<fitur>/api/*.api.ts` me
   - Tag `<img>` mentah dilarang oleh `oxlint` (`nextjs/no-img-element`) dan `bun run check:rules` (`no-img-element`).
   - Wajib memakai `Image` dari `next/image` dengan format AVIF/WebP aktif di `next.config.ts`.
   - Wajib menyertakan `alt` deskriptif (`alt=""` untuk gambar dekoratif) serta `width`/`height` eksplisit atau `fill` + `sizes` untuk mencegah CLS. Gunakan `priority` hanya pada gambar LCP utama.
-- **Font Lokal:** Seluruh font memakai bundel `@fontsource/ibm-plex-sans` dan `@fontsource/ibm-plex-mono` lokal; dilarang memuat stylesheet font eksternal saat runtime.
+- **Font Lokal:** Seluruh font memakai bundel `allo-font`, `@fontsource-variable/inter`, dan `@fontsource/ibm-plex-mono` lokal; dilarang memuat stylesheet font eksternal saat runtime.
 - **Upload & Penyajian Berkas (`R2_BUCKET`):**
   - Upload biner tidak melewati batas JSON `512 KiB`, melainkan memakai jalur upload khusus / presigned URL R2 dengan validasi **magic-bytes MIME**, allowlist ekstensi, dan batas ukuran per kategori berkas.
   - Simpan objek dengan key acak/UUID (bukan nama file mentah pengguna); sajikan berkas unduhan dengan header `Content-Disposition: attachment` dan `X-Content-Type-Options: nosniff` untuk mencegah eksekusi XSS.
