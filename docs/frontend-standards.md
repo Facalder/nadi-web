@@ -44,3 +44,16 @@ Gunakan komponen notifikasi sesuai tingkat urgensi dan konteks interaksi. Dilara
 | **Toast**               | `sonner` (`showApiErrorToast` / `toast.success`) | Umpan balik singkat hasil mutasi atau galat latar belakang non-blokir                                   | Maksimal 1–2 baris; tidak untuk konfirmasi aksi atau pesan panjang yang wajib dibaca teliti                  |
 | **System Banner**       | Banner persisten di layout                       | Kondisi global (offline, degradasi layanan, sesi segera berakhir)                                       | Jangan auto-dismiss selama kondisi masih berlangsung                                                         |
 | **Confirmation Dialog** | `<AlertDialog>` (`@base-ui/react/alert-dialog`)  | **Wajib** sebelum aksi destruktif (soft-delete ke Trash, purge permanen, revoke akses, buang perubahan) | Label tombol konfirmasi eksplisit (mis. `"Pindahkan ke Sampah"`), fokus awal aman, tombol batal jelas        |
+
+## 5. Standar Form (`@tanstack/react-form` + `zod`)
+
+Setiap formulir produksi wajib memakai **TanStack Form (`@tanstack/react-form`)** dengan validasi **Zod (`zod`)** via Standard Schema (tanpa paket adapter terpisah). Dilarang menulis state error manual dengan `useState` dan regex validasi duplikat per komponen.
+
+- **Satu Sumber Skema:** Definisikan atau impor skema Zod bersama di `src/shared/` (bukan `src/features/*/types.ts` karena file tersebut wajib murni tipe) agar kontrak klien sinkron dengan `zValidator` di server.
+- **Konfigurasi `useForm`:** Gunakan `defaultValues` eksplisit dan `validators: { onBlur: schema, onSubmit: schema }` (gunakan `onChange` hanya bila umpan balik instan diperlukan, hindari menampilkan error sebelum pengguna selesai mengetik). Gunakan `<form method="POST" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); void form.handleSubmit() }}>`.
+- **Integrasi Primitif & A11y:**
+  - Hubungkan tiap kontrol ke `<Field data-invalid={...}>`, `<FieldLabel htmlFor={id}>`, dan `<FieldError id={`${id}-error`}>` dari `src/components/ui/field.tsx`.
+  - Isi `name`, `id`, `autoComplete`, `spellCheck={false}` (untuk email/identifier), `enterKeyHint`, dan `placeholder` berakhiran `…`.
+  - Pasang `aria-invalid` dan `aria-describedby` ke elemen error/deskripsi serta fokuskan field pertama yang gagal saat submit.
+- **Error Server (`422`):** Petakan `issues` per-field dari respons API ke error field TanStack Form tanpa memicu toast duplikat; tampilkan error umum formulir dengan `<Alert variant="destructive">` (`meta: { suppressGlobalErrorToast: true }`).
+- **Status Migrasi:** `@tanstack/react-form` sudah terpasang dan seluruh form auth (`login-form.tsx`, `register-form.tsx`, `forgot-password-form.tsx`, `reset-password-form.tsx`, `change-password-form.tsx`) telah dimigrasikan ke TanStack Form + skema Zod bersama di `src/shared/auth-schemas.ts`. Aturan AST pemblokir di `scripts/check-code-rules.ts` dapat diaktifkan sebagai langkah lanjutan bila diperlukan.
