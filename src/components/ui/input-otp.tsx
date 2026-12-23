@@ -3,7 +3,6 @@
 import * as React from 'react'
 import { cn } from 'cn'
 import { OTPInput, OTPInputContext } from 'input-otp'
-import { MinusIcon } from '@phosphor-icons/react'
 
 function InputOTP({
   className,
@@ -54,7 +53,7 @@ function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        'relative flex size-9 items-center justify-center border-y border-r border-input bg-[var(--control-bg)] text-sm tabular-nums transition-[color,box-shadow,border-color] duration-150 outline-none first:rounded-l-lg first:border-l last:rounded-r-lg aria-invalid:border-destructive data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:data-[active=true]:aria-invalid:ring-destructive/40',
+        'relative flex size-9 items-center justify-center border-y border-r border-input bg-[var(--control-bg)] text-sm tabular-nums lining-nums transition-[color,box-shadow,border-color] duration-150 outline-none first:rounded-l-lg first:border-l last:rounded-r-lg group-data-[invalid=true]/field:border-destructive/70 aria-invalid:border-destructive data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 group-data-[invalid=true]/field:data-[active=true]:border-destructive group-data-[invalid=true]/field:data-[active=true]:ring-destructive/20 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:group-data-[invalid=true]/field:data-[active=true]:ring-destructive/40 dark:data-[active=true]:aria-invalid:ring-destructive/40',
         className
       )}
       {...props}
@@ -62,22 +61,25 @@ function InputOTPSlot({
       {char}
       {hasFakeCaret && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-4 w-px animate-caret-blink bg-foreground duration-1000" />
+          <div className="h-[44%] w-px animate-caret-blink bg-foreground duration-1000" />
         </div>
       )}
     </div>
   )
 }
 
-function InputOTPSeparator({ ...props }: React.ComponentProps<'div'>) {
+function InputOTPSeparator({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="input-otp-separator"
-      className="flex items-center px-1.5 text-muted-foreground [&_svg:not([class*='size-'])]:size-4"
+      className={cn('flex shrink-0 items-center justify-center px-1', className)}
       role="separator"
       {...props}
     >
-      <MinusIcon />
+      <span
+        aria-hidden="true"
+        className="block h-0.5 w-2.5 shrink-0 rounded-full bg-muted-foreground/55"
+      />
     </div>
   )
 }
