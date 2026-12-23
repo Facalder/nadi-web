@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zodValidationHook } from '@/server/api/async-handler'
+import { parseIdempotencyKeyHeader } from '@/server/api/module-helpers'
 import {
   getActorOrThrow,
   requireAuth,
@@ -11,6 +12,7 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import { isValidIanaTimezone } from '@/shared/auth-schemas'
 import { BUSINESS_TYPES } from '@/shared/enums'
 import {
   createWorkspace,
@@ -33,8 +35,19 @@ const createWorkspaceSchema = z
       .regex(SLUG_RE, 'Slug hanya boleh huruf kecil, angka, dan tanda hubung')
       .optional(),
     businessType: z.enum(BUSINESS_TYPES),
-    timezone: z.string().trim().min(3).max(64).optional(),
-    currency: z.string().trim().length(3).optional()
+    timezone: z
+      .string()
+      .trim()
+      .min(3)
+      .max(64)
+      .refine(isValidIanaTimezone, { message: 'Zona waktu tidak valid' })
+      .optional(),
+    currency: z
+      .string()
+      .trim()
+      .transform((value) => value.toUpperCase())
+      .refine((value) => value === 'IDR', { message: 'Saat ini hanya mata uang IDR yang didukung' })
+      .optional()
   })
   .strict()
 
@@ -42,7 +55,13 @@ const updateWorkspaceSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama toko minimal 2 karakter').max(100).optional(),
     businessType: z.enum(BUSINESS_TYPES).optional(),
-    timezone: z.string().trim().min(3).max(64).optional()
+    timezone: z
+      .string()
+      .trim()
+      .min(3)
+      .max(64)
+      .refine(isValidIanaTimezone, { message: 'Zona waktu tidak valid' })
+      .optional()
   })
   .strict()
 
@@ -72,7 +91,13 @@ export function createWorkspaceController() {
       const actor = getActorOrThrow(c)
       const input = c.req.valid('json')
       const bindings = c.get('bindings') ?? c.env ?? {}
-      const result = await createWorkspace(actor, input, bindings, c.get('requestId'))
+      const result = await createWorkspace(
+        actor,
+        input,
+        bindings,
+        c.get('requestId'),
+        parseIdempotencyKeyHeader(c.req.header('idempotency-key'))
+      )
       return jsonCreated(c, result)
     }
   )

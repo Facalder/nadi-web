@@ -38,7 +38,7 @@ async function markLowStockDirtyFlag(
   bindings: RuntimeBindings
 ): Promise<void> {
   try {
-    await getCacheStore(bindings.CACHE_KV).set(
+    await getCacheStore(bindings.CACHE_KV, bindings).set(
       `ai:dirty:${workspaceId}`,
       { lowStock: true, at: Date.now() },
       3600

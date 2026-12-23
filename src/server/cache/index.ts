@@ -6,11 +6,11 @@ import type { CacheStore } from './types'
 
 let memorySingleton: MemoryCacheStore | null = null
 
-export function getMemoryCacheStore(): MemoryCacheStore {
+export function getMemoryCacheStore(bindingOverrides?: Record<string, unknown>): MemoryCacheStore {
   if (memorySingleton) {
     return memorySingleton
   }
-  const env = getServerEnv()
+  const env = getServerEnv(bindingOverrides)
   memorySingleton = new MemoryCacheStore({
     prefix: env.CACHE_KEY_PREFIX,
     defaultTtlSeconds: env.CACHE_DEFAULT_TTL_SECONDS,
@@ -19,8 +19,11 @@ export function getMemoryCacheStore(): MemoryCacheStore {
   return memorySingleton
 }
 
-export function getCacheStore(kvBinding?: KVNamespace): CacheStore {
-  const env = getServerEnv()
+export function getCacheStore(
+  kvBinding?: KVNamespace,
+  bindingOverrides?: Record<string, unknown>
+): CacheStore {
+  const env = getServerEnv(bindingOverrides)
   if (env.CACHE_DRIVER === 'cloudflare-kv' && kvBinding) {
     return new CloudflareKvCacheStore({
       kv: kvBinding,
@@ -30,5 +33,5 @@ export function getCacheStore(kvBinding?: KVNamespace): CacheStore {
       versionTtlSeconds: env.CACHE_VERSION_TTL_SECONDS
     })
   }
-  return getMemoryCacheStore()
+  return getMemoryCacheStore(bindingOverrides)
 }

@@ -6,6 +6,19 @@ const booleanFlagSchema = z
   .default('false')
   .transform((value) => value === 'true')
 
+const singleEmailSchema = z.string().email()
+
+function isValidEmailFrom(value: string): boolean {
+  const trimmed = value.trim()
+  if (trimmed.includes('<') && trimmed.endsWith('>')) {
+    const openIndex = trimmed.indexOf('<')
+    const displayName = trimmed.slice(0, openIndex).trim()
+    const address = trimmed.slice(openIndex + 1, -1).trim()
+    return displayName.length > 0 && singleEmailSchema.safeParse(address).success
+  }
+  return singleEmailSchema.safeParse(trimmed).success
+}
+
 export const serverEnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -35,10 +48,14 @@ export const serverEnvSchema = z
     AUTH_SESSION_EXPIRES_IN_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
     AUTH_SESSION_UPDATE_AGE_SECONDS: z.coerce.number().int().min(60).max(604800).default(86400),
     AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
+    MAX_WORKSPACES_PER_USER: z.coerce.number().int().min(1).max(100).default(10),
     EMAIL_FROM: z
       .string()
       .trim()
       .min(1, 'EMAIL_FROM wajib diisi')
+      .refine(isValidEmailFrom, {
+        message: 'EMAIL_FROM harus berformat email@domain.tld atau Nama <email@domain.tld>'
+      })
       .default('Nadi <noreply@nadi.local>'),
     RESEND_API_KEY: z.string().default(''),
     AI_GATEWAY_API_KEY: z.string().default(''),

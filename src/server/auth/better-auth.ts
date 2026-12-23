@@ -17,7 +17,7 @@ import {
   isUserBanned
 } from './better-auth-hooks'
 import { sendEmailWithResend } from '@/server/mail/resend'
-import { buildResetPasswordEmail, buildVerificationEmail } from '@/server/mail/templates'
+import { buildResetPasswordEmail } from '@/server/mail/templates'
 import { hashPassword, verifyPassword } from './password'
 
 const DEV_FALLBACK_SECRET = 'nadi-dev-better-auth-secret-minimum-32-chars'
@@ -87,7 +87,12 @@ export function createBetterAuth(options: { bindings: RuntimeBindings }) {
           return
         }
         await sendEmailWithResend(
-          buildResetPasswordEmail({ to: targetUser.email, name: targetUser.name, url }),
+          await buildResetPasswordEmail({
+            to: targetUser.email,
+            name: targetUser.name,
+            url,
+            appUrl: publicEnv.NEXT_PUBLIC_APP_URL
+          }),
           options.bindings
         )
       },
@@ -112,14 +117,8 @@ export function createBetterAuth(options: { bindings: RuntimeBindings }) {
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: false,
-      autoSignInAfterVerification: false,
-      expiresIn: EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
-      sendVerificationEmail: async ({ user: targetUser, url }) => {
-        await sendEmailWithResend(
-          buildVerificationEmail({ to: targetUser.email, name: targetUser.name, url }),
-          options.bindings
-        )
-      }
+      autoSignInAfterVerification: true,
+      expiresIn: EMAIL_VERIFICATION_EXPIRES_IN_SECONDS
     },
     plugins: [
       emailOTP({
@@ -127,7 +126,7 @@ export function createBetterAuth(options: { bindings: RuntimeBindings }) {
         storeOTP: 'hashed',
         expiresIn: EMAIL_OTP_EXPIRES_IN_SECONDS,
         allowedAttempts: EMAIL_OTP_MAX_ATTEMPTS,
-        overrideDefaultEmailVerification: false,
+        overrideDefaultEmailVerification: true,
         sendVerificationOTP: async ({ email, otp, type }) =>
           handleSendVerificationOtp({ db, bindings: options.bindings, email, otp, type })
       })

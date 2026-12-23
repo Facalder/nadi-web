@@ -3,6 +3,8 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zodValidationHook } from '@/server/api/async-handler'
+import { BadRequestError } from '@/server/api/errors'
+import { parseIdempotencyKeyHeader } from '@/server/api/module-helpers'
 import {
   getActorOrThrow,
   getBindings,
@@ -11,6 +13,7 @@ import {
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
+import { seedStarterRequestSchema } from '@/shared/auth-schemas'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
 import { seedStarterCatalogTemplates } from './catalog-starter.service'
 import {
@@ -71,6 +74,24 @@ const adjustStockSchema = z
   })
   .strict()
 
+function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
+  const trimmed = raw.trim()
+  let payload: unknown = {}
+  if (trimmed.length > 0) {
+    try {
+      payload = JSON.parse(trimmed)
+    } catch {
+      throw new BadRequestError('Body JSON tidak valid', 'MALFORMED_JSON')
+    }
+  }
+  const parsed = seedStarterRequestSchema.safeParse(payload)
+  if (!parsed.success) {
+    zodValidationHook({ success: false, error: parsed.error, data: undefined, target: 'json' })
+    return {}
+  }
+  return parsed.data
+}
+
 export function createCatalogController() {
   const router = new Hono<AppEnv>()
 
@@ -85,8 +106,16 @@ export function createCatalogController() {
       )
   )
 
-  router.post('/products/seed-starter', requireWorkspacePermission('products:manage'), async (c) =>
-    jsonCreated(c, await seedStarterCatalogTemplates(getActorOrThrow(c), getBindings(c)))
+  router.post(
+    '/products/seed-starter',
+    requireWorkspacePermission('products:manage'),
+    async (c) => {
+      const body = parseSeedStarterBody(await c.req.text())
+      return jsonCreated(
+        c,
+        await seedStarterCatalogTemplates(getActorOrThrow(c), getBindings(c), body)
+      )
+    }
   )
 
   router.get(
@@ -110,7 +139,8 @@ export function createCatalogController() {
           getActorOrThrow(c),
           c.req.valid('json'),
           getBindings(c),
-          c.get('requestId')
+          c.get('requestId'),
+          parseIdempotencyKeyHeader(c.req.header('idempotency-key'))
         )
       )
   )

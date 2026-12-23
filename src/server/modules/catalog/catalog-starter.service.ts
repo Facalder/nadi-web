@@ -10,7 +10,8 @@ import type { StarterTemplateSeedResultDto } from './catalog.types'
 
 export async function seedStarterCatalogTemplates(
   actor: AuthActor,
-  bindings: RuntimeBindings
+  bindings: RuntimeBindings,
+  options?: { excludeSkus?: string[] }
 ): Promise<StarterTemplateSeedResultDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
@@ -19,13 +20,14 @@ export async function seedStarterCatalogTemplates(
     throw new NotFoundError('Workspace tidak ditemukan')
   }
   const templates = STARTER_PRODUCT_TEMPLATES[businessType]
+  const excludedSkus = new Set((options?.excludeSkus ?? []).map((sku) => sku.trim().toUpperCase()))
   const existingSkus = new Set(
     (await listActiveSkusInWorkspace(db, workspace.workspaceId))
       .map((row) => row.sku)
       .filter((sku): sku is string => Boolean(sku))
   )
   const toInsert = templates
-    .filter((tpl) => !existingSkus.has(tpl.sku))
+    .filter((tpl) => !excludedSkus.has(tpl.sku) && !existingSkus.has(tpl.sku))
     .map((tpl) => ({ ...tpl, id: crypto.randomUUID() }))
 
   await seedStarterProductsBatch(db, {

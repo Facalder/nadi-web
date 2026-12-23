@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { slugifyKebab } from '@/server/api/module-helpers'
 import { hashPassword, verifyPassword } from '@/server/auth/password'
 import { validateServerEnv } from '@/server/env'
+import * as loggerModule from '@/server/logging/logger'
 import { sendEmailWithResend } from '@/server/mail/resend'
 import {
   buildOtpEmail,
@@ -89,6 +90,29 @@ describe('Server auth env validation', () => {
       })
     ).toThrow()
   })
+
+  it('memvalidasi format EMAIL_FROM sesuai aturan Resend', () => {
+    expect(() =>
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        EMAIL_FROM: 'Nadi nadipos.biz.id'
+      })
+    ).toThrow()
+
+    expect(
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        EMAIL_FROM: 'Nadi <noreply@nadipos.biz.id>'
+      }).EMAIL_FROM
+    ).toBe('Nadi <noreply@nadipos.biz.id>')
+
+    expect(
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        EMAIL_FROM: 'noreply@nadipos.biz.id'
+      }).EMAIL_FROM
+    ).toBe('noreply@nadipos.biz.id')
+  })
 })
 
 describe('Password scrypt hashing dan SQL seeder', () => {
@@ -117,26 +141,28 @@ describe('Password scrypt hashing dan SQL seeder', () => {
 describe('Email templates dan provider Resend', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
-  it('merender template verifikasi, reset password, dan OTP dengan HTML escaping', () => {
-    const verify = buildVerificationEmail({
+  it('merender template verifikasi, reset password, dan OTP dengan HTML escaping', async () => {
+    const verify = await buildVerificationEmail({
       to: 'ibu@toko.id',
       name: '<Bu Sari>',
       url: 'https://nadi.app/verify?t=1&a=2'
     })
     expect(verify.html).toContain('&lt;Bu Sari&gt;')
-    expect(verify.html).toContain('#2563eb')
+    expect(verify.html).toContain('#0055ff')
+    expect(verify.html).not.toContain('#2563eb')
     expect(verify.html).not.toContain('—')
 
-    const reset = buildResetPasswordEmail({
+    const reset = await buildResetPasswordEmail({
       to: 'ibu@toko.id',
       name: 'Bu Sari',
       url: 'https://nadi.app/reset?t=1'
     })
     expect(reset.text).toContain('4 jam')
 
-    const otp = buildOtpEmail({
+    const otp = await buildOtpEmail({
       to: 'ibu@toko.id',
       name: 'Bu Sari',
       otp: '482910',
@@ -169,6 +195,39 @@ describe('Email templates dan provider Resend', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://api.resend.com/emails')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer re_test_key_123')
+  })
+
+  it('melempar ServiceUnavailableError dan mencatat detail error Resend', async () => {
+    const errorSpy = vi.fn()
+    vi.spyOn(loggerModule, 'getLogger').mockReturnValue({ error: errorSpy } as never)
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ name: 'validation_error', message: 'Invalid from field' }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      sendEmailWithResend(
+        {
+          to: 'owner@nadi.test',
+          subject: 'Uji Resend Error',
+          html: '<p>Halo</p>',
+          text: 'Halo'
+        },
+        {
+          NODE_ENV: 'test',
+          APP_NAME: 'nadi-web',
+          EMAIL_FROM: 'Nadi <noreply@nadipos.biz.id>',
+          RESEND_API_KEY: 're_test_key_123'
+        }
+      )
+    ).rejects.toThrow('Gagal mengirim email verifikasi atau pemulihan akun')
+    expect(errorSpy).toHaveBeenCalledWith(
+      { status: 422, errorName: 'validation_error', errorMessage: 'Invalid from field' },
+      'Gagal mengirim email lewat Resend'
+    )
   })
 })
 

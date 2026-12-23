@@ -1,147 +1,117 @@
 import 'server-only'
+import { createElement } from 'react'
+import { renderEmailMessage, resolveEmailBrandUrls } from './ops-templates'
 import type { EmailMessage } from './resend'
+import { EmailChangedEmail, type EmailChangedEmailProps } from './templates/email-changed'
+import { OTP_EMAIL_COPY, OtpCodeEmail, type OtpEmailPurpose } from './templates/otp-code'
+import { PasswordChangedEmail, type PasswordChangedEmailProps } from './templates/password-changed'
+import { ResetPasswordEmail } from './templates/reset-password'
+import { VerifyEmail } from './templates/verify-email'
 
-export type OtpEmailPurpose = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email'
+export type { OtpEmailPurpose }
+export {
+  buildAccountBanStatusEmail,
+  buildAiKillSwitchEmail,
+  buildHitlProposalEmail,
+  buildImportResultEmail,
+  buildLowStockAlertEmail,
+  buildMemberAccessUpdatedEmail,
+  buildMemberPasswordResetEmail,
+  buildMemberProvisionedEmail,
+  buildPeriodicDigestEmail,
+  buildPurchaseOrderEmail,
+  buildShiftVarianceAlertEmail,
+  buildTrashPurgeWarningEmail,
+  buildWelcomeWorkspaceEmail,
+  buildWorkspaceStatusEmail,
+  renderEmailMessage,
+  resolveEmailBrandUrls
+} from './ops-templates'
 
-type EmailShellOptions = {
-  preheader: string
-  title: string
-  greeting: string
-  intro: string
-  cta?: {
-    label: string
-    url: string
-  }
-  otpCode?: string
-  validityNote: string
-  safetyNote: string
-}
-
-const OTP_TITLES: Record<OtpEmailPurpose, { subject: string; title: string; action: string }> = {
-  'sign-in': {
-    subject: 'Kode Masuk Akun Nadi Anda',
-    title: 'Kode Masuk Akun',
-    action: 'masuk ke akun Toko Nadi Anda'
-  },
-  'email-verification': {
-    subject: 'Kode Aktivasi Email Nadi Anda',
-    title: 'Aktifkan Email Akun',
-    action: 'mengaktifkan alamat email akun Toko Nadi Anda'
-  },
-  'forget-password': {
-    subject: 'Kode Atur Ulang Password Nadi Anda',
-    title: 'Atur Ulang Password',
-    action: 'membuat password baru akun Toko Nadi Anda'
-  },
-  'change-email': {
-    subject: 'Kode Konfirmasi Ubah Email Nadi Anda',
-    title: 'Konfirmasi Ubah Email',
-    action: 'mengonfirmasi alamat email baru akun Toko Nadi Anda'
-  }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function renderEmailShell(options: EmailShellOptions): string {
-  const ctaBlock = options.cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 16px;"><tr><td style="border-radius:10px;background-color:#2563eb;"><a href="${escapeHtml(options.cta.url)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none;border-radius:10px;">${escapeHtml(options.cta.label)}</a></td></tr></table><p style="margin:0 0 16px;font-size:14px;line-height:22px;color:#475569;word-break:break-all;">Jika tombol di atas tidak bisa ditekan, salin dan buka tautan ini di browser:<br>${escapeHtml(options.cta.url)}</p>`
-    : ''
-
-  const otpBlock = options.otpCode
-    ? `<div style="margin:24px 0;padding:18px 20px;border-radius:10px;background-color:#f1f5f9;border:1px solid #cbd5e1;text-align:center;"><span style="font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:8px;color:#0f172a;font-variant-numeric:tabular-nums;">${escapeHtml(options.otpCode)}</span></div>`
-    : ''
-
-  return [
-    '<!doctype html>',
-    '<html lang="id">',
-    "<body style=\"margin:0;padding:24px 16px;background-color:#f8fafc;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;\">",
-    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(options.preheader)}</div>`,
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">',
-    '<tr><td align="center">',
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:28px 24px;text-align:left;">',
-    `<tr><td><p style="margin:0 0 6px;font-size:13px;font-weight:600;color:#2563eb;">Nadi</p>`,
-    `<h1 style="margin:0 0 16px;font-family:'Allo',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:22px;line-height:28px;font-weight:700;color:#0f172a;letter-spacing:-0.02em;">${escapeHtml(options.title)}</h1>`,
-    `<p style="margin:0 0 12px;font-size:16px;line-height:26px;color:#0f172a;">${escapeHtml(options.greeting)}</p>`,
-    `<p style="margin:0 0 16px;font-size:16px;line-height:26px;color:#334155;">${escapeHtml(options.intro)}</p>`,
-    ctaBlock,
-    otpBlock,
-    `<p style="margin:0 0 10px;font-size:14px;line-height:22px;color:#334155;font-weight:600;">${escapeHtml(options.validityNote)}</p>`,
-    `<p style="margin:0;font-size:14px;line-height:22px;color:#64748b;">${escapeHtml(options.safetyNote)}</p>`,
-    '</td></tr></table></td></tr></table></body></html>'
-  ].join('')
-}
-
-export function buildVerificationEmail(params: {
+export async function buildVerificationEmail(params: {
   to: string
   name: string
   url: string
-}): EmailMessage {
-  const displayName = params.name || 'Pemilik Usaha'
-  return {
+  appUrl?: string
+}): Promise<EmailMessage> {
+  const brand = resolveEmailBrandUrls(params.appUrl)
+  return renderEmailMessage({
     to: params.to,
-    subject: 'Aktifkan Akun Toko Nadi Anda',
-    html: renderEmailShell({
-      preheader: 'Aktifkan akun Toko Nadi Anda (berlaku 24 jam).',
-      title: 'Aktifkan Akun Anda',
-      greeting: `Halo ${displayName},`,
-      intro: 'Tekan tombol biru di bawah ini untuk mengaktifkan akun Toko Nadi Anda.',
-      cta: { label: 'Aktifkan Akun Sekarang', url: params.url },
-      validityNote: 'Tautan ini berlaku selama 24 jam.',
-      safetyNote: 'Abaikan pesan ini jika Anda tidak merasa mendaftar di Nadi.'
-    }),
-    text: `Halo ${displayName}, buka tautan ini untuk mengaktifkan akun Toko Nadi Anda (berlaku 24 jam): ${params.url} . Jika tidak bisa diklik, salin seluruh tautan ke browser. Abaikan pesan ini jika Anda tidak merasa mendaftar.`
-  }
+    subject: 'Aktifkan akun Nadi Web kamu',
+    element: createElement(VerifyEmail, {
+      name: params.name,
+      url: params.url,
+      expiresInLabel: '24 jam',
+      ...brand
+    })
+  })
 }
 
-export function buildResetPasswordEmail(params: {
+export async function buildResetPasswordEmail(params: {
   to: string
   name: string
   url: string
-}): EmailMessage {
-  const displayName = params.name || 'Pengguna Nadi'
-  return {
+  appUrl?: string
+}): Promise<EmailMessage> {
+  const brand = resolveEmailBrandUrls(params.appUrl)
+  return renderEmailMessage({
     to: params.to,
-    subject: 'Buat Password Baru Akun Nadi Anda',
-    html: renderEmailShell({
-      preheader: 'Tautan buat password baru Toko Nadi (berlaku 4 jam).',
-      title: 'Buat Password Baru',
-      greeting: `Halo ${displayName},`,
-      intro: 'Kami menerima permintaan untuk mengganti password akun Toko Nadi Anda.',
-      cta: { label: 'Buat Password Baru', url: params.url },
-      validityNote: 'Tautan ini berlaku selama 4 jam.',
-      safetyNote: 'Jika Anda tidak meminta penggantian password, abaikan pesan ini.'
-    }),
-    text: `Halo ${displayName}, buka tautan ini untuk membuat password baru Nadi (berlaku 4 jam): ${params.url} . Abaikan pesan ini jika Anda tidak meminta penggantian password.`
-  }
+    subject: 'Buat kata sandi baru akun Nadi Web',
+    element: createElement(ResetPasswordEmail, {
+      name: params.name,
+      url: params.url,
+      expiresInLabel: '4 jam',
+      ...brand
+    })
+  })
 }
 
-export function buildOtpEmail(params: {
+export async function buildOtpEmail(params: {
   to: string
   name: string
   otp: string
   type: OtpEmailPurpose
-}): EmailMessage {
-  const displayName = params.name || 'Pemilik Usaha'
-  const copy = OTP_TITLES[params.type]
-  return {
+  appUrl?: string
+}): Promise<EmailMessage> {
+  const brand = resolveEmailBrandUrls(params.appUrl)
+  const copy = OTP_EMAIL_COPY[params.type]
+  return renderEmailMessage({
     to: params.to,
     subject: `${copy.subject}: ${params.otp}`,
-    html: renderEmailShell({
-      preheader: `Kode 6 angka Anda: ${params.otp} (berlaku 10 menit).`,
-      title: copy.title,
-      greeting: `Halo ${displayName},`,
-      intro: `Masukkan kode 6 angka berikut untuk ${copy.action}:`,
-      otpCode: params.otp,
-      validityNote: 'Kode ini berlaku selama 10 menit.',
-      safetyNote: 'Jangan berikan kode ini kepada siapa pun, termasuk pihak yang mengaku staf Nadi.'
-    }),
-    text: `Halo ${displayName}, masukkan kode 6 angka berikut untuk ${copy.action}: ${params.otp} (berlaku 10 menit). Jangan berikan kode ini kepada siapa pun.`
-  }
+    element: createElement(OtpCodeEmail, {
+      name: params.name,
+      otp: params.otp,
+      purpose: params.type,
+      expiresInLabel: '10 menit',
+      ...brand
+    })
+  })
+}
+
+export async function buildPasswordChangedEmail(
+  params: { to: string } & Omit<PasswordChangedEmailProps, 'logoUrl'>
+): Promise<EmailMessage> {
+  const { to, appUrl, ...rest } = params
+  const brand = resolveEmailBrandUrls(appUrl)
+  return renderEmailMessage({
+    to,
+    subject: 'Kata sandi akun Nadi Web berhasil diperbarui',
+    element: createElement(PasswordChangedEmail, { ...rest, ...brand })
+  })
+}
+
+export async function buildEmailChangedEmail(
+  params: { to: string } & Omit<EmailChangedEmailProps, 'logoUrl'>
+): Promise<EmailMessage> {
+  const { to, appUrl, ...rest } = params
+  const brand = resolveEmailBrandUrls(appUrl)
+  const subject =
+    rest.audience === 'previous_address'
+      ? 'Alamat email akun Nadi Web telah diubah'
+      : 'Email baru akun Nadi Web siap digunakan'
+  return renderEmailMessage({
+    to,
+    subject,
+    element: createElement(EmailChangedEmail, { ...rest, ...brand })
+  })
 }

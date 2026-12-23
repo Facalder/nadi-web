@@ -133,7 +133,7 @@ function computeStuckIndicators(
 export async function getPlatformSummary(
   bindings: RuntimeBindings
 ): Promise<AdminPlatformSummaryDto> {
-  const store = getCacheStore(bindings.CACHE_KV)
+  const store = getCacheStore(bindings.CACHE_KV, bindings)
   try {
     const version = await store.getVersion('admin')
     const cached = await store.get<AdminPlatformSummaryDto>(`admin:v${version}:summary`)

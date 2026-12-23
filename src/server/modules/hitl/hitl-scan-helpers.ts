@@ -56,7 +56,7 @@ export async function hasAiDirtyFlag(
   workspaceId: string
 ): Promise<boolean> {
   try {
-    const val = await getCacheStore(bindings.CACHE_KV).get<{ dirtyAt: string }>(
+    const val = await getCacheStore(bindings.CACHE_KV, bindings).get<{ dirtyAt: string }>(
       `ai:dirty:${workspaceId}`
     )
     return val !== null
@@ -70,7 +70,7 @@ export async function clearAiDirtyFlag(
   workspaceId: string
 ): Promise<void> {
   try {
-    await getCacheStore(bindings.CACHE_KV).delete(`ai:dirty:${workspaceId}`)
+    await getCacheStore(bindings.CACHE_KV, bindings).delete(`ai:dirty:${workspaceId}`)
   } catch (error) {
     getLogger().warn({ err: error, workspaceId }, 'Gagal menghapus flag ai:dirty')
   }

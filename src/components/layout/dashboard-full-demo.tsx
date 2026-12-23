@@ -19,12 +19,12 @@ const WORKSPACE_PRESETS = [
   {
     id: 'auth',
     title: 'Alur Autentikasi',
-    summary: 'Split-screen 50/50 dengan formulir di paruh atas layar mobile.',
+    summary: 'Layout satu kolom terpusat dengan header sticky dan footer ringkas.',
     route: ROUTES.LOGIN,
     notes: [
       'Email memakai autocomplete="username" dan spellCheck={false}.',
       'Kata sandi mendukung tombol tampilkan atau sembunyikan serta paste.',
-      'Panel brand kanan memakai warna solid tanpa gradasi blur.'
+      'Tinggi halaman memakai min-h-dvh agar formulir panjang tetap bisa digulir.'
     ]
   },
   {

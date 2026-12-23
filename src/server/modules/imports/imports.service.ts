@@ -5,6 +5,8 @@ import {
   bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
+  deriveScopedId,
+  isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
   requireDb,
   resolvePageLimit
@@ -110,6 +112,7 @@ export async function uploadWorkspaceImport(
     bytes: Uint8Array
     importType: ImportType
     isSynthetic: boolean
+    idempotencyKey?: string | null
   },
   bindings: RuntimeBindings,
   requestId?: string
@@ -117,6 +120,17 @@ export async function uploadWorkspaceImport(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const r2 = requireR2(bindings)
+
+  const importId = params.idempotencyKey
+    ? await deriveScopedId(`imp:${workspace.workspaceId}`, params.idempotencyKey)
+    : crypto.randomUUID()
+
+  if (params.idempotencyKey) {
+    const existing = await findImportById(db, workspace.workspaceId, importId)
+    if (existing) {
+      return mapImportDto(existing)
+    }
+  }
 
   const format = detectAndValidateFileMagic(params.filename, params.claimedMime, params.bytes)
   const [sha256, timezone, matrix] = await Promise.all([
@@ -128,31 +142,40 @@ export async function uploadWorkspaceImport(
   const hasErrors = validation.errors.length > 0 || validation.validRows.length === 0
   const status = hasErrors ? 'failed' : 'validated'
 
-  const importId = crypto.randomUUID()
   const r2ObjectKey = `imports/${workspace.workspaceId}/${crypto.randomUUID()}.${format.ext}`
   await r2.put(r2ObjectKey, params.bytes, {
     httpMetadata: { contentType: format.mimeType }
   })
 
-  await createImportRecordBatch(db, {
-    id: importId,
-    workspaceId: workspace.workspaceId,
-    uploadedBy: actor.userId,
-    importType: params.importType,
-    originalFilename: params.filename.slice(0, 120),
-    r2ObjectKey,
-    fileSha256: sha256,
-    mimeType: format.mimeType,
-    fileSizeBytes: params.bytes.byteLength,
-    isSynthetic: params.isSynthetic,
-    status,
-    totalRows: validation.totalRows,
-    failedRows: validation.errors.length,
-    errorSummaryJson: validation.errors.length > 0 ? JSON.stringify(validation.errors) : null,
-    actorRole: workspace.roleSlug,
-    requestId,
-    now: new Date()
-  })
+  try {
+    await createImportRecordBatch(db, {
+      id: importId,
+      workspaceId: workspace.workspaceId,
+      uploadedBy: actor.userId,
+      importType: params.importType,
+      originalFilename: params.filename.slice(0, 120),
+      r2ObjectKey,
+      fileSha256: sha256,
+      mimeType: format.mimeType,
+      fileSizeBytes: params.bytes.byteLength,
+      isSynthetic: params.isSynthetic,
+      status,
+      totalRows: validation.totalRows,
+      failedRows: validation.errors.length,
+      errorSummaryJson: validation.errors.length > 0 ? JSON.stringify(validation.errors) : null,
+      actorRole: workspace.roleSlug,
+      requestId,
+      now: new Date()
+    })
+  } catch (error) {
+    if (params.idempotencyKey && isSqlitePrimaryKeyConflict(error)) {
+      const existing = await findImportById(db, workspace.workspaceId, importId)
+      if (existing) {
+        return mapImportDto(existing)
+      }
+    }
+    throw error
+  }
 
   await bumpModuleCache('imports', bindings)
   return getWorkspaceImport(actor, importId, bindings)

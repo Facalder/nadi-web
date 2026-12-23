@@ -34,6 +34,8 @@
     "test:e2e": "playwright test",
     "ui:dev": "ladle serve",
     "ui:build": "ladle build",
+    "email:dev": "email dev --dir src/server/mail/templates",
+    "email:export": "email export --dir src/server/mail/templates",
     "prepare": "lefthook install"
   },
   "dependencies": {
@@ -45,6 +47,7 @@
     "@opennextjs/cloudflare": "^1.21.2",
     "@phosphor-icons/react": "^2.1.10",
     "@shadcn/react": "^0.3.1",
+    "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.9",
     "ai": "^7.1.17",
     "allo-font": "^1.2.5",
@@ -66,6 +69,7 @@
     "react": "19.2.7",
     "react-day-picker": "^10.0.3",
     "react-dom": "19.2.7",
+    "react-email": "^6.11.23",
     "react-resizable-panels": "^4.28.0",
     "recharts": "3.8.0",
     "server-only": "^0.0.1",

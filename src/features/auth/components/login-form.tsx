@@ -1,228 +1,239 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState, type FormEvent } from 'react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import { useForm } from '@tanstack/react-form'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldError, FieldLabel, FieldSeparator } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import {
+  extractServerErrorNotice,
+  focusFirstInvalidField,
+  getFirstFieldError,
+  resolvePostAuthDestination
+} from '@/features/auth/components/auth-form-errors'
+import { AuthNoticeAlert, type AuthNoticeState } from '@/features/auth/components/auth-notice-alert'
 import { PasswordField } from '@/features/auth/components/password-field'
+import { useSendVerificationOtpMutation, useSignInMutation } from '@/features/auth/hooks/use-auth'
+import { loginFormSchema } from '@/shared/auth-schemas'
 import { ROUTES } from '@/shared/routes'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-type FormErrors = {
-  email?: string
-  password?: string
-}
-
-function validateLogin(email: string, password: string): FormErrors {
-  const errors: FormErrors = {}
-  if (!email.trim()) {
-    errors.email = 'Masukkan alamat email.'
-  } else if (!EMAIL_RE.test(email.trim())) {
-    errors.email = 'Format email belum sesuai.'
+function buildInitialNotice(verified?: boolean, reset?: boolean): AuthNoticeState | null {
+  if (verified) {
+    return {
+      variant: 'success',
+      title: 'Email berhasil diaktifkan',
+      message: 'Silakan masuk dengan email dan kata sandi kamu untuk mulai menyiapkan toko.'
+    }
   }
-  if (!password) {
-    errors.password = 'Masukkan kata sandi.'
+  if (reset) {
+    return {
+      variant: 'success',
+      title: 'Kata sandi diperbarui',
+      message: 'Silakan masuk kembali menggunakan kata sandi baru kamu.'
+    }
   }
-  return errors
+  return null
 }
 
-function LoginHeader({ notice }: { notice: string | null }) {
-  return (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 className="type-heading text-foreground">Masuk ke akun</h1>
-        <p className="type-body-sm text-muted-foreground">
-          Belum punya akun?{' '}
-          <Link
-            href={ROUTES.REGISTER}
-            className="font-medium text-primary underline-offset-4 hover:underline dark:text-[#6699FF]"
-          >
-            Daftar sekarang
-          </Link>
-        </p>
-      </div>
-      {notice && (
-        <Alert variant="info" role="status">
-          <AlertTitle>Mode pratinjau antarmuka</AlertTitle>
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
-    </>
-  )
-}
-
-function LoginEmailField({
-  inputRef,
-  value,
-  error,
-  onChange,
-  onBlur
+function LoginFieldsForm({
+  initialEmail,
+  isPending,
+  onClearNotice,
+  onSubmit
 }: {
-  inputRef: React.RefObject<HTMLInputElement | null>
-  value: string
-  error?: string
-  onChange: (value: string) => void
-  onBlur: () => void
+  initialEmail?: string
+  isPending: boolean
+  onClearNotice: () => void
+  onSubmit: (values: { email: string; password: string }) => Promise<void>
 }) {
+  const form = useForm({
+    defaultValues: { email: initialEmail ?? '', password: '' },
+    validators: { onBlur: loginFormSchema, onSubmit: loginFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField([
+        { id: 'login-email', errors: formApi.getFieldMeta('email')?.errors ?? [] },
+        { id: 'login-password', errors: formApi.getFieldMeta('password')?.errors ?? [] }
+      ])
+    },
+    onSubmit: async ({ value }) => {
+      await onSubmit(value)
+    }
+  })
+
+  const showError = (meta: { isBlurred: boolean; errors: readonly unknown[] }) =>
+    getFirstFieldError(meta.errors, meta.isBlurred || form.state.submissionAttempts > 0)
+
   return (
-    <Field data-invalid={error ? 'true' : undefined}>
-      <FieldLabel htmlFor="login-email">Email</FieldLabel>
-      <Input
-        ref={inputRef}
-        id="login-email"
-        name="email"
-        type="email"
-        size="lg"
-        autoComplete="username"
-        spellCheck={false}
-        enterKeyHint="next"
-        placeholder="nama@usaha.com…"
-        required
-        value={value}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? 'login-email-error' : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onBlur}
-      />
-      {error && <FieldError id="login-email-error">{error}</FieldError>}
-    </Field>
+    <form
+      method="POST"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        void form.handleSubmit()
+      }}
+      className="flex flex-col gap-4"
+    >
+      <form.Field name="email">
+        {(field) => {
+          const error = showError(field.state.meta)
+          return (
+            <Field data-invalid={error ? 'true' : undefined}>
+              <FieldLabel htmlFor="login-email">Alamat email</FieldLabel>
+              <Input
+                id="login-email"
+                name="email"
+                type="email"
+                size="lg"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                placeholder="nama@gmail.com…"
+                required
+                value={field.state.value}
+                aria-invalid={error ? 'true' : undefined}
+                aria-describedby={error ? 'login-email-error' : undefined}
+                onChange={(event) => {
+                  onClearNotice()
+                  field.handleChange(event.target.value)
+                }}
+                onBlur={field.handleBlur}
+              />
+              {error && (
+                <FieldError id="login-email-error" className="ui-reveal-enter">
+                  {error}
+                </FieldError>
+              )}
+            </Field>
+          )
+        }}
+      </form.Field>
+      <form.Field name="password">
+        {(field) => (
+          <PasswordField
+            id="login-password"
+            name="password"
+            label="Kata sandi"
+            value={field.state.value}
+            autoComplete="current-password"
+            placeholder="Masukkan kata sandi…"
+            enterKeyHint="done"
+            error={showError(field.state.meta)}
+            labelTrailing={
+              <Link
+                href={ROUTES.FORGOT_PASSWORD}
+                className="inline-flex min-h-7 items-center rounded-sm text-[13px] font-medium text-muted-foreground underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-foreground hover:underline active:duration-75 active:scale-[0.97] active:opacity-75"
+              >
+                Lupa kata sandi?
+              </Link>
+            }
+            onChange={(next) => {
+              onClearNotice()
+              field.handleChange(next)
+            }}
+            onBlur={field.handleBlur}
+          />
+        )}
+      </form.Field>
+      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+        {isPending ? 'Memeriksa akun…' : 'Masuk'}
+      </Button>
+    </form>
   )
 }
 
-function LoginActions({
-  remember,
-  onRememberChange,
-  onSsoClick
+export function LoginForm({
+  initialEmail,
+  verified,
+  reset,
+  nextPath
 }: {
-  remember: boolean
-  onRememberChange: (checked: boolean) => void
-  onSsoClick: () => void
+  initialEmail?: string
+  verified?: boolean
+  reset?: boolean
+  nextPath?: string
 }) {
-  return (
-    <>
-      <div className="flex items-center gap-2.5">
-        <Checkbox
-          id="login-remember"
-          name="remember"
-          checked={remember}
-          onCheckedChange={(checked) => onRememberChange(Boolean(checked))}
-        />
-        <Label htmlFor="login-remember" className="text-sm font-normal text-foreground">
-          Ingat saya di perangkat ini
-        </Label>
-      </div>
-      <Button type="submit" size="lg" className="w-full">
-        Masuk
-      </Button>
-      <FieldSeparator>atau</FieldSeparator>
-      <Button type="button" variant="outline" size="lg" className="w-full" onClick={onSsoClick}>
-        Masuk dengan SSO
-      </Button>
-    </>
+  const router = useRouter()
+  const signInMutation = useSignInMutation()
+  const sendOtpMutation = useSendVerificationOtpMutation()
+  const [notice, setNotice] = useState<AuthNoticeState | null>(() =>
+    buildInitialNotice(verified, reset)
   )
-}
 
-export function LoginForm() {
-  const emailRef = useRef<HTMLInputElement>(null)
-  const passwordRef = useRef<HTMLInputElement>(null)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
-  const [touched, setTouched] = useState({ email: false, password: false })
-  const [errors, setErrors] = useState<FormErrors>({})
-  const [notice, setNotice] = useState<string | null>(null)
-
-  function handleBlur(field: 'email' | 'password') {
-    setTouched((prev) => ({ ...prev, [field]: true }))
-    const next = validateLogin(email, password)
-    setErrors((prev) => ({ ...prev, [field]: next[field] }))
+  async function handleVerifyRedirect(email: string) {
+    const trimmed = email.trim()
+    try {
+      await sendOtpMutation.mutateAsync({ email: trimmed, type: 'email-verification' })
+      router.push(`${ROUTES.VERIFY_EMAIL}?${new URLSearchParams({ email: trimmed }).toString()}`)
+    } catch (error) {
+      setNotice(extractServerErrorNotice(error, { title: 'Gagal mengirim kode verifikasi' }).notice)
+    }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function handleSubmit(values: { email: string; password: string }) {
     setNotice(null)
-    const next = validateLogin(email, password)
-    setTouched({ email: true, password: true })
-    setErrors(next)
-    if (next.email) {
-      emailRef.current?.focus()
-      return
+    try {
+      const me = await signInMutation.mutateAsync(values)
+      const target = resolvePostAuthDestination({
+        mustChangePassword: me.user.mustChangePassword,
+        hasWorkspace: Boolean(me.activeWorkspace) || me.workspaces.length > 0,
+        role: me.user.role,
+        provisionedBy: me.user.provisionedBy,
+        nextPath
+      })
+      router.replace(target)
+      router.refresh()
+    } catch (error) {
+      const parsed = extractServerErrorNotice(error, { title: 'Gagal masuk' })
+      if (parsed.code !== 'EMAIL_NOT_VERIFIED') {
+        setNotice(parsed.notice)
+        return
+      }
+      setNotice({
+        variant: 'warning',
+        title: 'Email belum diaktifkan',
+        message: 'Masukkan kode 6 angka dari email kamu sebelum masuk ke dashboard.',
+        action: (
+          <Button
+            type="button"
+            size="sm"
+            disabled={sendOtpMutation.isPending}
+            onClick={() => void handleVerifyRedirect(values.email)}
+          >
+            {sendOtpMutation.isPending ? 'Mengirim kode…' : 'Kirim kode & verifikasi'}
+          </Button>
+        )
+      })
     }
-    if (next.password) {
-      passwordRef.current?.focus()
-      return
-    }
-    setNotice(
-      `Formulir valid untuk ${email.trim()}${remember ? ' (ingat sesi)' : ''}. Endpoint autentikasi belum dihubungkan pada pratinjau UI ini.`
-    )
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <LoginHeader notice={notice} />
-
-      <form method="POST" noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <LoginEmailField
-          inputRef={emailRef}
-          value={email}
-          error={errors.email}
-          onChange={(next) => {
-            setEmail(next)
-            setNotice(null)
-            if (errors.email) {
-              setErrors((prev) => ({ ...prev, email: undefined }))
-            }
-          }}
-          onBlur={() => {
-            if (touched.email || email.length > 0) {
-              handleBlur('email')
-            }
-          }}
-        />
-
-        <PasswordField
-          id="login-password"
-          name="password"
-          label="Kata sandi"
-          value={password}
-          autoComplete="current-password"
-          placeholder="Masukkan kata sandi…"
-          enterKeyHint="done"
-          error={errors.password}
-          inputRef={passwordRef}
-          onChange={(next) => {
-            setPassword(next)
-            setNotice(null)
-            if (errors.password) {
-              setErrors((prev) => ({ ...prev, password: undefined }))
-            }
-          }}
-          onBlur={() => {
-            if (touched.password || password.length > 0) {
-              handleBlur('password')
-            }
-          }}
-          labelTrailing={
+      <div>
+        <div className="flex flex-col gap-2 text-center">
+          <h1 className="type-heading text-foreground">Selamat datang kembali</h1>
+          <p className="type-body-sm text-muted-foreground">
+            Baru di Nadi Web?{' '}
             <Link
-              href={ROUTES.FORGOT_PASSWORD}
-              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              href={ROUTES.REGISTER}
+              className="inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
             >
-              Lupa kata sandi?
+              Daftar
             </Link>
-          }
-        />
-
-        <LoginActions
-          remember={remember}
-          onRememberChange={setRemember}
-          onSsoClick={() => setNotice('Penyedia SSO belum terhubung pada pratinjau antarmuka ini.')}
-        />
-      </form>
+          </p>
+        </div>
+        <AuthNoticeAlert notice={notice} onDismiss={() => setNotice(null)} />
+      </div>
+      <LoginFieldsForm
+        initialEmail={initialEmail}
+        isPending={signInMutation.isPending}
+        onClearNotice={() => setNotice(null)}
+        onSubmit={handleSubmit}
+      />
     </div>
   )
 }

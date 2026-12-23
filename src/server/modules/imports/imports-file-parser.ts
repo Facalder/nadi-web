@@ -121,6 +121,36 @@ export function parseCsvMatrix(rawText: string): string[][] {
   return lines.map((line) => splitCsvLine(line, delimiter))
 }
 
+const MAX_XLSX_ENTRY_BYTES = 16 * 1024 * 1024
+
+async function readStreamWithLimit(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<Uint8Array> {
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) {
+      break
+    }
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw new BadRequestError('Isi berkas .xlsx melebihi batas ukuran aman', 'XLSX_TOO_LARGE')
+    }
+    chunks.push(value)
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return merged
+}
+
 async function readZipEntryText(bytes: Uint8Array, targetPath: string): Promise<string | null> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const decoder = new TextDecoder()
@@ -142,6 +172,9 @@ async function readZipEntryText(bytes: Uint8Array, targetPath: string): Promise<
       continue
     }
     if (method === 0) {
+      if (slice.byteLength > MAX_XLSX_ENTRY_BYTES) {
+        throw new BadRequestError('Isi berkas .xlsx melebihi batas ukuran aman', 'XLSX_TOO_LARGE')
+      }
       return decoder.decode(slice)
     }
     if (method === 8) {
@@ -149,7 +182,8 @@ async function readZipEntryText(bytes: Uint8Array, targetPath: string): Promise<
       const copy = new Uint8Array(slice.byteLength)
       copy.set(slice)
       const stream = new Blob([copy.buffer]).stream().pipeThrough(ds)
-      return await new Response(stream).text()
+      const inflated = await readStreamWithLimit(stream, MAX_XLSX_ENTRY_BYTES)
+      return decoder.decode(inflated)
     }
     throw new BadRequestError('Metode kompresi .xlsx tidak didukung', 'INVALID_XLSX')
   }

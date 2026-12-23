@@ -41,7 +41,7 @@ export async function getWorkspacePolicy(
   bindings: RuntimeBindings
 ): Promise<GovernancePolicyDto> {
   const workspace = requireActiveWorkspace(actor)
-  const store = getCacheStore(bindings.CACHE_KV)
+  const store = getCacheStore(bindings.CACHE_KV, bindings)
   try {
     const version = await store.getVersion('governance')
     const cached = await store.get<GovernancePolicyDto>(

@@ -97,7 +97,7 @@ async function resolveWorkspaceAccess(params: {
   workspaceId: string
 }): Promise<WorkspaceAccessContext | null> {
   const env = getServerEnv(params.bindings)
-  const cache = getCacheStore(params.bindings.CACHE_KV)
+  const cache = getCacheStore(params.bindings.CACHE_KV, params.bindings)
   const namespace = `rbac:${params.workspaceId}`
   let cacheKey: string | null = null
 

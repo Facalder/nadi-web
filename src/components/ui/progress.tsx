@@ -3,17 +3,34 @@
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress'
 import { cn } from 'cn'
 
-function Progress({ className, children, value, ...props }: ProgressPrimitive.Root.Props) {
+function Progress({
+  className,
+  children,
+  value,
+  min = 0,
+  max = 100,
+  ...props
+}: ProgressPrimitive.Root.Props) {
+  const span = max - min
+  const ratio =
+    typeof value === 'number' && Number.isFinite(value) && span > 0
+      ? Math.min(1, Math.max(0, (value - min) / span))
+      : null
+
   return (
     <ProgressPrimitive.Root
       value={value}
+      min={min}
+      max={max}
       data-slot="progress"
       className={cn('flex flex-wrap gap-3', className)}
       {...props}
     >
       {children}
       <ProgressTrack>
-        <ProgressIndicator />
+        <ProgressIndicator
+          style={ratio !== null ? { width: '100%', transform: `scaleX(${ratio})` } : undefined}
+        />
       </ProgressTrack>
     </ProgressPrimitive.Root>
   )
@@ -37,7 +54,7 @@ function ProgressIndicator({ className, ...props }: ProgressPrimitive.Indicator.
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
       className={cn(
-        'h-full bg-primary transition-[width,transform] duration-350 ease-[var(--ease-fluid)]',
+        'h-full origin-left bg-primary transition-transform duration-350 ease-[var(--ease-fluid)]',
         className
       )}
       {...props}

@@ -45,5 +45,26 @@ export const safeStorage = {
     } catch {
       return
     }
+  },
+  removeByPrefix(prefix: string, kind: 'local' | 'session' = 'local'): void {
+    const store = resolveStorage(kind)
+    if (!store) {
+      return
+    }
+    const fullPrefix = `${STORAGE_PREFIX}${prefix}`
+    try {
+      const toRemove: string[] = []
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i)
+        if (key && key.startsWith(fullPrefix)) {
+          toRemove.push(key)
+        }
+      }
+      for (const key of toRemove) {
+        store.removeItem(key)
+      }
+    } catch {
+      return
+    }
   }
 }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { z } from 'zod'
 import { BadRequestError, ForbiddenError, ServiceUnavailableError } from '@/server/api/errors'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
@@ -25,7 +26,7 @@ export function requireActiveWorkspace(actor: AuthActor): WorkspaceAccessContext
 
 export async function bumpModuleCache(namespace: string, bindings: RuntimeBindings): Promise<void> {
   try {
-    await getCacheStore(bindings.CACHE_KV).bumpVersion(namespace)
+    await getCacheStore(bindings.CACHE_KV, bindings).bumpVersion(namespace)
   } catch (error) {
     getLogger().warn({ err: error, namespace }, 'Gagal invalidasi cache modul')
   }
@@ -121,4 +122,37 @@ export function formatBusinessDate(date: Date, timezone = 'Asia/Jakarta'): strin
       day: '2-digit'
     }).format(date)
   }
+}
+
+const uuidHeaderSchema = z.string().uuid()
+
+export function parseIdempotencyKeyHeader(raw: string | undefined): string | null {
+  if (!raw) {
+    return null
+  }
+  const parsed = uuidHeaderSchema.safeParse(raw.trim())
+  if (!parsed.success) {
+    throw new BadRequestError(
+      'Header Idempotency-Key harus berupa UUID valid',
+      'INVALID_IDEMPOTENCY_KEY'
+    )
+  }
+  return parsed.data
+}
+
+export async function deriveScopedId(scope: string, key: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${scope}:${key}`)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  digest[6] = (digest[6] & 0x0f) | 0x50
+  digest[8] = (digest[8] & 0x3f) | 0x80
+  const hex = Array.from(digest.subarray(0, 16))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
+}
+
+export function isSqlitePrimaryKeyConflict(error: unknown): boolean {
+  const text =
+    error instanceof Error ? `${error.message} ${String(error.cause ?? '')}` : String(error ?? '')
+  return text.includes('SQLITE_CONSTRAINT_PRIMARYKEY') || text.includes('UNIQUE constraint failed')
 }

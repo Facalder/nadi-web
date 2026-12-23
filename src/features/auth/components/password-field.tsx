@@ -20,6 +20,8 @@ type PasswordFieldProps = {
   enterKeyHint: 'next' | 'done'
   description?: string
   error?: string
+  describedById?: string
+  preventCopy?: boolean
   required?: boolean
   minLength?: number
   inputRef?: RefObject<HTMLInputElement | null>
@@ -38,6 +40,8 @@ export function PasswordField({
   enterKeyHint,
   description,
   error,
+  describedById,
+  preventCopy = false,
   required = true,
   minLength,
   inputRef,
@@ -46,9 +50,16 @@ export function PasswordField({
   labelTrailing
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
   const descriptionId = description ? `${id}-desc` : undefined
+  const capsLockId = capsLock ? `${id}-caps` : undefined
   const errorId = error ? `${id}-error` : undefined
-  const describedBy = [descriptionId, errorId].filter(Boolean).join(' ') || undefined
+  const describedBy =
+    [describedById, descriptionId, capsLockId, errorId].filter(Boolean).join(' ') || undefined
+
+  function syncCapsLock(event: React.KeyboardEvent<HTMLInputElement>) {
+    setCapsLock(event.getModifierState('CapsLock'))
+  }
 
   return (
     <Field data-invalid={error ? 'true' : undefined}>
@@ -71,7 +82,14 @@ export function PasswordField({
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur}
+          onKeyDown={syncCapsLock}
+          onKeyUp={syncCapsLock}
+          onBlur={() => {
+            setCapsLock(false)
+            onBlur()
+          }}
+          onCopy={preventCopy ? (event) => event.preventDefault() : undefined}
+          onCut={preventCopy ? (event) => event.preventDefault() : undefined}
         />
         <InputGroupAddon align="inline-end">
           <InputGroupButton
@@ -85,8 +103,20 @@ export function PasswordField({
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      {capsLock && (
+        <p
+          id={capsLockId}
+          className="ui-reveal-enter text-[13px] font-medium text-amber-800 dark:text-amber-400"
+        >
+          Caps Lock sedang aktif.
+        </p>
+      )}
       {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
-      {error && <FieldError id={errorId}>{error}</FieldError>}
+      {error && (
+        <FieldError id={errorId} className="ui-reveal-enter">
+          {error}
+        </FieldError>
+      )}
     </Field>
   )
 }

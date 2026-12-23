@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, count, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import {
   auditLogs,
@@ -69,6 +69,28 @@ export async function findWorkspaceBySlug(db: AppDatabase, slug: string) {
     .where(and(eq(workspaces.slug, slug), isNull(workspaces.deletedAt)))
     .limit(1)
   return rows[0] ?? null
+}
+
+export async function countOwnedWorkspaces(db: AppDatabase, ownerId: string): Promise<number> {
+  const rows = await db
+    .select({ total: count() })
+    .from(workspaces)
+    .where(and(eq(workspaces.ownerId, ownerId), isNull(workspaces.deletedAt)))
+  return Number(rows[0]?.total ?? 0)
+}
+
+export async function findWorkspaceRolesByWorkspaceId(db: AppDatabase, workspaceId: string) {
+  return db
+    .select({
+      id: workspaceRoles.id,
+      systemKey: workspaceRoles.systemKey,
+      slug: workspaceRoles.slug,
+      name: workspaceRoles.name,
+      isSystem: workspaceRoles.isSystem
+    })
+    .from(workspaceRoles)
+    .where(and(eq(workspaceRoles.workspaceId, workspaceId), isNull(workspaceRoles.deletedAt)))
+    .orderBy(asc(workspaceRoles.createdAt))
 }
 
 export async function createWorkspaceBatch(
