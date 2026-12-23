@@ -1,12 +1,27 @@
-import type { BusinessType, WorkspaceRole } from '@/shared/enums'
+import type { BusinessType, ImportStatus, ProductUnit } from '@/shared/enums'
 
-export type DataSetupMode = 'empty' | 'import_csv' | 'pos_first'
+export type DataSetupMode = 'starter_pack' | 'manual_quick' | 'import_csv' | 'skip'
 
-export type InvitableRole = Exclude<WorkspaceRole, 'owner'>
+export type QuickProductItem = {
+  id: string
+  name: string
+  price: number
+  stock: number
+  unit: ProductUnit
+}
 
-export type TeamInvite = {
-  email: string
-  role: InvitableRole
+export type ImportPreviewRow = {
+  name: string
+  price: string
+  stock: string
+}
+
+export type ImportFilePreview = {
+  fileName: string
+  sizeBytes: number
+  kind: 'csv' | 'xlsx'
+  rowCount: number | null
+  sampleRows: ImportPreviewRow[]
 }
 
 export type OnboardingDraft = {
@@ -14,5 +29,54 @@ export type OnboardingDraft = {
   businessType: BusinessType
   timezone: string
   dataSetup: DataSetupMode
-  invites: TeamInvite[]
+  excludedStarterSkus: string[]
+  quickProducts: QuickProductItem[]
+  importPreview: ImportFilePreview | null
+  importFile: File | null
+}
+
+export type OnboardingCheckpoint = {
+  stepIndex: number
+  workspaceIdempotencyKey: string
+  createdWorkspaceId: string | null
+  insertedQuickIds: string[]
+  uploadedImportId: string | null
+  importIdempotencyKey: string
+  importFileName: string | null
+  needsImportReupload: boolean
+}
+
+export type CreateWorkspacePayload = {
+  name: string
+  businessType: BusinessType
+  timezone: string
+}
+
+export type CreateWorkspaceResponseDto = {
+  workspace: {
+    id: string
+    name: string
+    slug: string
+    businessType: BusinessType
+    timezone: string
+  }
+}
+
+export type StarterSeedResultDto = {
+  insertedCount: number
+  skippedCount: number
+}
+
+export type ImportRowErrorDto = {
+  row: number
+  message: string
+}
+
+export type OnboardingImportDto = {
+  id: string
+  status: ImportStatus
+  totalRows: number
+  importedRows: number
+  failedRows: number
+  errors: ImportRowErrorDto[]
 }
