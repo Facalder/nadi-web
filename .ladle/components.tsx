@@ -21,7 +21,7 @@ export const Provider = ({ children, globalState }: LadleGlobalProviderProps) =>
 
   return (
     <IconContext.Provider value={{ weight: 'duotone', size: 18 }}>
-      <div className="min-h-screen bg-background p-6 text-foreground">{children}</div>
+      <div className="min-h-screen bg-background p-6 font-sans text-foreground">{children}</div>
     </IconContext.Provider>
   )
 }

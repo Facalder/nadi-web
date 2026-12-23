@@ -13,6 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="id" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
+        <meta name="text-scale" content="scale" />
       </head>
       <body className="min-h-dvh">
         <AppProviders>{children}</AppProviders>

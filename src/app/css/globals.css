@@ -2,33 +2,110 @@
 @import 'tw-animate-css';
 @import './color.css';
 @import './typography.css';
+@import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 1.75rem;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-float: 0 2px 12px -2px rgb(0 0 0 / 0.05), 0 1px 3px -1px rgb(0 0 0 / 0.03);
+  --shadow-modal: 0 12px 36px -8px rgb(0 0 0 / 0.12), 0 2px 8px -2px rgb(0 0 0 / 0.05);
+}
+
+@keyframes table-row-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes table-row-flash {
+  0% {
+    background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+:root {
+  --radius: 0.75rem;
 }
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-border outline-ring/50;
   }
 
   html {
     accent-color: var(--primary);
     scroll-behavior: smooth;
+    scroll-padding-top: 4rem;
+    scroll-padding-bottom: 5.5rem;
+    scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+    @apply font-sans;
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply font-sans antialiased bg-background text-foreground;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
   }
 
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='button']:not(:disabled),
+  input[type='reset']:not(:disabled),
+  [role='button']:not([aria-disabled='true']):not([data-disabled]),
+  [role='link']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']):not([data-disabled]),
+  [role='menuitemcheckbox']:not([aria-disabled='true']):not([data-disabled]),
+  [role='menuitemradio']:not([aria-disabled='true']):not([data-disabled]),
+  [role='option']:not([aria-disabled='true']):not([data-disabled]),
+  [role='tab']:not([aria-disabled='true']):not([data-disabled]),
+  [role='switch']:not([aria-disabled='true']):not([data-disabled]),
+  [role='checkbox']:not([aria-disabled='true']):not([data-disabled]),
+  [role='radio']:not([aria-disabled='true']):not([data-disabled]),
+  [role='combobox']:not([aria-disabled='true']):not([data-disabled]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled='true'],
+  [data-disabled] {
+    cursor: not-allowed;
   }
 }
 
@@ -36,6 +113,7 @@
   html {
     scroll-behavior: auto;
   }
+
   *,
   *::before,
   *::after {
@@ -45,6 +123,75 @@
   }
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot='select-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='dropdown-menu-sub-content'],
+  [data-slot='combobox-content'],
+  [data-slot='context-menu-content'],
+  [data-slot='context-menu-sub-content'],
+  [data-slot='menubar-content'],
+  [data-slot='menubar-sub-content'] {
+    background-color: var(--popover) !important;
+  }
+
+  [data-slot='select-content']::before,
+  [data-slot='dropdown-menu-content']::before,
+  [data-slot='dropdown-menu-sub-content']::before,
+  [data-slot='combobox-content']::before,
+  [data-slot='context-menu-content']::before,
+  [data-slot='context-menu-sub-content']::before,
+  [data-slot='menubar-content']::before,
+  [data-slot='menubar-sub-content']::before {
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  [data-slot='card'],
+  [data-slot='accordion'],
+  [data-slot='alert'],
+  [data-slot='attachment'],
+  [data-slot='menubar'],
+  [data-slot='table-container'],
+  [data-slot='panel'] {
+    border-color: var(--border) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
 @utility scroll-contain {
   overscroll-behavior: contain;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row'] {
+  animation:
+    table-row-enter 280ms var(--ease-fluid) both,
+    table-row-flash 700ms var(--ease-spring) both;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(2) {
+  animation-delay: 25ms;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(3) {
+  animation-delay: 50ms;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(4) {
+  animation-delay: 75ms;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(5) {
+  animation-delay: 100ms;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(n + 6) {
+  animation-delay: 120ms;
 }
