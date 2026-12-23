@@ -85,19 +85,39 @@ describe('Email OTP 6 digit di workerd', () => {
       password: 'PasswordKuat123!'
     })
 
-    clearTestEmailOutbox()
-    const sendVerify = await postJson(app, bindings, '/auth/email-otp/send-verification-otp', {
+    const initialOutbox = getTestEmailOutbox().filter((item) => item.to === email)
+    expect(initialOutbox).toHaveLength(1)
+    const verifyOtp = /\b\d{6}\b/.exec(initialOutbox[0]?.text ?? '')?.[0]
+    expect(verifyOtp).toBeDefined()
+
+    const cooldownBlocked = await postJson(app, bindings, '/auth/email-otp/send-verification-otp', {
       email,
       type: 'email-verification'
     })
-    expect(sendVerify.status).toBe(200)
+    expect(cooldownBlocked.status).toBe(429)
 
-    const verifyOtp = /\b\d{6}\b/.exec(getTestEmailOutbox()[0]?.text ?? '')?.[0]
-    expect(verifyOtp).toBeDefined()
-    expect(
-      (await postJson(app, bindings, '/auth/email-otp/verify-email', { email, otp: verifyOtp }))
-        .status
-    ).toBe(200)
+    const verifyRes = await postJson(app, bindings, '/auth/email-otp/verify-email', {
+      email,
+      otp: verifyOtp
+    })
+    expect(verifyRes.status).toBe(200)
+    const verifyBody = (await verifyRes.json()) as { status: boolean; token: string | null }
+    expect(verifyBody.status).toBe(true)
+    expect(verifyBody.token).toBeTruthy()
+    expect(extractCookies(verifyRes)).toContain('better-auth.session_token=')
+
+    clearTestEmailOutbox()
+    const resendAfterVerified = await postJson(
+      app,
+      bindings,
+      '/auth/email-otp/send-verification-otp',
+      {
+        email: `verified-${crypto.randomUUID().slice(0, 8)}@nadi.test`,
+        type: 'email-verification'
+      }
+    )
+    expect(resendAfterVerified.status).toBe(200)
+    expect(getTestEmailOutbox()).toHaveLength(0)
 
     clearTestEmailOutbox()
     await postJson(app, bindings, '/auth/email-otp/send-verification-otp', {

@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { zodValidationHook } from '@/server/api/async-handler'
 import { BadRequestError } from '@/server/api/errors'
+import { parseIdempotencyKeyHeader } from '@/server/api/module-helpers'
 import {
   getActorOrThrow,
   getBindings,
@@ -129,7 +130,8 @@ export function createImportsController() {
             claimedMime: file.type,
             bytes,
             importType: meta.data.importType,
-            isSynthetic: meta.data.isSynthetic === 'true'
+            isSynthetic: meta.data.isSynthetic === 'true',
+            idempotencyKey: parseIdempotencyKeyHeader(c.req.header('idempotency-key'))
           },
           getBindings(c),
           c.get('requestId')

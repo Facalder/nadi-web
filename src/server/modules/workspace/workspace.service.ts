@@ -3,18 +3,23 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@
 import {
   bumpRbacCache,
   computeTrashPurgeDate,
+  deriveScopedId,
+  isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
   requireDb,
   slugifyKebab
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
+import { getServerEnv } from '@/server/env'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { SYSTEM_ROLE_DEFINITIONS } from '@/shared/permissions'
 import {
+  countOwnedWorkspaces,
   createWorkspaceBatch,
   findWorkspaceById,
   findWorkspaceBySlug,
+  findWorkspaceRolesByWorkspaceId,
   findWorkspacesByUserId,
   softDeleteWorkspaceBatch,
   updateWorkspaceBatch
@@ -69,15 +74,61 @@ export async function getCurrentWorkspace(
   }
 }
 
+async function loadOwnedWorkspaceResult(
+  db: AppDatabase,
+  workspaceId: string,
+  ownerId: string
+): Promise<CreateWorkspaceResult | null> {
+  const existing = await findWorkspaceById(db, workspaceId)
+  if (!existing || existing.ownerId !== ownerId) {
+    return null
+  }
+  const roles = await findWorkspaceRolesByWorkspaceId(db, workspaceId)
+  return {
+    workspace: {
+      id: existing.id,
+      ownerId: existing.ownerId,
+      name: existing.name,
+      slug: existing.slug,
+      businessType: existing.businessType,
+      status: existing.status,
+      timezone: existing.timezone,
+      currency: existing.currency,
+      createdAt: existing.createdAt.toISOString()
+    },
+    roles
+  }
+}
+
 export async function createWorkspace(
   actor: AuthActor,
   input: CreateWorkspaceInput,
   bindings: RuntimeBindings,
-  requestId?: string
+  requestId?: string,
+  idempotencyKey?: string | null
 ): Promise<CreateWorkspaceResult> {
   const db = requireDb(bindings)
+  const workspaceId = idempotencyKey
+    ? await deriveScopedId(`ws:${actor.userId}`, idempotencyKey)
+    : crypto.randomUUID()
+
+  if (idempotencyKey) {
+    const existing = await loadOwnedWorkspaceResult(db, workspaceId, actor.userId)
+    if (existing) {
+      return existing
+    }
+  }
+
+  const maxWorkspaces = getServerEnv(bindings).MAX_WORKSPACES_PER_USER
+  const ownedCount = await countOwnedWorkspaces(db, actor.userId)
+  if (ownedCount >= maxWorkspaces) {
+    throw new ForbiddenError(
+      `Jumlah toko aktif sudah mencapai batas maksimal (${maxWorkspaces} toko)`,
+      'WORKSPACE_LIMIT_REACHED'
+    )
+  }
+
   const now = new Date()
-  const workspaceId = crypto.randomUUID()
   const slug = await resolveUniqueSlug(db, input.name, input.slug)
   const seededRoles = SYSTEM_ROLE_DEFINITIONS.map((def) => ({
     id: crypto.randomUUID(),
@@ -91,20 +142,30 @@ export async function createWorkspace(
   const timezone = input.timezone?.trim() || 'Asia/Jakarta'
   const currency = input.currency?.trim().toUpperCase() || 'IDR'
 
-  await createWorkspaceBatch(db, {
-    workspaceId,
-    ownerId: actor.userId,
-    sessionId: actor.sessionId,
-    name: input.name.trim(),
-    slug,
-    businessType: input.businessType,
-    timezone,
-    currency,
-    ownerRoleId: ownerRole.id,
-    roles: seededRoles,
-    requestId,
-    now
-  })
+  try {
+    await createWorkspaceBatch(db, {
+      workspaceId,
+      ownerId: actor.userId,
+      sessionId: actor.sessionId,
+      name: input.name.trim(),
+      slug,
+      businessType: input.businessType,
+      timezone,
+      currency,
+      ownerRoleId: ownerRole.id,
+      roles: seededRoles,
+      requestId,
+      now
+    })
+  } catch (error) {
+    if (idempotencyKey && isSqlitePrimaryKeyConflict(error)) {
+      const existing = await loadOwnedWorkspaceResult(db, workspaceId, actor.userId)
+      if (existing) {
+        return existing
+      }
+    }
+    throw error
+  }
   await bumpRbacCache(workspaceId, bindings)
 
   return {

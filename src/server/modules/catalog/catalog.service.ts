@@ -5,6 +5,8 @@ import {
   bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
+  deriveScopedId,
+  isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
   requireDb,
   resolvePageLimit
@@ -104,10 +106,19 @@ export async function createWorkspaceProduct(
   actor: AuthActor,
   input: CreateProductInput,
   bindings: RuntimeBindings,
-  requestId?: string
+  requestId?: string,
+  idempotencyKey?: string | null
 ): Promise<ProductDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
+  const productId = idempotencyKey
+    ? await deriveScopedId(`prod:${workspace.workspaceId}`, idempotencyKey)
+    : crypto.randomUUID()
+
+  if (idempotencyKey && (await findProductById(db, workspace.workspaceId, productId))) {
+    return getWorkspaceProduct(actor, productId, bindings)
+  }
+
   const sku = normalizeSku(input.sku) ?? null
   if (sku && (await findProductBySku(db, workspace.workspaceId, sku))) {
     throw new ConflictError('SKU produk sudah digunakan di toko ini', 'PRODUCT_SKU_CONFLICT')
@@ -115,28 +126,38 @@ export async function createWorkspaceProduct(
   const ingredients = input.ingredients ?? []
   await validateIngredients(db, workspace.workspaceId, null, ingredients)
 
-  const productId = crypto.randomUUID()
-  await createProductBatch(db, {
-    id: productId,
-    workspaceId: workspace.workspaceId,
-    sku,
-    name: input.name.trim(),
-    category: input.category?.trim() || 'Umum',
-    itemType: input.itemType ?? 'finished_good',
-    unit: input.unit ?? 'pcs',
-    requiresKitchen: input.requiresKitchen ?? false,
-    sellPriceIdr: input.sellPriceIdr,
-    costPriceIdr: input.costPriceIdr ?? 0,
-    stockQty: input.stockQty ?? 0,
-    minStockThreshold: input.minStockThreshold ?? 0,
-    maxStockThreshold: input.maxStockThreshold ?? null,
-    isActive: input.isActive ?? true,
-    ingredients,
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    requestId,
-    now: new Date()
-  })
+  try {
+    await createProductBatch(db, {
+      id: productId,
+      workspaceId: workspace.workspaceId,
+      sku,
+      name: input.name.trim(),
+      category: input.category?.trim() || 'Umum',
+      itemType: input.itemType ?? 'finished_good',
+      unit: input.unit ?? 'pcs',
+      requiresKitchen: input.requiresKitchen ?? false,
+      sellPriceIdr: input.sellPriceIdr,
+      costPriceIdr: input.costPriceIdr ?? 0,
+      stockQty: input.stockQty ?? 0,
+      minStockThreshold: input.minStockThreshold ?? 0,
+      maxStockThreshold: input.maxStockThreshold ?? null,
+      isActive: input.isActive ?? true,
+      ingredients,
+      actorId: actor.userId,
+      actorRole: workspace.roleSlug,
+      requestId,
+      now: new Date()
+    })
+  } catch (error) {
+    if (
+      idempotencyKey &&
+      isSqlitePrimaryKeyConflict(error) &&
+      (await findProductById(db, workspace.workspaceId, productId))
+    ) {
+      return getWorkspaceProduct(actor, productId, bindings)
+    }
+    throw error
+  }
 
   await bumpModuleCache('catalog', bindings)
   return getWorkspaceProduct(actor, productId, bindings)

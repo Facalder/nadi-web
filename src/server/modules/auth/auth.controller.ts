@@ -8,6 +8,8 @@ import { authRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { APP_CONSTANTS } from '@/shared/constants'
+import { sendVerificationOtpRequestSchema } from '@/shared/auth-schemas'
+import { guardAndForwardSendVerificationOtp } from './auth-otp-guard'
 import {
   completeFirstPasswordChange,
   forwardBetterAuthRequest,
@@ -75,6 +77,16 @@ export function createAuthController() {
         c.get('requestId')
       )
       return jsonOk(c, result)
+    }
+  )
+
+  router.post(
+    '/email-otp/send-verification-otp',
+    authRateLimitMiddleware(),
+    zValidator('json', sendVerificationOtpRequestSchema, zodValidationHook),
+    async (c) => {
+      const input = c.req.valid('json')
+      return guardAndForwardSendVerificationOtp(c.req.raw, input, getBindings(c))
     }
   )
 

@@ -1,12 +1,21 @@
 import 'server-only'
 import { APIError } from 'better-auth'
 import { and, asc, eq, isNull } from 'drizzle-orm'
+import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { user, verification, workspaceMembers, workspaces } from '@/server/db/schema'
+import { getLogger } from '@/server/logging/logger'
 import { sendEmailWithResend } from '@/server/mail/resend'
 import { buildOtpEmail, type OtpEmailPurpose } from '@/server/mail/templates'
 import { APP_CONSTANTS } from '@/shared/constants'
+import { getPublicEnv } from '@/shared/env'
+
+export const OTP_RESEND_COOLDOWN_SECONDS = 60
+
+export function buildOtpCooldownKey(type: OtpEmailPurpose, email: string): string {
+  return `otp-cooldown:${type}:${email.trim().toLowerCase()}`
+}
 
 export function isUserBanned(
   record: { banned?: boolean | null; banExpires?: Date | string | null } | null | undefined,
@@ -107,15 +116,39 @@ export async function handleSendVerificationOtp(params: {
 
   const record = rows[0]
   const needsVerifiedForSignIn = params.type === 'sign-in' && !record?.emailVerified
-  if (!record || record.deletedAt !== null || isUserBanned(record) || needsVerifiedForSignIn) {
+  const alreadyVerifiedForActivation =
+    params.type === 'email-verification' && Boolean(record?.emailVerified)
+  if (
+    !record ||
+    record.deletedAt !== null ||
+    isUserBanned(record) ||
+    needsVerifiedForSignIn ||
+    alreadyVerifiedForActivation
+  ) {
     await params.db.delete(verification).where(eq(verification.identifier, otpIdentifier))
     return
   }
 
   await sendEmailWithResend(
-    buildOtpEmail({ to: normalizedEmail, name: record.name, otp: params.otp, type: params.type }),
+    await buildOtpEmail({
+      to: normalizedEmail,
+      name: record.name,
+      otp: params.otp,
+      type: params.type,
+      appUrl: getPublicEnv().NEXT_PUBLIC_APP_URL
+    }),
     params.bindings
   )
+
+  try {
+    await getCacheStore(params.bindings.CACHE_KV, params.bindings).set(
+      buildOtpCooldownKey(params.type, normalizedEmail),
+      Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000,
+      OTP_RESEND_COOLDOWN_SECONDS
+    )
+  } catch (error) {
+    getLogger().warn({ err: error }, 'Gagal menulis cooldown OTP ke cache')
+  }
 }
 
 export function buildUserAdditionalFields() {

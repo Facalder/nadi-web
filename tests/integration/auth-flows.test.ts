@@ -98,9 +98,13 @@ describe('Owner signup, verifikasi email & onboarding workspace di workerd', () 
     expect(unverifiedSignIn.status).toBe(403)
 
     const mail = getTestEmailOutbox().find((item) => item.to === email)
-    const verifyUrl = /https?:\/\/[^\s"<]+/.exec(mail?.text ?? '')?.[0]
-    expect(verifyUrl).toBeDefined()
-    expect((await app.request(verifyUrl!, { method: 'GET' }, bindings)).status).toBe(302)
+    const otpCode = /\b\d{6}\b/.exec(mail?.text ?? '')?.[0]
+    expect(otpCode).toBeDefined()
+    const verifyRes = await postJson(app, bindings, '/auth/email-otp/verify-email', {
+      email,
+      otp: otpCode
+    })
+    expect(verifyRes.status).toBe(200)
 
     const signInRes = await postJson(app, bindings, '/auth/sign-in/email', {
       email,

@@ -110,13 +110,21 @@ describe('Modul catalog (produk, resep, starter seed, dan stok)', () => {
       bindings,
       'POST',
       '/catalog/products/seed-starter',
-      undefined,
+      { excludeSkus: ['BHN-BIJI'] },
       ownerCookie
     )
     expect(seedRes.status).toBe(201)
-    expect(((await seedRes.json()) as { data: { insertedCount: number } }).data.insertedCount).toBe(
-      5
+    expect(await seedRes.json()).toMatchObject({ data: { insertedCount: 4, skippedCount: 1 } })
+    const seedRestRes = await jsonReq(
+      app,
+      bindings,
+      'POST',
+      '/catalog/products/seed-starter',
+      undefined,
+      ownerCookie
     )
+    expect(seedRestRes.status).toBe(201)
+    expect(await seedRestRes.json()).toMatchObject({ data: { insertedCount: 1, skippedCount: 4 } })
 
     const rawRes = await jsonReq(
       app,
@@ -171,11 +179,7 @@ describe('Modul catalog (produk, resep, starter seed, dan stok)', () => {
       ownerCookie
     )
     expect(stockRes.status).toBe(200)
-    const afterStock = (
-      (await stockRes.json()) as { data: { stockQty: number; catalogVersion: number } }
-    ).data
-    expect(afterStock.stockQty).toBe(25)
-    expect(afterStock.catalogVersion).toBe(1)
+    expect(await stockRes.json()).toMatchObject({ data: { stockQty: 25, catalogVersion: 1 } })
 
     const patchRes = await jsonReq(
       app,
@@ -186,9 +190,7 @@ describe('Modul catalog (produk, resep, starter seed, dan stok)', () => {
       ownerCookie
     )
     expect(patchRes.status).toBe(200)
-    expect(
-      ((await patchRes.json()) as { data: { catalogVersion: number } }).data.catalogVersion
-    ).toBe(2)
+    expect(await patchRes.json()).toMatchObject({ data: { catalogVersion: 2 } })
   })
 })
 
