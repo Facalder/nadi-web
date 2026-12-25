@@ -12,6 +12,12 @@ Setiap perubahan antarmuka wajib mengikuti urutan analisis berikut sebelum imple
 4. **`shadcn` & `tailwind-design-system`:** Memakai primitif `@base-ui/react` (`src/components/ui/*`) dan token CSS di `src/app/css/{color,typography,globals}.css`.
 5. **`ponytail`:** Menulis implementasi paling ringkas tanpa komponen/wrapper spekulatif dan tanpa komentar kode.
 
+### Navigasi Dashboard
+
+- Setiap halaman dashboard tampil langsung di sidebar (`dashboard-nav.ts`). Dilarang menyembunyikan halaman di balik tab.
+- Nama menu, judul panduan, breadcrumb, dan `h1` halaman wajib sama. `tests/unit/dashboard-nav.test.ts` menjaga kelengkapan menu dan kesamaan nama menu, panduan, dan breadcrumb.
+- `Tabs` hanya untuk pilihan di dalam satu tugas, misalnya metode pembayaran atau rentang 7/30 hari.
+
 ## 2. Optimasi API Fetching (Client)
 
 Seluruh komunikasi HTTP klien terpusat di `src/features/<fitur>/api/*.api.ts` melalui `apiClient` (`src/lib/axios.ts`) dan dikonsumsi lewat hook TanStack Query di `src/features/<fitur>/hooks/`.
@@ -22,12 +28,17 @@ Seluruh komunikasi HTTP klien terpusat di `src/features/<fitur>/api/*.api.ts` me
 - **Normalisasi Filter & Anti-Flicker:** Hapus field `undefined` / string kosong dari query params sebelum membentuk `queryKey`; gunakan `debounce >= 250ms` untuk pencarian teks dan `placeholderData: keepPreviousData` pada paginasi.
 - **RSC Hydration:** Untuk data kritis _above-the-fold_, muat data awal di Server Component (`page.tsx`) atau hydrate ke query client guna menghindari waterfall klien.
 
+### Format Rupiah
+
+Ikuti penulisan Bank Indonesia: `Rp1.245.000` (tanpa spasi, titik untuk ribuan, koma untuk desimal). Bentuk singkat menulis satuan utuh: `Rp1,2 juta`. Selalu pakai `formatIdr` atau `formatIdrCompact` dari `@/shared/format`, termasuk di email dan pesan galat server. Jangan merangkai `Rp` secara manual.
+
 ## 3. Resources Optimization (`next/image`, Fonts, & Cloudflare R2)
 
 - **Gambar (`next/image` Resmi):**
   - Tag `<img>` mentah dilarang oleh `oxlint` (`nextjs/no-img-element`) dan `bun run check:rules` (`no-img-element`).
   - Wajib memakai `Image` dari `next/image` dengan format AVIF/WebP aktif di `next.config.ts`.
   - Wajib menyertakan `alt` deskriptif (`alt=""` untuk gambar dekoratif) serta `width`/`height` eksplisit atau `fill` + `sizes` untuk mencegah CLS. Gunakan `priority` hanya pada gambar LCP utama.
+  - Foto menu boleh berupa tautan HTTPS eksternal. Karena itu CSP `img-src` di `src/shared/security-headers.ts` wajib memuat `https:`, selaras dengan validasi `imageUrl` di `src/shared/catalog-schemas.ts`.
 - **Font Lokal:** Seluruh font memakai bundel `allo-font`, `@fontsource-variable/inter`, dan `@fontsource/ibm-plex-mono` lokal; dilarang memuat stylesheet font eksternal saat runtime.
 - **Upload & Penyajian Berkas (`R2_BUCKET`):**
   - Upload biner tidak melewati batas JSON `512 KiB`, melainkan memakai jalur upload khusus / presigned URL R2 dengan validasi **magic-bytes MIME**, allowlist ekstensi, dan batas ukuran per kategori berkas.
