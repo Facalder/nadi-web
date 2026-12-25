@@ -1,0 +1,189 @@
+'use client'
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  adjustProductStock,
+  createProduct,
+  createPromo,
+  createPurchaseOrder,
+  createSupplier,
+  deleteProduct,
+  deletePromo,
+  deletePurchaseOrder,
+  deleteSupplier,
+  fetchProducts,
+  fetchPromos,
+  fetchPurchaseOrders,
+  fetchSuppliers,
+  seedStarterProducts,
+  transitionPurchaseOrder,
+  updateProduct,
+  updatePromo,
+  updateSupplier,
+  uploadProductImage
+} from '../api/catalog.api'
+import type { ProductSavePayload, PromoSavePayload, SupplierSavePayload } from '../types'
+
+export const catalogQueryKeys = {
+  all: ['catalog'] as const,
+  products: (params: Record<string, unknown>) =>
+    [...catalogQueryKeys.all, 'products', params] as const,
+  suppliers: (params: Record<string, unknown>) =>
+    [...catalogQueryKeys.all, 'suppliers', params] as const,
+  promos: (params: Record<string, unknown>) => [...catalogQueryKeys.all, 'promos', params] as const,
+  purchaseOrders: (params: Record<string, unknown>) =>
+    [...catalogQueryKeys.all, 'purchase-orders', params] as const
+}
+
+function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: catalogQueryKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ['overview'] })
+  ])
+}
+
+const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
+
+export function useProductsQuery(params: {
+  q?: string
+  itemType?: string
+  cursor?: string
+  limit?: number
+}) {
+  return useQuery({
+    queryKey: catalogQueryKeys.products(params),
+    queryFn: ({ signal }) => fetchProducts(params, signal),
+    placeholderData: keepPreviousData,
+    meta: SUPPRESS_TOAST
+  })
+}
+
+export function useSuppliersQuery(params: { q?: string; cursor?: string; limit?: number }) {
+  return useQuery({
+    queryKey: catalogQueryKeys.suppliers(params),
+    queryFn: ({ signal }) => fetchSuppliers(params, signal),
+    placeholderData: keepPreviousData,
+    meta: SUPPRESS_TOAST
+  })
+}
+
+export function usePromosQuery(params: { cursor?: string; limit?: number }) {
+  return useQuery({
+    queryKey: catalogQueryKeys.promos(params),
+    queryFn: ({ signal }) => fetchPromos(params, signal),
+    placeholderData: keepPreviousData,
+    meta: SUPPRESS_TOAST
+  })
+}
+
+export function usePurchaseOrdersQuery(params: { cursor?: string; limit?: number }) {
+  return useQuery({
+    queryKey: catalogQueryKeys.purchaseOrders(params),
+    queryFn: ({ signal }) => fetchPurchaseOrders(params, signal),
+    placeholderData: keepPreviousData,
+    meta: SUPPRESS_TOAST
+  })
+}
+
+export function useUploadProductImage() {
+  return useMutation({
+    mutationFn: uploadProductImage,
+    onSuccess: () => toast.success('Foto menu berhasil diunggah.')
+  })
+}
+
+export function useCatalogMutations() {
+  const queryClient = useQueryClient()
+
+  return {
+    saveProduct: useMutation({
+      mutationFn: (vars: { id?: string; payload: ProductSavePayload }) =>
+        vars.id ? updateProduct(vars.id, vars.payload) : createProduct(vars.payload),
+      onSuccess: async (_d, vars) => {
+        toast.success(vars.id ? 'Perubahan barang disimpan.' : 'Barang baru ditambahkan.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    adjustStock: useMutation({
+      mutationFn: (vars: { id: string; qtyDelta: number; reason?: string }) =>
+        adjustProductStock(vars.id, { qtyDelta: vars.qtyDelta, reason: vars.reason }),
+      onSuccess: async () => {
+        toast.success('Jumlah stok berhasil diperbarui.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    removeProduct: useMutation({
+      mutationFn: deleteProduct,
+      onSuccess: async () => {
+        toast.success('Barang dipindahkan ke Tempat Sampah.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    seedStarter: useMutation({
+      mutationFn: seedStarterProducts,
+      onSuccess: async (res) => {
+        toast.success(`${res.insertedCount} barang contoh ditambahkan.`)
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    saveSupplier: useMutation({
+      mutationFn: (vars: { id?: string; payload: SupplierSavePayload }) =>
+        vars.id ? updateSupplier(vars.id, vars.payload) : createSupplier(vars.payload),
+      onSuccess: async (_d, vars) => {
+        toast.success(vars.id ? 'Data pemasok diperbarui.' : 'Pemasok baru ditambahkan.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    removeSupplier: useMutation({
+      mutationFn: deleteSupplier,
+      onSuccess: async () => {
+        toast.success('Pemasok dipindahkan ke Tempat Sampah.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    savePromo: useMutation({
+      mutationFn: (vars: { id?: string; payload: PromoSavePayload }) =>
+        vars.id ? updatePromo(vars.id, vars.payload) : createPromo(vars.payload),
+      onSuccess: async (_d, vars) => {
+        toast.success(vars.id ? 'Promo diperbarui.' : 'Promo baru dibuat.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    removePromo: useMutation({
+      mutationFn: deletePromo,
+      onSuccess: async () => {
+        toast.success('Promo dipindahkan ke Tempat Sampah.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    createPo: useMutation({
+      mutationFn: createPurchaseOrder,
+      onSuccess: async () => {
+        toast.success('Pesanan stok (PO) berhasil dibuat.')
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    transitionPo: useMutation({
+      mutationFn: (vars: { poId: string; action: 'issue' | 'receive' | 'cancel' }) =>
+        transitionPurchaseOrder(vars.poId, vars.action),
+      onSuccess: async (_d, vars) => {
+        const msg =
+          vars.action === 'receive'
+            ? 'Barang diterima dan stok sudah bertambah.'
+            : vars.action === 'issue'
+              ? 'Pesanan stok dikirim ke pemasok.'
+              : 'Pesanan stok dibatalkan.'
+        toast.success(msg)
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    removePo: useMutation({
+      mutationFn: deletePurchaseOrder,
+      onSuccess: async () => {
+        toast.success('Pesanan stok dipindahkan ke Tempat Sampah.')
+        await invalidateCatalog(queryClient)
+      }
+    })
+  }
+}

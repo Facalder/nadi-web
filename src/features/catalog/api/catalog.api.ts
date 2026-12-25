@@ -1,0 +1,165 @@
+import { apiClient, unwrapApiResponse } from '@/lib/axios'
+import type { ApiResponse, CursorPage } from '@/shared/api-contract'
+import { cleanParams } from '@/shared/format'
+import { API_ROUTES } from '@/shared/routes'
+import type {
+  CreatePoPayload,
+  ProductItem,
+  ProductSavePayload,
+  PromoItem,
+  PromoSavePayload,
+  PurchaseOrderEntry,
+  SupplierItem,
+  SupplierSavePayload
+} from '../types'
+
+const BASE = API_ROUTES.CATALOG
+
+export async function fetchProducts(
+  params: { q?: string; itemType?: string; activeOnly?: boolean; cursor?: string; limit?: number },
+  signal?: AbortSignal
+): Promise<CursorPage<ProductItem>> {
+  const response = await apiClient.get<ApiResponse<CursorPage<ProductItem>>>(`${BASE}/products`, {
+    params: cleanParams(params),
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
+export async function createProduct(payload: ProductSavePayload): Promise<ProductItem> {
+  const response = await apiClient.post<ApiResponse<ProductItem>>(`${BASE}/products`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function uploadProductImage(file: File): Promise<{ imageUrl: string }> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await apiClient.post<ApiResponse<{ imageUrl: string }>>(
+    `${BASE}/products/image`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function updateProduct(id: string, payload: ProductSavePayload): Promise<ProductItem> {
+  const rest = { ...payload }
+  delete rest.stockQty
+  const response = await apiClient.patch<ApiResponse<ProductItem>>(`${BASE}/products/${id}`, rest)
+  return unwrapApiResponse(response)
+}
+
+export async function adjustProductStock(
+  id: string,
+  payload: { qtyDelta: number; reason?: string }
+): Promise<ProductItem> {
+  const response = await apiClient.post<ApiResponse<ProductItem>>(
+    `${BASE}/products/${id}/stock-adjust`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/products/${id}`)
+}
+
+export async function seedStarterProducts(): Promise<{
+  insertedCount: number
+  skippedCount: number
+}> {
+  const response = await apiClient.post<
+    ApiResponse<{ insertedCount: number; skippedCount: number }>
+  >(`${BASE}/products/seed-starter`, {})
+  return unwrapApiResponse(response)
+}
+
+export async function fetchSuppliers(
+  params: { q?: string; cursor?: string; limit?: number },
+  signal?: AbortSignal
+): Promise<CursorPage<SupplierItem>> {
+  const response = await apiClient.get<ApiResponse<CursorPage<SupplierItem>>>(`${BASE}/suppliers`, {
+    params: cleanParams(params),
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
+export async function createSupplier(payload: SupplierSavePayload): Promise<SupplierItem> {
+  const response = await apiClient.post<ApiResponse<SupplierItem>>(`${BASE}/suppliers`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function updateSupplier(
+  id: string,
+  payload: SupplierSavePayload
+): Promise<SupplierItem> {
+  const response = await apiClient.patch<ApiResponse<SupplierItem>>(
+    `${BASE}/suppliers/${id}`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function deleteSupplier(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/suppliers/${id}`)
+}
+
+export async function fetchPromos(
+  params: { cursor?: string; limit?: number },
+  signal?: AbortSignal
+): Promise<CursorPage<PromoItem>> {
+  const response = await apiClient.get<ApiResponse<CursorPage<PromoItem>>>(`${BASE}/promos`, {
+    params: cleanParams(params),
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
+export async function createPromo(payload: PromoSavePayload): Promise<PromoItem> {
+  const response = await apiClient.post<ApiResponse<PromoItem>>(`${BASE}/promos`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function updatePromo(id: string, payload: PromoSavePayload): Promise<PromoItem> {
+  const response = await apiClient.patch<ApiResponse<PromoItem>>(`${BASE}/promos/${id}`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function deletePromo(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/promos/${id}`)
+}
+
+export async function fetchPurchaseOrders(
+  params: { cursor?: string; limit?: number },
+  signal?: AbortSignal
+): Promise<CursorPage<PurchaseOrderEntry>> {
+  const response = await apiClient.get<ApiResponse<CursorPage<PurchaseOrderEntry>>>(
+    `${BASE}/purchase-orders`,
+    { params: cleanParams(params), signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function createPurchaseOrder(payload: CreatePoPayload): Promise<PurchaseOrderEntry> {
+  const response = await apiClient.post<ApiResponse<PurchaseOrderEntry>>(
+    `${BASE}/purchase-orders`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function transitionPurchaseOrder(
+  poId: string,
+  action: 'issue' | 'receive' | 'cancel'
+): Promise<PurchaseOrderEntry> {
+  const response = await apiClient.post<ApiResponse<PurchaseOrderEntry>>(
+    `${BASE}/purchase-orders/${poId}/${action}`,
+    {}
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function deletePurchaseOrder(poId: string): Promise<void> {
+  await apiClient.delete(`${BASE}/purchase-orders/${poId}`)
+}
