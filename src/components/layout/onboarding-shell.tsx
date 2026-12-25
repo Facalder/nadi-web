@@ -53,14 +53,14 @@ export function OnboardingShell({
             type="button"
             onClick={onExitRequest}
             aria-label="Kembali ke beranda"
-            className="inline-flex min-h-11 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
+            className="inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
           >
             <NadiLogo />
           </button>
         ) : (
           <Link
             href={ROUTES.HOME}
-            className="inline-flex min-h-11 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
+            className="inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
           >
             <NadiLogo />
           </Link>

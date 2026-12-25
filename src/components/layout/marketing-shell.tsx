@@ -19,8 +19,7 @@ import { cn } from 'cn'
 
 const NAV_LINKS = [
   { href: ROUTES.DASHBOARD, label: 'Ringkasan' },
-  { href: ROUTES.POS, label: 'Kasir' },
-  { href: ROUTES.ONBOARDING, label: 'Penyiapan' }
+  { href: ROUTES.POS, label: 'Kasir' }
 ] as const
 
 export function MarketingShell({ children }: { children: ReactNode }) {
@@ -34,7 +33,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
       >
         <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-8">
-            <Link href={ROUTES.HOME} className="inline-flex min-h-11 items-center rounded-lg">
+            <Link href={ROUTES.HOME} className="inline-flex min-h-9 items-center rounded-lg">
               <NadiLogo />
             </Link>
             <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
@@ -84,7 +83,9 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               <SheetContent side="right" className="w-72 p-4">
                 <SheetHeader className="p-0 pb-4">
                   <SheetTitle>Navigasi</SheetTitle>
-                  <SheetDescription>Akses contoh layout dan halaman utama.</SheetDescription>
+                  <SheetDescription>
+                    Akses cepat ke ringkasan toko, kasir, dan akun.
+                  </SheetDescription>
                 </SheetHeader>
                 <nav aria-label="Navigasi mobile" className="flex flex-col gap-1">
                   {NAV_LINKS.map((item) => (
@@ -92,10 +93,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
-                      className={cn(
-                        buttonVariants({ variant: 'ghost', size: 'lg' }),
-                        'justify-start'
-                      )}
+                      className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')}
                     >
                       {item.label}
                     </Link>
@@ -103,20 +101,14 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                   <Link
                     href={ROUTES.LOGIN}
                     onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'lg' }),
-                      'mt-3 justify-center'
-                    )}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'mt-3 justify-center')}
                   >
                     Masuk
                   </Link>
                   <Link
                     href={ROUTES.REGISTER}
                     onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      buttonVariants({ variant: 'default', size: 'lg' }),
-                      'mt-1 justify-center'
-                    )}
+                    className={cn(buttonVariants({ variant: 'default' }), 'mt-1 justify-center')}
                   >
                     Daftar
                   </Link>

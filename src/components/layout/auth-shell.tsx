@@ -16,7 +16,7 @@ export function AuthShell({ children }: AuthShellProps) {
       >
         <Link
           href={ROUTES.HOME}
-          className="inline-flex min-h-11 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
+          className="inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
         >
           <NadiLogo />
         </Link>

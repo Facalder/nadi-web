@@ -1,0 +1,106 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useRef } from 'react'
+import {
+  canAccessPermissions,
+  DASHBOARD_NAV_GROUPS,
+  PINNED_NAV_GROUP,
+  type DashboardNavGroup
+} from '@/components/layout/dashboard-nav'
+import {
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar
+} from '@/components/ui/sidebar'
+import { formatBadgeCount } from '@/shared/format'
+import type { Permission } from '@/shared/permissions'
+
+type SidebarNavProps = {
+  pathname: string
+  permissions: readonly Permission[]
+  isSuperAdmin: boolean
+  pendingApprovalsCount: number
+}
+
+function SidebarNavGroup({
+  group,
+  pathname,
+  permissions,
+  isSuperAdmin,
+  pendingApprovalsCount
+}: SidebarNavProps & { group: DashboardNavGroup }) {
+  const { setOpenMobile } = useSidebar()
+  const items = group.items.filter(
+    (item) =>
+      (!item.requireSuperAdmin || isSuperAdmin) &&
+      canAccessPermissions(permissions, item.anyPermissions)
+  )
+  if (items.length === 0) return null
+
+  return (
+    <SidebarGroup>
+      {group !== PINNED_NAV_GROUP && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {items.map((item) => {
+            const Icon = item.icon
+            const active = pathname === item.href
+            return (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  isActive={active}
+                  tooltip={item.label}
+                  className="h-9 text-sm"
+                  render={
+                    <Link
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setOpenMobile(false)}
+                    />
+                  }
+                >
+                  <Icon weight="duotone" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+                {item.showPendingBadge && pendingApprovalsCount > 0 && (
+                  <SidebarMenuBadge className="type-numeric bg-primary text-primary-foreground">
+                    {formatBadgeCount(pendingApprovalsCount)}
+                  </SidebarMenuBadge>
+                )}
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+export function DashboardSidebarNav(props: SidebarNavProps) {
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const hasPermissions = props.permissions.length > 0
+
+  useEffect(() => {
+    contentRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+  }, [props.pathname, hasPermissions])
+
+  return (
+    <>
+      <SidebarContent ref={contentRef} role="navigation" aria-label="Menu utama">
+        {DASHBOARD_NAV_GROUPS.map((group) => (
+          <SidebarNavGroup key={group.label} group={group} {...props} />
+        ))}
+      </SidebarContent>
+      <nav aria-label="Menu pengaturan" className="shrink-0 border-t border-sidebar-border">
+        <SidebarNavGroup group={PINNED_NAV_GROUP} {...props} />
+      </nav>
+    </>
+  )
+}
