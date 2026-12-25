@@ -14,6 +14,7 @@ import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { isValidIanaTimezone } from '@/shared/auth-schemas'
 import { BUSINESS_TYPES } from '@/shared/enums'
+import { workspaceContactFields } from '@/shared/ops-schemas'
 import {
   createWorkspace,
   deleteCurrentWorkspace,
@@ -61,7 +62,11 @@ const updateWorkspaceSchema = z
       .min(3)
       .max(64)
       .refine(isValidIanaTimezone, { message: 'Zona waktu tidak valid' })
-      .optional()
+      .optional(),
+    address: workspaceContactFields.address.optional(),
+    phone: workspaceContactFields.phone.optional(),
+    receiptFooter: workspaceContactFields.receiptFooter.optional(),
+    logoAssetId: z.string().uuid('Berkas logo tidak valid').nullable().optional()
   })
   .strict()
 

@@ -6,7 +6,8 @@ import {
   EmailParagraph
 } from '../components/email-blocks'
 import { EmailLayout } from '../components/email-layout'
-import { formatEmailDateTime, formatEmailIdr } from '../../../shared/email-theme'
+import { formatEmailDateTime } from '../../../shared/email-theme'
+import { formatIdr } from '../../../shared/format'
 
 export type ShiftVarianceAlertEmailProps = {
   recipientName: string
@@ -39,8 +40,7 @@ export function ShiftVarianceAlertEmail({
 }: ShiftVarianceAlertEmailProps) {
   const displayName = recipientName.trim() || 'Pemilik Toko'
   const isShort = varianceIdr < 0
-  const formattedVariance =
-    varianceIdr > 0 ? `+${formatEmailIdr(varianceIdr)}` : formatEmailIdr(varianceIdr)
+  const formattedVariance = varianceIdr > 0 ? `+${formatIdr(varianceIdr)}` : formatIdr(varianceIdr)
 
   return (
     <EmailLayout
@@ -60,9 +60,9 @@ export function ShiftVarianceAlertEmail({
         items={[
           { label: 'Kasir', value: cashierName },
           { label: 'Waktu tutup', value: formatEmailDateTime(closedAt) },
-          { label: 'Modal awal', value: formatEmailIdr(openingCashIdr), mono: true },
-          { label: 'Ekspektasi sistem', value: formatEmailIdr(expectedCashIdr), mono: true },
-          { label: 'Kas fisik aktual', value: formatEmailIdr(actualCashIdr), mono: true },
+          { label: 'Modal awal', value: formatIdr(openingCashIdr), mono: true },
+          { label: 'Ekspektasi sistem', value: formatIdr(expectedCashIdr), mono: true },
+          { label: 'Kas fisik aktual', value: formatIdr(actualCashIdr), mono: true },
           { label: 'Selisih kas', value: formattedVariance, mono: true }
         ]}
       />

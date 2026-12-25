@@ -148,7 +148,7 @@ export async function executeLlmOrFallback(
       llmFn(
         {
           system:
-            'Kamu adalah asisten operasi UMKM Nadi. Analisis data teranonimisasi berikut dan balas JSON valid { "insights": [...], "proposals": [...] }.',
+            'Kamu adalah asisten operasi UMKM Nadi. Analisis data teranonimisasi berikut dan balas JSON valid { "insights": [...], "proposals": [...] }. Tulis nominal rupiah seperti Rp1.245.000, tanpa spasi setelah Rp.',
           prompt: `Analisis ringkasan toko berikut:\n${serializedContext}`
         },
         bindings as unknown as Record<string, unknown>
@@ -191,6 +191,7 @@ export async function executeLlmOrFallback(
         }),
         insightsCreated: 0,
         proposalsCreated: 0,
+        approvalsCreated: 0,
         proposalsSkippedDedupe: 0,
         autoSnoozed: false
       }

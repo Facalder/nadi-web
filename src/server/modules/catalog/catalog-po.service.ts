@@ -1,5 +1,5 @@
 import 'server-only'
-import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   bumpModuleCache,
@@ -10,8 +10,10 @@ import {
   resolvePageLimit
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
-import type { AuthActor } from '@/server/modules/auth/auth.types'
+import type { AppDatabase } from '@/server/db/client'
+import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { formatIdr } from '@/shared/format'
 import { groupPoItems, mapPurchaseOrderDto } from './catalog-mappers'
 import {
   createPurchaseOrderBatch,
@@ -22,6 +24,7 @@ import {
 import {
   findPurchaseOrderById,
   findPurchaseOrderByNumber,
+  findWorkspacePoPolicyLimits,
   listPoItemsForOrders,
   listPurchaseOrdersCursor
 } from './catalog-po-queries'
@@ -73,6 +76,26 @@ export async function getWorkspacePurchaseOrder(
   return mapPurchaseOrderDto(po, itemMap.get(poId) ?? [])
 }
 
+async function assertPoWithinRoleLimit(
+  db: AppDatabase,
+  workspace: WorkspaceAccessContext,
+  totalIdr: number
+): Promise<void> {
+  if (workspace.systemKey === 'owner') {
+    return
+  }
+  const policy = await findWorkspacePoPolicyLimits(db, workspace.workspaceId)
+  const cap = policy
+    ? Math.min(workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr, policy.maxPoAmountIdr)
+    : workspace.maxPoAmountIdr
+  if (cap !== null && totalIdr > cap) {
+    throw new ForbiddenError(
+      `Total PO ${formatIdr(totalIdr)} melebihi batas delegasi jabatan (${formatIdr(cap)})`,
+      'DELEGATION_LIMIT_EXCEEDED'
+    )
+  }
+}
+
 export async function createWorkspacePurchaseOrder(
   actor: AuthActor,
   input: CreatePurchaseOrderInput,
@@ -103,6 +126,7 @@ export async function createWorkspacePurchaseOrder(
     subtotalIdr: item.qtyOrdered * item.unitCostIdr
   }))
   const totalIdr = lineItems.reduce((sum, item) => sum + item.subtotalIdr, 0)
+  await assertPoWithinRoleLimit(db, workspace, totalIdr)
   const poId = crypto.randomUUID()
   const expectedAt = input.expectedAt ? new Date(input.expectedAt) : null
   if (expectedAt && Number.isNaN(expectedAt.getTime())) {
@@ -147,6 +171,7 @@ export async function transitionWorkspacePurchaseOrder(
     if (existing.status !== 'draft') {
       throw new ConflictError('Hanya PO berstatus draft yang dapat diterbitkan', 'INVALID_PO_STATE')
     }
+    await assertPoWithinRoleLimit(db, workspace, existing.totalIdr)
     await updatePoStatusBatch(db, {
       poId,
       workspaceId: workspace.workspaceId,

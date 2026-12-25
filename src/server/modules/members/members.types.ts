@@ -28,6 +28,7 @@ export type WorkspaceMemberDto = {
 export type ListMembersQuery = {
   cursor?: string
   limit?: number
+  q?: string
   activeOnly?: boolean
 }
 

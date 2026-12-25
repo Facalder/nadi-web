@@ -7,7 +7,8 @@ import {
 } from '../components/email-blocks'
 import { EmailDataTable } from '../components/email-data'
 import { EmailLayout } from '../components/email-layout'
-import { formatEmailDateTime, formatEmailIdr } from '../../../shared/email-theme'
+import { formatEmailDateTime } from '../../../shared/email-theme'
+import { formatIdr } from '../../../shared/format'
 
 export type PurchaseOrderLineItem = {
   name: string
@@ -76,19 +77,19 @@ export function PurchaseOrderEmail({
     { label: 'Pemasok', value: supplierName },
     { label: 'Status', value: copy.statusLabel },
     ...(expectedAt ? [{ label: 'Perkiraan tiba', value: formatEmailDateTime(expectedAt) }] : []),
-    { label: 'Total pesanan', value: formatEmailIdr(totalIdr), mono: true }
+    { label: 'Total pesanan', value: formatIdr(totalIdr), mono: true }
   ]
   const rows = items
     .slice(0, 12)
     .map((item) => [
       item.name,
       `${item.qtyOrdered} ${item.unit}`,
-      formatEmailIdr(item.qtyOrdered * item.unitCostIdr)
+      formatIdr(item.qtyOrdered * item.unitCostIdr)
     ])
 
   return (
     <EmailLayout
-      preview={`${copy.title}: ${poNumber} (${formatEmailIdr(totalIdr)}).`}
+      preview={`${copy.title}: ${poNumber} (${formatIdr(totalIdr)}).`}
       workspaceName={workspaceName}
       appUrl={appUrl}
       logoUrl={logoUrl}

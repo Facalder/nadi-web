@@ -100,6 +100,7 @@ export type UpdateKitchenStatusInput = {
 export type ListTransactionsQuery = {
   cursor?: string
   limit?: number
+  q?: string
   status?: PosTransactionStatus
   fulfillmentStatus?: PosFulfillmentStatus
   shiftId?: string

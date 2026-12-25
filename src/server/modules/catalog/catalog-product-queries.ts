@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, ne, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { productIngredients, products, workspaces } from '@/server/db/schema'
 import type { ProductItemType } from '@/shared/enums'
@@ -10,6 +10,7 @@ const PRODUCT_SELECT_FIELDS = {
   sku: products.sku,
   name: products.name,
   category: products.category,
+  imageUrl: products.imageUrl,
   itemType: products.itemType,
   unit: products.unit,
   requiresKitchen: products.requiresKitchen,
@@ -28,6 +29,7 @@ export async function listProductsCursor(
   db: AppDatabase,
   params: {
     workspaceId: string
+    likePattern?: string | null
     category?: string
     itemType?: ProductItemType
     activeOnly?: boolean
@@ -37,6 +39,16 @@ export async function listProductsCursor(
   }
 ) {
   const conditions = [eq(products.workspaceId, params.workspaceId), isNull(products.deletedAt)]
+  if (params.likePattern) {
+    const searchFilter = or(
+      sql`${products.name} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${products.sku} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${products.category} LIKE ${params.likePattern} ESCAPE '\\'`
+    )
+    if (searchFilter) {
+      conditions.push(searchFilter)
+    }
+  }
   if (params.category) {
     conditions.push(eq(products.category, params.category))
   }

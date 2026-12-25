@@ -1,7 +1,8 @@
 import 'server-only'
-import { ConflictError, NotFoundError } from '@/server/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
+  buildLikePattern,
   bumpModuleCache,
   decodeTimestampCursor,
   formatBusinessDate,
@@ -14,11 +15,14 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { hasPermission } from '@/shared/permissions'
 import { buildCheckoutPlan, groupTxItems, mapTransactionDto } from './pos-mappers'
 import { checkoutPosTransactionBatch } from './pos-mutations'
+import { emitCheckoutNotifications } from './pos-notifications'
 import {
   findTransactionById,
   findTransactionByIdempotencyKey,
+  findWorkspaceTimezone,
   listTransactionItemsForOrders,
   listTransactionsCursor,
   listTxStockMovements,
@@ -59,6 +63,7 @@ export async function listWorkspaceTransactions(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listTransactionsCursor(db, {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
     status: query.status,
     fulfillmentStatus: query.fulfillmentStatus,
     shiftId: query.shiftId,
@@ -126,6 +131,15 @@ export async function checkoutPosTransaction(
     if (!shift || shift.status !== 'open') {
       throw new ConflictError('Shift kasir tidak ditemukan atau sudah ditutup', 'SHIFT_NOT_OPEN')
     }
+    const canUseOtherShift =
+      hasPermission(workspace.effectivePermissions, 'pos:void') ||
+      hasPermission(workspace.effectivePermissions, 'cashflow:manage')
+    if (shift.openedBy !== actor.userId && !canUseOtherShift) {
+      throw new ForbiddenError(
+        'Anda tidak dapat menggunakan shift milik kasir lain',
+        'SHIFT_OWNERSHIP_REQUIRED'
+      )
+    }
   } else {
     const openShift = await findOpenShiftForActor(db, workspace.workspaceId, actor.userId)
     resolvedShiftId = openShift?.id ?? null
@@ -182,10 +196,24 @@ export async function checkoutPosTransaction(
     now
   })
 
-  if (plan.stockDeductions.some((d) => d.isLow)) {
+  const hasLowStock = plan.stockDeductions.some((d) => d.isLow)
+  if (hasLowStock) {
     await markLowStockDirtyFlag(workspace.workspaceId, bindings)
   }
-  await Promise.all([bumpModuleCache('pos', bindings), bumpModuleCache('catalog', bindings)])
+  await Promise.all([
+    bumpModuleCache('pos', bindings),
+    bumpModuleCache('catalog', bindings),
+    emitCheckoutNotifications(
+      {
+        workspaceId: workspace.workspaceId,
+        txId,
+        receiptNo,
+        kitchenItemCount: plan.requiresKitchen ? plan.items.length : 0,
+        hasLowStock
+      },
+      bindings
+    )
+  ])
   return {
     transaction: await getWorkspaceTransaction(actor, txId, bindings),
     idempotentReplay: false
@@ -208,9 +236,10 @@ export async function voidWorkspaceTransaction(
   if (tx.status === 'voided') {
     throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
   }
-  const [itemMap, movements] = await Promise.all([
+  const [itemMap, movements, timezone] = await Promise.all([
     listTransactionItemsForOrders(db, workspace.workspaceId, [txId]).then(groupTxItems),
-    listTxStockMovements(db, workspace.workspaceId, txId)
+    listTxStockMovements(db, workspace.workspaceId, txId),
+    findWorkspaceTimezone(db, workspace.workspaceId)
   ])
   const items = itemMap.get(txId) ?? []
   const stockReversals = movements
@@ -226,7 +255,7 @@ export async function voidWorkspaceTransaction(
     workspaceId: workspace.workspaceId,
     customerId: tx.customerId,
     totalIdr: tx.totalIdr,
-    businessDate: formatBusinessDate(tx.transactedAt),
+    businessDate: formatBusinessDate(tx.transactedAt, timezone),
     reason: input.reason.trim(),
     items,
     stockReversals,

@@ -72,11 +72,6 @@ export type ListForecastsQuery = {
 
 export type DailyRollupSummaryDto = {
   businessDate: string
-  productId: string
-  productName: string
   unitsSold: number
-  grossRevenueIdr: number
   netRevenueIdr: number
-  cogsIdr: number
-  txCount: number
 }

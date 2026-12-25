@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import {
   customers,
@@ -42,6 +42,7 @@ export async function listTransactionsCursor(
   db: AppDatabase,
   params: {
     workspaceId: string
+    likePattern?: string | null
     status?: PosTransactionStatus
     fulfillmentStatus?: PosFulfillmentStatus
     shiftId?: string
@@ -54,6 +55,15 @@ export async function listTransactionsCursor(
     eq(posTransactions.workspaceId, params.workspaceId),
     isNull(posTransactions.deletedAt)
   ]
+  if (params.likePattern) {
+    const searchFilter = or(
+      sql`${posTransactions.receiptNo} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${posTransactions.notes} LIKE ${params.likePattern} ESCAPE '\\'`
+    )
+    if (searchFilter) {
+      conditions.push(searchFilter)
+    }
+  }
   if (params.status) {
     conditions.push(eq(posTransactions.status, params.status))
   }
@@ -144,6 +154,15 @@ export async function listTransactionItemsForOrders(
         inArray(posTransactionItems.transactionId, txIds)
       )
     )
+}
+
+export async function findWorkspaceTimezone(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({ timezone: workspaces.timezone })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1)
+  return rows[0]?.timezone
 }
 
 export async function loadCheckoutContext(

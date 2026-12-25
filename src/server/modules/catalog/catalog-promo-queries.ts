@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, lt, ne, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { products, promoItems, promos } from '@/server/db/schema'
+import { products, promoItems, promos, workspaceAiPolicies } from '@/server/db/schema'
 
 const PROMO_FIELDS = {
   id: promos.id,
@@ -70,6 +70,18 @@ export async function findPromoByCode(
     .select({ id: promos.id })
     .from(promos)
     .where(and(...conditions))
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function findWorkspaceDiscountPolicyLimits(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({
+      maxDiscountPercent: workspaceAiPolicies.maxDiscountPercent,
+      managerMaxDiscountPercent: workspaceAiPolicies.managerMaxDiscountPercent
+    })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
     .limit(1)
   return rows[0] ?? null
 }

@@ -9,18 +9,62 @@ import {
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
-import type { AuthActor } from '@/server/modules/auth/auth.types'
+import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import { isSubsetPermissions, parseRolePermissionsJson } from '@/shared/permissions'
 import {
   countActiveMembersByRole,
   createRoleBatch,
   findRoleById,
   findRoleBySlug,
+  findWorkspacePolicyLimits,
   listRolesWithCounts,
   softDeleteRoleBatch,
   updateRoleBatch
 } from './roles.repository'
 import type { CreateRoleInput, UpdateRoleInput, WorkspaceRoleDto } from './roles.types'
+
+async function assertRoleLimitsWithinDelegation(
+  db: AppDatabase,
+  workspace: WorkspaceAccessContext,
+  input: { maxPoAmountIdr?: number | null; maxDiscountPercent?: number | null }
+): Promise<void> {
+  if (
+    workspace.systemKey === 'owner' ||
+    (input.maxPoAmountIdr === undefined && input.maxDiscountPercent === undefined)
+  ) {
+    return
+  }
+  const policy = await findWorkspacePolicyLimits(db, workspace.workspaceId)
+  if (!policy) return
+  const actorMaxPo = Math.min(
+    workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr,
+    policy.maxPoAmountIdr
+  )
+  const actorMaxDiscount = Math.min(
+    workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent,
+    policy.maxDiscountPercent
+  )
+  const reqPo =
+    input.maxPoAmountIdr === undefined
+      ? null
+      : (input.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr)
+  if (reqPo !== null && reqPo > actorMaxPo) {
+    throw new ForbiddenError(
+      'Batas nominal PO melebihi batas delegasi Anda',
+      'PRIVILEGE_ESCALATION_DENIED'
+    )
+  }
+  const reqDisc =
+    input.maxDiscountPercent === undefined
+      ? null
+      : (input.maxDiscountPercent ?? policy.managerMaxDiscountPercent)
+  if (reqDisc !== null && reqDisc > actorMaxDiscount) {
+    throw new ForbiddenError(
+      'Batas diskon melebihi batas delegasi Anda',
+      'PRIVILEGE_ESCALATION_DENIED'
+    )
+  }
+}
 
 async function resolveRoleSlug(
   db: AppDatabase,
@@ -40,13 +84,11 @@ async function resolveRoleSlug(
   return existing ? `${base}-${crypto.randomUUID().slice(0, 6)}` : base
 }
 
-export async function listWorkspaceRoles(
-  actor: AuthActor,
-  bindings: RuntimeBindings
-): Promise<WorkspaceRoleDto[]> {
-  const workspace = requireActiveWorkspace(actor)
-  const rows = await listRolesWithCounts(requireDb(bindings), workspace.workspaceId)
-  return rows.map((row) => ({
+function mapRoleDto(
+  row: NonNullable<Awaited<ReturnType<typeof findRoleById>>>,
+  memberCount: number
+): WorkspaceRoleDto {
+  return {
     id: row.id,
     workspaceId: row.workspaceId,
     systemKey: row.systemKey,
@@ -57,10 +99,19 @@ export async function listWorkspaceRoles(
     permissions: parseRolePermissionsJson(row.permissionsJson),
     maxPoAmountIdr: row.maxPoAmountIdr,
     maxDiscountPercent: row.maxDiscountPercent,
-    memberCount: Number(row.memberCount),
+    memberCount,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
-  }))
+  }
+}
+
+export async function listWorkspaceRoles(
+  actor: AuthActor,
+  bindings: RuntimeBindings
+): Promise<WorkspaceRoleDto[]> {
+  const workspace = requireActiveWorkspace(actor)
+  const rows = await listRolesWithCounts(requireDb(bindings), workspace.workspaceId)
+  return rows.map((row) => mapRoleDto(row, Number(row.memberCount)))
 }
 
 export async function createWorkspaceRole(
@@ -78,6 +129,7 @@ export async function createWorkspaceRole(
   }
 
   const db = requireDb(bindings)
+  await assertRoleLimitsWithinDelegation(db, workspace, input)
   const now = new Date()
   const roleId = crypto.randomUUID()
   const slug = await resolveRoleSlug(db, workspace.workspaceId, input.name, input.slug)
@@ -134,15 +186,31 @@ export async function updateWorkspaceRole(
       'SYSTEM_OWNER_IMMUTABLE'
     )
   }
-  if (
-    input.name === undefined &&
-    input.description === undefined &&
-    input.permissions === undefined &&
-    input.maxPoAmountIdr === undefined &&
-    input.maxDiscountPercent === undefined
-  ) {
-    throw new BadRequestError('Tidak ada perubahan role yang dikirimkan')
+  if (workspace.systemKey !== 'owner' && roleId === workspace.roleId) {
+    throw new ForbiddenError(
+      'Anda tidak dapat mengubah jabatan Anda sendiri',
+      'SELF_ROLE_EDIT_DENIED'
+    )
   }
+  if (
+    workspace.systemKey !== 'owner' &&
+    !isSubsetPermissions(
+      parseRolePermissionsJson(existing.permissionsJson),
+      workspace.effectivePermissions
+    )
+  ) {
+    throw new ForbiddenError(
+      'Anda tidak dapat mengubah jabatan yang memiliki izin melebihi hak akses Anda',
+      'PRIVILEGE_ESCALATION_DENIED'
+    )
+  }
+  const hasChange =
+    input.name !== undefined ||
+    input.description !== undefined ||
+    input.permissions !== undefined ||
+    input.maxPoAmountIdr !== undefined ||
+    input.maxDiscountPercent !== undefined
+  if (!hasChange) throw new BadRequestError('Tidak ada perubahan role yang dikirimkan')
   if (
     input.permissions &&
     !isSubsetPermissions(input.permissions, workspace.effectivePermissions)
@@ -152,6 +220,7 @@ export async function updateWorkspaceRole(
       'PRIVILEGE_ESCALATION_DENIED'
     )
   }
+  await assertRoleLimitsWithinDelegation(db, workspace, input)
 
   const now = new Date()
   await updateRoleBatch(db, {
@@ -178,26 +247,9 @@ export async function updateWorkspaceRole(
   await bumpRbacCache(workspace.workspaceId, bindings)
 
   const updated = await findRoleById(db, workspace.workspaceId, roleId)
-  if (!updated) {
-    throw new NotFoundError('Role tidak ditemukan setelah pembaruan')
-  }
+  if (!updated) throw new NotFoundError('Role tidak ditemukan setelah pembaruan')
   const memberCount = await countActiveMembersByRole(db, workspace.workspaceId, roleId)
-
-  return {
-    id: updated.id,
-    workspaceId: updated.workspaceId,
-    systemKey: updated.systemKey,
-    slug: updated.slug,
-    name: updated.name,
-    description: updated.description,
-    isSystem: updated.isSystem,
-    permissions: parseRolePermissionsJson(updated.permissionsJson),
-    maxPoAmountIdr: updated.maxPoAmountIdr,
-    maxDiscountPercent: updated.maxDiscountPercent,
-    memberCount,
-    createdAt: updated.createdAt.toISOString(),
-    updatedAt: updated.updatedAt.toISOString()
-  }
+  return mapRoleDto(updated, memberCount)
 }
 
 export async function deleteWorkspaceRole(

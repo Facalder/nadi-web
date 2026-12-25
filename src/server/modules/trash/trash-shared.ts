@@ -2,10 +2,16 @@ import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { ConflictError } from '@/server/api/errors'
 import type { AppDatabase } from '@/server/db/client'
+import type { WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 
 export type TrashEntityHandler = {
   cacheNamespace: (workspaceId: string) => string
-  validateRestore: (db: AppDatabase, workspaceId: string, entityId: string) => Promise<void>
+  validateRestore: (
+    db: AppDatabase,
+    workspaceId: string,
+    entityId: string,
+    actorWorkspace: WorkspaceAccessContext
+  ) => Promise<void>
   buildRestore: (
     db: AppDatabase,
     workspaceId: string,

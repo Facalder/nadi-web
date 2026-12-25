@@ -1,7 +1,13 @@
 import 'server-only'
 import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { auditLogs, trash, workspaceMembers, workspaceRoles } from '@/server/db/schema'
+import {
+  auditLogs,
+  trash,
+  workspaceAiPolicies,
+  workspaceMembers,
+  workspaceRoles
+} from '@/server/db/schema'
 
 export async function listRolesWithCounts(db: AppDatabase, workspaceId: string) {
   return db
@@ -58,6 +64,20 @@ export async function findRoleById(db: AppDatabase, workspaceId: string, roleId:
         isNull(workspaceRoles.deletedAt)
       )
     )
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function findWorkspacePolicyLimits(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({
+      maxPoAmountIdr: workspaceAiPolicies.maxPoAmountIdr,
+      maxDiscountPercent: workspaceAiPolicies.maxDiscountPercent,
+      managerMaxPoAmountIdr: workspaceAiPolicies.managerMaxPoAmountIdr,
+      managerMaxDiscountPercent: workspaceAiPolicies.managerMaxDiscountPercent
+    })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
     .limit(1)
   return rows[0] ?? null
 }

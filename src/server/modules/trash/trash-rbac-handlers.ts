@@ -1,7 +1,14 @@
 import 'server-only'
 import { and, count, eq, isNotNull, isNull, ne } from 'drizzle-orm'
-import { ConflictError, NotFoundError } from '@/server/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import { user, workspaceMembers, workspaceRoles } from '@/server/db/schema'
+import {
+  hasPermission,
+  isSubsetPermissions,
+  parseExtraPermissionsJson,
+  parseRolePermissionsJson,
+  resolveEffectivePermissions
+} from '@/shared/permissions'
 import { assertNoActiveRow, hasNoRefs, type TrashEntityHandler } from './trash-shared'
 
 export const TRASH_RBAC_HANDLERS: Record<
@@ -10,9 +17,19 @@ export const TRASH_RBAC_HANDLERS: Record<
 > = {
   workspace_role: {
     cacheNamespace: (workspaceId) => `rbac:${workspaceId}`,
-    validateRestore: async (db, workspaceId, entityId) => {
+    validateRestore: async (db, workspaceId, entityId, actorWorkspace) => {
+      if (!hasPermission(actorWorkspace.effectivePermissions, 'roles:manage')) {
+        throw new ForbiddenError(
+          'Izin kelola jabatan diperlukan untuk memulihkan jabatan',
+          'PRIVILEGE_ESCALATION_DENIED'
+        )
+      }
       const rows = await db
-        .select({ id: workspaceRoles.id, slug: workspaceRoles.slug })
+        .select({
+          id: workspaceRoles.id,
+          slug: workspaceRoles.slug,
+          permissionsJson: workspaceRoles.permissionsJson
+        })
         .from(workspaceRoles)
         .where(
           and(
@@ -25,6 +42,16 @@ export const TRASH_RBAC_HANDLERS: Record<
       const row = rows[0]
       if (!row) {
         throw new NotFoundError('Role di sampah tidak ditemukan')
+      }
+      const rolePerms = parseRolePermissionsJson(row.permissionsJson)
+      if (
+        actorWorkspace.systemKey !== 'owner' &&
+        !isSubsetPermissions(rolePerms, actorWorkspace.effectivePermissions)
+      ) {
+        throw new ForbiddenError(
+          'Anda tidak dapat memulihkan jabatan yang memiliki izin melebihi hak akses Anda',
+          'PRIVILEGE_ESCALATION_DENIED'
+        )
       }
       await assertNoActiveRow(
         db
@@ -72,13 +99,20 @@ export const TRASH_RBAC_HANDLERS: Record<
   },
   workspace_member: {
     cacheNamespace: (workspaceId) => `rbac:${workspaceId}`,
-    validateRestore: async (db, workspaceId, entityId) => {
+    validateRestore: async (db, workspaceId, entityId, actorWorkspace) => {
+      if (!hasPermission(actorWorkspace.effectivePermissions, 'members:manage')) {
+        throw new ForbiddenError(
+          'Izin kelola karyawan diperlukan untuk memulihkan karyawan',
+          'PRIVILEGE_ESCALATION_DENIED'
+        )
+      }
       const rows = await db
         .select({
           id: workspaceMembers.id,
           userId: workspaceMembers.userId,
           roleId: workspaceMembers.roleId,
-          employeeCode: workspaceMembers.employeeCode
+          employeeCode: workspaceMembers.employeeCode,
+          extraPermissionsJson: workspaceMembers.extraPermissionsJson
         })
         .from(workspaceMembers)
         .where(
@@ -100,7 +134,11 @@ export const TRASH_RBAC_HANDLERS: Record<
           .where(and(eq(user.id, row.userId), isNull(user.deletedAt)))
           .limit(1),
         db
-          .select({ id: workspaceRoles.id })
+          .select({
+            id: workspaceRoles.id,
+            systemKey: workspaceRoles.systemKey,
+            permissionsJson: workspaceRoles.permissionsJson
+          })
           .from(workspaceRoles)
           .where(
             and(
@@ -118,6 +156,26 @@ export const TRASH_RBAC_HANDLERS: Record<
         throw new ConflictError(
           'Role anggota ini sudah dihapus; pulihkan role terlebih dahulu',
           'RESTORE_CONFLICT'
+        )
+      }
+      if (activeRole[0].systemKey === 'owner' && actorWorkspace.systemKey !== 'owner') {
+        throw new ForbiddenError(
+          'Hanya pemilik yang dapat memulihkan anggota pemilik',
+          'PRIVILEGE_ESCALATION_DENIED'
+        )
+      }
+      const restoredPerms = resolveEffectivePermissions({
+        systemKey: activeRole[0].systemKey,
+        rolePermissions: parseRolePermissionsJson(activeRole[0].permissionsJson),
+        overrides: parseExtraPermissionsJson(row.extraPermissionsJson)
+      })
+      if (
+        actorWorkspace.systemKey !== 'owner' &&
+        !isSubsetPermissions(restoredPerms, actorWorkspace.effectivePermissions)
+      ) {
+        throw new ForbiddenError(
+          'Anda tidak dapat memulihkan anggota yang memiliki izin melebihi hak akses Anda',
+          'PRIVILEGE_ESCALATION_DENIED'
         )
       }
       await assertNoActiveRow(

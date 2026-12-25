@@ -6,7 +6,7 @@ import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
 import { APP_CONSTANTS } from '@/shared/constants'
-import { forwardBetterAuthRequest } from './auth.service'
+import { forwardBetterAuthJson } from './auth.service'
 
 export async function guardAndForwardSendVerificationOtp(
   request: Request,
@@ -37,12 +37,11 @@ export async function guardAndForwardSendVerificationOtp(
     }
   }
 
-  const clonedRequest = new Request(request.url, {
-    method: request.method,
-    headers: request.headers,
-    body: JSON.stringify({ email: normalizedEmail, type: input.type })
-  })
-  const response = await forwardBetterAuthRequest(clonedRequest, bindings)
+  const response = await forwardBetterAuthJson(
+    request,
+    { email: normalizedEmail, type: input.type },
+    bindings
+  )
 
   if (!response.ok && !isSynthetic) {
     try {

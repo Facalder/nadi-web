@@ -27,6 +27,7 @@ const customerIdParamSchema = z.object({
 const listCustomersQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional(),
   segmentTag: z.enum(CUSTOMER_SEGMENTS).optional()
 })
 

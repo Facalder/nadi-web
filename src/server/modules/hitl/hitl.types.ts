@@ -159,6 +159,7 @@ export type ScanResultDto = {
   run: AgentRunDto
   insightsCreated: number
   proposalsCreated: number
+  approvalsCreated: number
   proposalsSkippedDedupe: number
   autoSnoozed: boolean
 }

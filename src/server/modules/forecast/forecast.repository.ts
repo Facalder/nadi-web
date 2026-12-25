@@ -1,5 +1,6 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lt, lte, or, sum } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { AppDatabase } from '@/server/db/client'
 import {
   businessCalendarEvents,
@@ -9,6 +10,10 @@ import {
   workspaces
 } from '@/server/db/schema'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
+
+const D1_MAX_BOUND_PARAMS = 100
+const FORECAST_COLUMNS = 14
+const FORECAST_ROWS_PER_INSERT = Math.floor(D1_MAX_BOUND_PARAMS / FORECAST_COLUMNS)
 
 export async function loadForecastInputs(
   db: AppDatabase,
@@ -100,14 +105,20 @@ export async function insertForecastsBatch(
   if (params.rows.length === 0) {
     return
   }
-  await db.insert(demandForecasts).values(
-    params.rows.map((row) => ({
-      ...row,
-      workspaceId: params.workspaceId,
-      forecastBatchId: params.forecastBatchId,
-      createdAt: params.now
-    }))
-  )
+  const statements: BatchItem<'sqlite'>[] = []
+  for (let start = 0; start < params.rows.length; start += FORECAST_ROWS_PER_INSERT) {
+    statements.push(
+      db.insert(demandForecasts).values(
+        params.rows.slice(start, start + FORECAST_ROWS_PER_INSERT).map((row) => ({
+          ...row,
+          workspaceId: params.workspaceId,
+          forecastBatchId: params.forecastBatchId,
+          createdAt: params.now
+        }))
+      )
+    )
+  }
+  await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 }
 
 export async function listForecastsCursor(
@@ -176,28 +187,21 @@ export async function listForecastsCursor(
 export async function listDailyRollupsSummary(
   db: AppDatabase,
   workspaceId: string,
-  fromDate: string,
-  limit: number
+  fromDate: string
 ) {
   return db
     .select({
       businessDate: dailySalesRollups.businessDate,
-      productId: dailySalesRollups.productId,
-      productName: products.name,
-      unitsSold: dailySalesRollups.unitsSold,
-      grossRevenueIdr: dailySalesRollups.grossRevenueIdr,
-      netRevenueIdr: dailySalesRollups.netRevenueIdr,
-      cogsIdr: dailySalesRollups.cogsIdr,
-      txCount: dailySalesRollups.txCount
+      unitsSold: sum(dailySalesRollups.unitsSold).mapWith(Number),
+      netRevenueIdr: sum(dailySalesRollups.netRevenueIdr).mapWith(Number)
     })
     .from(dailySalesRollups)
-    .innerJoin(products, eq(dailySalesRollups.productId, products.id))
     .where(
       and(
         eq(dailySalesRollups.workspaceId, workspaceId),
         gte(dailySalesRollups.businessDate, fromDate)
       )
     )
+    .groupBy(dailySalesRollups.businessDate)
     .orderBy(desc(dailySalesRollups.businessDate))
-    .limit(limit)
 }

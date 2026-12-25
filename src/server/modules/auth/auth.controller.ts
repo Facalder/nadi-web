@@ -9,9 +9,11 @@ import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { sendVerificationOtpRequestSchema } from '@/shared/auth-schemas'
+import { accountProfileFormSchema } from '@/shared/ops-schemas'
 import { guardAndForwardSendVerificationOtp } from './auth-otp-guard'
 import {
   completeFirstPasswordChange,
+  forwardBetterAuthJson,
   forwardBetterAuthRequest,
   getCurrentActorContext,
   switchActiveWorkspace
@@ -88,6 +90,14 @@ export function createAuthController() {
       const input = c.req.valid('json')
       return guardAndForwardSendVerificationOtp(c.req.raw, input, getBindings(c))
     }
+  )
+
+  router.post(
+    '/update-user',
+    authRateLimitMiddleware(),
+    requireAuth(),
+    zValidator('json', accountProfileFormSchema.strict(), zodValidationHook),
+    async (c) => forwardBetterAuthJson(c.req.raw, c.req.valid('json'), getBindings(c))
   )
 
   router.all('/*', authRateLimitMiddleware(), async (c) => {

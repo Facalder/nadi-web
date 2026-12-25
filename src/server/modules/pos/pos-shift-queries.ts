@@ -200,31 +200,33 @@ export async function closeShiftBatch(
   ])
 }
 
+const KITCHEN_TX_FIELDS = {
+  id: posTransactions.id,
+  workspaceId: posTransactions.workspaceId,
+  shiftId: posTransactions.shiftId,
+  receiptNo: posTransactions.receiptNo,
+  cashierId: posTransactions.cashierId,
+  customerId: posTransactions.customerId,
+  appliedPromoId: posTransactions.appliedPromoId,
+  orderType: posTransactions.orderType,
+  fulfillmentStatus: posTransactions.fulfillmentStatus,
+  paymentMethod: posTransactions.paymentMethod,
+  subtotalIdr: posTransactions.subtotalIdr,
+  discountIdr: posTransactions.discountIdr,
+  totalIdr: posTransactions.totalIdr,
+  amountPaidIdr: posTransactions.amountPaidIdr,
+  changeIdr: posTransactions.changeIdr,
+  status: posTransactions.status,
+  voidReason: posTransactions.voidReason,
+  voidedAt: posTransactions.voidedAt,
+  entrySource: posTransactions.entrySource,
+  notes: posTransactions.notes,
+  transactedAt: posTransactions.transactedAt
+}
+
 export async function listKitchenTransactions(db: AppDatabase, workspaceId: string) {
   return db
-    .select({
-      id: posTransactions.id,
-      workspaceId: posTransactions.workspaceId,
-      shiftId: posTransactions.shiftId,
-      receiptNo: posTransactions.receiptNo,
-      cashierId: posTransactions.cashierId,
-      customerId: posTransactions.customerId,
-      appliedPromoId: posTransactions.appliedPromoId,
-      orderType: posTransactions.orderType,
-      fulfillmentStatus: posTransactions.fulfillmentStatus,
-      paymentMethod: posTransactions.paymentMethod,
-      subtotalIdr: posTransactions.subtotalIdr,
-      discountIdr: posTransactions.discountIdr,
-      totalIdr: posTransactions.totalIdr,
-      amountPaidIdr: posTransactions.amountPaidIdr,
-      changeIdr: posTransactions.changeIdr,
-      status: posTransactions.status,
-      voidReason: posTransactions.voidReason,
-      voidedAt: posTransactions.voidedAt,
-      entrySource: posTransactions.entrySource,
-      notes: posTransactions.notes,
-      transactedAt: posTransactions.transactedAt
-    })
+    .select(KITCHEN_TX_FIELDS)
     .from(posTransactions)
     .where(
       and(
@@ -235,4 +237,20 @@ export async function listKitchenTransactions(db: AppDatabase, workspaceId: stri
     )
     .orderBy(asc(posTransactions.transactedAt), asc(posTransactions.id))
     .limit(100)
+}
+
+export async function listRecentCompletedKitchenTransactions(db: AppDatabase, workspaceId: string) {
+  return db
+    .select(KITCHEN_TX_FIELDS)
+    .from(posTransactions)
+    .where(
+      and(
+        eq(posTransactions.workspaceId, workspaceId),
+        eq(posTransactions.fulfillmentStatus, 'completed'),
+        eq(posTransactions.status, 'completed'),
+        isNull(posTransactions.deletedAt)
+      )
+    )
+    .orderBy(desc(posTransactions.updatedAt), desc(posTransactions.id))
+    .limit(10)
 }

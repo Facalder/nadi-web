@@ -2,6 +2,7 @@ import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
+  buildLikePattern,
   bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
@@ -37,6 +38,7 @@ export async function listWorkspaceSuppliers(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listSuppliersCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit

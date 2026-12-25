@@ -27,7 +27,8 @@ import {
 
 const listQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional()
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional()
 })
 
 const supplierIdParam = z.object({ supplierId: z.string().uuid('supplierId harus UUID valid') })

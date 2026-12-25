@@ -60,6 +60,7 @@ export type AuditLogDto = {
   entityType: string
   entityId: string
   actorId: string | null
+  actorName: string | null
   actorRole: string | null
   maskedDataRefs: unknown
   initialDraft: unknown

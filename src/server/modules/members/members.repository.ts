@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, count, eq, gt, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, count, eq, gt, isNull, ne, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { user, workspaceMembers, workspaceRoles, workspaces } from '@/server/db/schema'
 
@@ -30,6 +30,7 @@ export async function listMembersCursor(
   db: AppDatabase,
   params: {
     workspaceId: string
+    likePattern?: string | null
     activeOnly?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
@@ -42,6 +43,17 @@ export async function listMembersCursor(
     isNull(user.deletedAt),
     isNull(workspaceRoles.deletedAt)
   ]
+  if (params.likePattern) {
+    const searchFilter = or(
+      sql`${user.name} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${user.email} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${workspaceMembers.employeeCode} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${workspaceMembers.jobTitle} LIKE ${params.likePattern} ESCAPE '\\'`
+    )
+    if (searchFilter) {
+      conditions.push(searchFilter)
+    }
+  }
   if (params.activeOnly) {
     conditions.push(eq(workspaceMembers.isActive, true))
   }

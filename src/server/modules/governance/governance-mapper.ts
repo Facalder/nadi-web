@@ -53,6 +53,7 @@ export function mapAuditLogDto(row: AuditLogRow): AuditLogDto {
     entityType: row.entityType,
     entityId: row.entityId,
     actorId: row.actorId,
+    actorName: row.actorName ?? null,
     actorRole: row.actorRole,
     maskedDataRefs: parseJsonSafe(row.maskedDataRefsJson),
     initialDraft: parseJsonSafe(row.initialDraftJson),

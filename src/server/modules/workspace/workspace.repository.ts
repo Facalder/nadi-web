@@ -11,6 +11,7 @@ import {
   workspaces
 } from '@/server/db/schema'
 import type { BusinessType, WorkspaceRole } from '@/shared/enums'
+import type { WorkspaceProfilePatch } from './workspace.types'
 
 export async function findWorkspacesByUserId(db: AppDatabase, userId: string) {
   return db
@@ -54,6 +55,10 @@ export async function findWorkspaceById(db: AppDatabase, workspaceId: string) {
       status: workspaces.status,
       timezone: workspaces.timezone,
       currency: workspaces.currency,
+      logoUrl: workspaces.logoUrl,
+      address: workspaces.address,
+      phone: workspaces.phone,
+      receiptFooter: workspaces.receiptFooter,
       createdAt: workspaces.createdAt
     })
     .from(workspaces)
@@ -190,34 +195,16 @@ export async function updateWorkspaceBatch(
     workspaceId: string
     actorId: string
     actorRole: string
-    name?: string
-    businessType?: BusinessType
-    timezone?: string
+    patch: WorkspaceProfilePatch
+    humanDiffJson: string
     requestId?: string
     now: Date
   }
 ): Promise<void> {
-  const updates: {
-    name?: string
-    businessType?: BusinessType
-    timezone?: string
-    updatedAt: Date
-  } = { updatedAt: params.now }
-
-  if (params.name !== undefined) {
-    updates.name = params.name
-  }
-  if (params.businessType !== undefined) {
-    updates.businessType = params.businessType
-  }
-  if (params.timezone !== undefined) {
-    updates.timezone = params.timezone
-  }
-
   await db.batch([
     db
       .update(workspaces)
-      .set(updates)
+      .set({ ...params.patch, updatedAt: params.now })
       .where(and(eq(workspaces.id, params.workspaceId), isNull(workspaces.deletedAt))),
     db.insert(auditLogs).values({
       workspaceId: params.workspaceId,
@@ -228,6 +215,7 @@ export async function updateWorkspaceBatch(
       entityId: params.workspaceId,
       actorId: params.actorId,
       actorRole: params.actorRole,
+      humanDiffJson: params.humanDiffJson,
       executionStatus: 'success',
       occurredAt: params.now
     })

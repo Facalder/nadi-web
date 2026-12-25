@@ -20,6 +20,7 @@ export async function createProductBatch(
     sku: string | null
     name: string
     category: string
+    imageUrl: string | null
     itemType: ProductItemType
     unit: ProductUnit
     requiresKitchen: boolean
@@ -43,6 +44,7 @@ export async function createProductBatch(
       sku: params.sku,
       name: params.name,
       category: params.category,
+      imageUrl: params.imageUrl,
       itemType: params.itemType,
       unit: params.unit,
       requiresKitchen: params.requiresKitchen,
@@ -117,6 +119,7 @@ export async function updateProductBatch(
       sku?: string | null
       name?: string
       category?: string
+      imageUrl?: string | null
       itemType?: ProductItemType
       unit?: ProductUnit
       requiresKitchen?: boolean

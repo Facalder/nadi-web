@@ -10,7 +10,9 @@ import {
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { emitWorkspaceNotificationSafe } from '@/server/modules/notifications/notifications.service'
 import type { CursorPage } from '@/shared/api-contract'
+import { ROUTES } from '@/shared/routes'
 import { mapProposalDto } from './hitl-analyzer'
 import { acknowledgeInsightBatch } from './hitl-mutations'
 import {
@@ -230,7 +232,7 @@ export async function triggerWorkspaceScan(
   deps?: HitlServiceDeps
 ): Promise<ScanResultDto> {
   const workspace = requireActiveWorkspace(actor)
-  return runWorkspaceScanCore(
+  const result = await runWorkspaceScanCore(
     requireDb(bindings),
     bindings,
     {
@@ -245,4 +247,21 @@ export async function triggerWorkspaceScan(
     },
     deps
   )
+  if (result.proposalsCreated > 0) {
+    await emitWorkspaceNotificationSafe(
+      {
+        workspaceId: workspace.workspaceId,
+        permissionScope: 'ai:read',
+        category: 'ai_approval',
+        severity: 'warning',
+        title: `${result.proposalsCreated} saran asisten perlu ditinjau`,
+        body: `Pemeriksaan menemukan ${result.insightsCreated} catatan dan ${result.proposalsCreated} saran baru.`,
+        actionUrl: result.approvalsCreated > 0 ? ROUTES.APPROVALS : ROUTES.APPROVAL_SUGGESTIONS,
+        entityType: 'ai_agent_run',
+        entityId: result.run.id
+      },
+      bindings
+    )
+  }
+  return result
 }

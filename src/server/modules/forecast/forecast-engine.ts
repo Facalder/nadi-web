@@ -1,5 +1,6 @@
 import 'server-only'
 import { formatBusinessDate } from '@/server/api/module-helpers'
+import { addDaysToDateKey, combineImpactBps, occursOnDate } from '@/shared/calendar-dates'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
 
 export type ForecastProductInput = {
@@ -82,12 +83,6 @@ export const INDONESIAN_STARTER_CALENDAR: ReadonlyArray<{
   }
 ]
 
-export function addDaysToBusinessDate(baseDateStr: string, daysToAdd: number): string {
-  const base = new Date(`${baseDateStr}T12:00:00Z`)
-  const shifted = new Date(base.getTime() + daysToAdd * 24 * 60 * 60 * 1000)
-  return shifted.toISOString().slice(0, 10)
-}
-
 function isWeekendDate(dateStr: string): boolean {
   const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay()
   return day === 0 || day === 6
@@ -130,7 +125,7 @@ export function computeDeterministicForecasts(params: {
   now: Date
 }): ComputedForecastRow[] {
   const todayStr = formatBusinessDate(params.now, params.timezone)
-  const recentCutoffDate = addDaysToBusinessDate(todayStr, -7)
+  const recentCutoffDate = addDaysToDateKey(todayStr, -7)
   const rollupsByProduct = new Map<string, ForecastRollupInput[]>()
   for (const r of params.rollups) {
     const list = rollupsByProduct.get(r.productId) ?? []
@@ -150,22 +145,11 @@ export function computeDeterministicForecasts(params: {
     let cumulativeUnits = 0
 
     for (let offset = 1; offset <= params.horizonDays; offset += 1) {
-      const targetDate = addDaysToBusinessDate(todayStr, offset)
-      const targetDayOfMonth = targetDate.slice(8, 10)
-      const matchedEvents = params.calendarEvents.filter(
-        (ev) =>
-          ev.eventDate === targetDate ||
-          (ev.isRecurringMonthly && ev.eventDate.slice(8, 10) === targetDayOfMonth)
-      )
-
-      let multiplier = 1
-      for (const ev of matchedEvents) {
-        multiplier *= ev.impactWeightBps / 10000
-      }
-      if (isWeekendDate(targetDate) && matchedEvents.length === 0) {
-        multiplier *= 1.15
-      }
-      multiplier = Math.max(0.5, Math.min(3, multiplier))
+      const targetDate = addDaysToDateKey(todayStr, offset)
+      const matchedEvents = params.calendarEvents.filter((ev) => occursOnDate(ev, targetDate))
+      const weekendMultiplier = isWeekendDate(targetDate) ? 1.15 : 1
+      const multiplier =
+        matchedEvents.length > 0 ? combineImpactBps(matchedEvents) / 10000 : weekendMultiplier
 
       const predicted = Math.max(0, Math.round(avg * multiplier))
       const spread = Math.max(1, Math.round(stdDev * multiplier))

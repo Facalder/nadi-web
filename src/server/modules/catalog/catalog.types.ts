@@ -20,6 +20,7 @@ export type ProductDto = {
   sku: string | null
   name: string
   category: string
+  imageUrl: string | null
   itemType: ProductItemType
   unit: ProductUnit
   requiresKitchen: boolean
@@ -39,6 +40,7 @@ export type CreateProductInput = {
   sku?: string | null
   name: string
   category?: string
+  imageUrl?: string | null
   itemType?: ProductItemType
   unit?: ProductUnit
   requiresKitchen?: boolean
@@ -55,6 +57,7 @@ export type UpdateProductInput = {
   sku?: string | null
   name?: string
   category?: string
+  imageUrl?: string | null
   itemType?: ProductItemType
   unit?: ProductUnit
   requiresKitchen?: boolean
@@ -74,6 +77,7 @@ export type AdjustStockInput = {
 export type ListProductsQuery = {
   cursor?: string
   limit?: number
+  q?: string
   category?: string
   itemType?: ProductItemType
   activeOnly?: boolean
@@ -189,6 +193,7 @@ export type CreatePurchaseOrderInput = {
 export type ListCursorQuery = {
   cursor?: string
   limit?: number
+  q?: string
 }
 
 export type StarterTemplateSeedResultDto = {

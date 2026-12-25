@@ -103,7 +103,7 @@ export async function restoreWorkspaceTrashItem(
   }
 
   const now = new Date()
-  await handler.validateRestore(db, workspace.workspaceId, item.entityId)
+  await handler.validateRestore(db, workspace.workspaceId, item.entityId, workspace)
   const restoreStmt = handler.buildRestore(db, workspace.workspaceId, item.entityId, now)
 
   await executeTrashRestoreBatch(db, {

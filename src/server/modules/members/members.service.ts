@@ -1,6 +1,7 @@
 import 'server-only'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
+  buildLikePattern,
   bumpRbacCache,
   computeTrashPurgeDate,
   requireActiveWorkspace,
@@ -13,6 +14,7 @@ import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
 import { parseExtraPermissionsJson, parseRolePermissionsJson } from '@/shared/permissions'
 import {
+  assertCanManageExistingMember,
   assertMemberRemovable,
   assertMemberUpdateAllowed,
   assertPrivilegeBoundaries,
@@ -20,6 +22,7 @@ import {
   decodeMemberCursor,
   encodeMemberCursor,
   mapMemberDto,
+  resolveMemberEffectivePermissions,
   resolveMemberLoginEmail
 } from './member-mapper'
 import {
@@ -55,6 +58,7 @@ export async function listWorkspaceMembers(
   const cursor = query.cursor ? decodeMemberCursor(query.cursor) : null
   const rows = await listMembersCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
     activeOnly: query.activeOnly,
     cursorCreatedAt: cursor?.createdAt,
     cursorId: cursor?.id,
@@ -79,10 +83,7 @@ export async function provisionWorkspaceMember(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const role = await findRoleInWorkspace(db, workspace.workspaceId, input.roleId)
-  if (!role) {
-    throw new NotFoundError('Role tidak ditemukan di workspace ini')
-  }
-
+  if (!role) throw new NotFoundError('Role tidak ditemukan di workspace ini')
   assertPrivilegeBoundaries({
     actorSystemKey: workspace.systemKey,
     actorEffectivePermissions: workspace.effectivePermissions,
@@ -90,7 +91,6 @@ export async function provisionWorkspaceMember(
     rolePermissions: parseRolePermissionsJson(role.permissionsJson),
     overrides: input.extraPermissions
   })
-
   const normalizedEmail = resolveMemberLoginEmail(input.email, input.name, workspace.workspaceSlug)
   if (await findUserByEmail(db, normalizedEmail)) {
     throw new ConflictError(
@@ -98,7 +98,6 @@ export async function provisionWorkspaceMember(
       'EMAIL_ALREADY_EXISTS'
     )
   }
-
   const employeeCode = input.employeeCode?.trim() || null
   if (employeeCode && (await findMemberByEmployeeCode(db, workspace.workspaceId, employeeCode))) {
     throw new ConflictError('Kode karyawan sudah dipakai di workspace ini', 'EMPLOYEE_CODE_EXISTS')
@@ -124,9 +123,7 @@ export async function provisionWorkspaceMember(
 
   await bumpRbacCache(workspace.workspaceId, bindings)
   const created = await findMemberDetailById(db, workspace.workspaceId, memberId)
-  if (!created) {
-    throw new NotFoundError('Data karyawan tidak ditemukan setelah pendaftaran')
-  }
+  if (!created) throw new NotFoundError('Data karyawan tidak ditemukan setelah pendaftaran')
   return mapMemberDto(created)
 }
 
@@ -140,13 +137,14 @@ export async function updateWorkspaceMember(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const existing = await findMemberDetailById(db, workspace.workspaceId, memberId)
-  if (!existing) {
-    throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
-  }
+  if (!existing) throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
 
   assertMemberUpdateAllowed({
+    actorUserId: actor.userId,
     actorSystemKey: workspace.systemKey,
+    actorEffectivePermissions: workspace.effectivePermissions,
     existingSystemKey: existing.systemKey,
+    existingEffectivePermissions: resolveMemberEffectivePermissions(existing),
     existingRoleId: existing.roleId,
     existingUserId: existing.userId,
     workspaceOwnerId: existing.workspaceOwnerId,
@@ -205,9 +203,7 @@ export async function updateWorkspaceMember(
 
   await bumpRbacCache(workspace.workspaceId, bindings)
   const updated = await findMemberDetailById(db, workspace.workspaceId, memberId)
-  if (!updated) {
-    throw new NotFoundError('Karyawan tidak ditemukan setelah pembaruan')
-  }
+  if (!updated) throw new NotFoundError('Karyawan tidak ditemukan setelah pembaruan')
   return mapMemberDto(updated)
 }
 
@@ -221,24 +217,22 @@ export async function resetWorkspaceMemberPassword(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const existing = await findMemberDetailById(db, workspace.workspaceId, memberId)
-  if (!existing) {
-    throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
+  if (!existing) throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
+  if (existing.userId === actor.userId) {
+    throw new BadRequestError('Gunakan pengaturan keamanan untuk mengganti kata sandi Anda sendiri')
   }
-  if (existing.workspaceOwnerId === existing.userId || existing.userRole === 'super_admin') {
-    throw new ForbiddenError(
-      'Password akun pemilik atau super admin tidak dapat di-reset lewat sini'
-    )
-  }
-  const otherWorkspaceCount = await countOtherWorkspaceMemberships(
-    db,
-    existing.userId,
-    workspace.workspaceId
-  )
-  if (existing.provisionedBy === null || otherWorkspaceCount > 0) {
-    throw new ForbiddenError(
-      'Reset password hanya berlaku untuk akun karyawan Mode B yang terdaftar di toko ini',
-      'CROSS_TENANT_CREDENTIAL_PROTECTED'
-    )
+  const isProtected =
+    existing.workspaceOwnerId === existing.userId || existing.userRole === 'super_admin'
+  if (isProtected) throw new ForbiddenError('Password akun pemilik tidak dapat di-reset')
+  assertCanManageExistingMember({
+    actorSystemKey: workspace.systemKey,
+    actorEffectivePermissions: workspace.effectivePermissions,
+    existingSystemKey: existing.systemKey,
+    existingEffectivePermissions: resolveMemberEffectivePermissions(existing)
+  })
+  const otherWs = await countOtherWorkspaceMemberships(db, existing.userId, workspace.workspaceId)
+  if (existing.provisionedBy === null || otherWs > 0) {
+    throw new ForbiddenError('Reset password hanya berlaku untuk karyawan Mode B di toko ini')
   }
 
   await resetMemberPasswordBatch(db, {
@@ -264,14 +258,14 @@ export async function removeWorkspaceMember(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const existing = await findMemberDetailById(db, workspace.workspaceId, memberId)
-  if (!existing) {
-    throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
-  }
+  if (!existing) throw new NotFoundError('Karyawan tidak ditemukan di workspace ini')
   assertMemberRemovable({
     actorUserId: actor.userId,
     actorSystemKey: workspace.systemKey,
+    actorEffectivePermissions: workspace.effectivePermissions,
     existingUserId: existing.userId,
     existingSystemKey: existing.systemKey,
+    existingEffectivePermissions: resolveMemberEffectivePermissions(existing),
     workspaceOwnerId: existing.workspaceOwnerId
   })
 

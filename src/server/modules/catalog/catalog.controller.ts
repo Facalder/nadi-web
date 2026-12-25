@@ -14,6 +14,7 @@ import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { seedStarterRequestSchema } from '@/shared/auth-schemas'
+import { getWorkspaceProductImage, uploadWorkspaceProductImage } from './catalog-media.service'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
 import { seedStarterCatalogTemplates } from './catalog-starter.service'
 import {
@@ -32,6 +33,7 @@ const productIdParam = z.object({
 const listProductsQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional(),
   category: z.string().trim().min(1).max(60).optional(),
   itemType: z.enum(PRODUCT_ITEM_TYPES).optional(),
   activeOnly: z
@@ -47,11 +49,22 @@ const ingredientSchema = z
   })
   .strict()
 
+const SAFE_IMAGE_URL = /^(https:\/\/.+|\/api\/v1\/catalog\/media\/[0-9a-f-]{36}\.(jpg|png|webp))$/
+
 const createProductSchema = z
   .object({
     sku: z.string().trim().max(40).nullable().optional(),
     name: z.string().trim().min(2, 'Nama produk minimal 2 karakter').max(120),
     category: z.string().trim().min(1).max(60).optional(),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => v === '' || SAFE_IMAGE_URL.test(v), {
+        message: 'URL gambar harus berupa HTTPS atau hasil unggahan toko.'
+      })
+      .nullable()
+      .optional(),
     itemType: z.enum(PRODUCT_ITEM_TYPES).optional(),
     unit: z.enum(PRODUCT_UNITS).optional(),
     requiresKitchen: z.boolean().optional(),
@@ -92,6 +105,33 @@ function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
   return parsed.data
 }
 
+function mountProductImageRoutes(router: Hono<AppEnv>): void {
+  router.post('/products/image', requireWorkspacePermission('products:manage'), async (c) => {
+    const form = await c.req.formData()
+    const file = form.get('file')
+    if (!(file instanceof File)) {
+      throw new BadRequestError('Berkas gambar wajib dipilih')
+    }
+    return jsonCreated(
+      c,
+      await uploadWorkspaceProductImage(getActorOrThrow(c), file, getBindings(c))
+    )
+  })
+
+  router.get('/media/:filename', requireWorkspacePermission('products:read'), async (c) => {
+    const filename = c.req.param('filename')
+    const media = await getWorkspaceProductImage(getActorOrThrow(c), filename, getBindings(c))
+    return new Response(media.body, {
+      status: 200,
+      headers: {
+        'content-type': media.contentType,
+        'cache-control': 'private, max-age=86400',
+        'x-content-type-options': 'nosniff'
+      }
+    })
+  })
+}
+
 export function createCatalogController() {
   const router = new Hono<AppEnv>()
 
@@ -105,6 +145,8 @@ export function createCatalogController() {
         await listWorkspaceProducts(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
   )
+
+  mountProductImageRoutes(router)
 
   router.post(
     '/products/seed-starter',

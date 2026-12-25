@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { aiActionProposals, auditLogs, workspaceAiPolicies } from '@/server/db/schema'
+import { aiActionProposals, auditLogs, user, workspaceAiPolicies } from '@/server/db/schema'
 import type { AuditEventCategory } from '@/shared/enums'
 
 export async function findWorkspaceAiPolicy(db: AppDatabase, workspaceId: string) {
@@ -216,6 +216,7 @@ export async function listAuditLogsCursor(
       entityType: auditLogs.entityType,
       entityId: auditLogs.entityId,
       actorId: auditLogs.actorId,
+      actorName: user.name,
       actorRole: auditLogs.actorRole,
       maskedDataRefsJson: auditLogs.maskedDataRefsJson,
       initialDraftJson: auditLogs.initialDraftJson,
@@ -224,6 +225,7 @@ export async function listAuditLogsCursor(
       occurredAt: auditLogs.occurredAt
     })
     .from(auditLogs)
+    .leftJoin(user, eq(auditLogs.actorId, user.id))
     .where(and(...conditions))
     .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
     .limit(params.limit + 1)

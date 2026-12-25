@@ -1,10 +1,8 @@
 import 'server-only'
 import { BadRequestError, NotFoundError } from '@/server/api/errors'
 import {
-  buildCursorPage,
   bumpModuleCache,
   computeTrashPurgeDate,
-  decodeTimestampCursor,
   formatBusinessDate,
   requireActiveWorkspace,
   requireDb,
@@ -46,6 +44,22 @@ function mapCalendarDto(row: CalendarRow): CalendarEventDto {
   }
 }
 
+function decodeCalendarCursor(cursor: string): { eventDate: string; id: string } {
+  const match = /^(\d{4}-\d{2}-\d{2})_([\w-]+)$/.exec(cursor)
+  if (!match) {
+    throw new BadRequestError('Cursor pagination tidak valid', 'INVALID_CURSOR')
+  }
+  return { eventDate: match[1], id: match[2] }
+}
+
+function calendarSeedKey(event: {
+  eventDate: string
+  title: string
+  isRecurringMonthly: boolean
+}): string {
+  return `${event.isRecurringMonthly ? 'monthly' : event.eventDate}:${event.title}`
+}
+
 export async function listWorkspaceCalendarEvents(
   actor: AuthActor,
   query: ListCalendarQuery,
@@ -53,17 +67,21 @@ export async function listWorkspaceCalendarEvents(
 ): Promise<CursorPage<CalendarEventDto>> {
   const workspace = requireActiveWorkspace(actor)
   const limit = resolvePageLimit(query.limit, bindings)
-  const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listCalendarEventsCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
     fromDate: query.fromDate,
     toDate: query.toDate,
-    cursorCreatedAt: cursor?.timestamp,
-    cursorId: cursor?.id,
+    cursor: query.cursor ? decodeCalendarCursor(query.cursor) : undefined,
     limit
   })
-  const page = buildCursorPage(rows, limit, (row) => ({ timestamp: row.createdAt, id: row.id }))
-  return { ...page, items: page.items.map(mapCalendarDto) }
+  const hasMore = rows.length > limit
+  const items = rows.slice(0, limit).map(mapCalendarDto)
+  const last = items.at(-1)
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore && last ? `${last.eventDate}_${last.id}` : null
+  }
 }
 
 export async function createWorkspaceCalendarEvent(
@@ -109,7 +127,7 @@ export async function seedIndonesianCalendar(
     workspaceId: workspace.workspaceId,
     limit: 100
   })
-  const existingTitles = new Set(existing.map((e) => `${e.eventDate}:${e.title}`))
+  const existingKeys = new Set(existing.map(calendarSeedKey))
 
   const toInsert = INDONESIAN_STARTER_CALENDAR.map((tpl) => {
     const eventDate = tpl.isRecurringMonthly
@@ -123,7 +141,7 @@ export async function seedIndonesianCalendar(
       impactWeightBps: tpl.impactWeightBps,
       isRecurringMonthly: tpl.isRecurringMonthly
     }
-  }).filter((item) => !existingTitles.has(`${item.eventDate}:${item.title}`))
+  }).filter((item) => !existingKeys.has(calendarSeedKey(item)))
 
   await seedCalendarEventsBatch(db, { workspaceId: workspace.workspaceId, events: toInsert, now })
   await bumpModuleCache('forecast', bindings)

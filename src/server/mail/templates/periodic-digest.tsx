@@ -7,7 +7,8 @@ import {
 } from '../components/email-blocks'
 import { EmailMetricRow } from '../components/email-data'
 import { EmailLayout } from '../components/email-layout'
-import { EMAIL_COLORS, EMAIL_FONTS, formatEmailIdr } from '../../../shared/email-theme'
+import { EMAIL_COLORS, EMAIL_FONTS } from '../../../shared/email-theme'
+import { formatIdr } from '../../../shared/format'
 
 export type PeriodicDigestEmailProps = {
   recipientName: string
@@ -65,7 +66,7 @@ export function PeriodicDigestEmail({
 
   return (
     <EmailLayout
-      preview={`${PERIOD_TITLES[period]} ${workspaceName}: omzet ${formatEmailIdr(netRevenueIdr)}.`}
+      preview={`${PERIOD_TITLES[period]} ${workspaceName}: omzet ${formatIdr(netRevenueIdr)}.`}
       workspaceName={workspaceName}
       appUrl={appUrl}
       logoUrl={logoUrl}
@@ -87,12 +88,12 @@ export function PeriodicDigestEmail({
         items={[
           {
             label: 'Omzet bersih',
-            value: formatEmailIdr(netRevenueIdr),
+            value: formatIdr(netRevenueIdr),
             note: `${transactionCount} transaksi`
           },
           {
             label: 'Pengeluaran',
-            value: formatEmailIdr(expenseIdr),
+            value: formatIdr(expenseIdr),
             note: `${lowStockCount} stok menipis`
           }
         ]}

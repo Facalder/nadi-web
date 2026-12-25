@@ -45,5 +45,6 @@ export type UpdateCustomerInput = {
 export type ListCustomersQuery = {
   cursor?: string
   limit?: number
+  q?: string
   segmentTag?: CustomerSegment
 }

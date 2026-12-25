@@ -2,6 +2,7 @@ import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
+  buildLikePattern,
   bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
@@ -79,6 +80,7 @@ export async function listWorkspaceCustomers(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listCustomersCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
     segmentTag: query.segmentTag,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,

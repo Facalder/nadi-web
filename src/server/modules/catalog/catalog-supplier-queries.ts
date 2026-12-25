@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, suppliers, trash } from '@/server/db/schema'
 
@@ -18,9 +18,25 @@ const SUPPLIER_FIELDS = {
 
 export async function listSuppliersCursor(
   db: AppDatabase,
-  params: { workspaceId: string; cursorCreatedAt?: Date; cursorId?: string; limit: number }
+  params: {
+    workspaceId: string
+    likePattern?: string | null
+    cursorCreatedAt?: Date
+    cursorId?: string
+    limit: number
+  }
 ) {
   const conditions = [eq(suppliers.workspaceId, params.workspaceId), isNull(suppliers.deletedAt)]
+  if (params.likePattern) {
+    const searchFilter = or(
+      sql`${suppliers.name} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${suppliers.contactName} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${suppliers.phone} LIKE ${params.likePattern} ESCAPE '\\'`
+    )
+    if (searchFilter) {
+      conditions.push(searchFilter)
+    }
+  }
   if (params.cursorCreatedAt && params.cursorId) {
     const cursorFilter = or(
       lt(suppliers.createdAt, params.cursorCreatedAt),

@@ -29,6 +29,7 @@ export function mapProductDto(row: ProductRow, ingredients: ProductIngredientDto
     sku: row.sku,
     name: row.name,
     category: row.category,
+    imageUrl: row.imageUrl,
     itemType: row.itemType,
     unit: row.unit,
     requiresKitchen: row.requiresKitchen,

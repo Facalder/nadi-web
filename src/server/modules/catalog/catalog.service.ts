@@ -2,6 +2,7 @@ import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
+  buildLikePattern,
   bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
@@ -67,6 +68,7 @@ export async function listWorkspaceProducts(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listProductsCursor(db, {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
     category: query.category,
     itemType: query.itemType,
     activeOnly: query.activeOnly,
@@ -133,6 +135,7 @@ export async function createWorkspaceProduct(
       sku,
       name: input.name.trim(),
       category: input.category?.trim() || 'Umum',
+      imageUrl: input.imageUrl?.trim() || null,
       itemType: input.itemType ?? 'finished_good',
       unit: input.unit ?? 'pcs',
       requiresKitchen: input.requiresKitchen ?? false,
@@ -190,6 +193,7 @@ export async function updateWorkspaceProduct(
       ...(nextSku !== undefined ? { sku: nextSku } : {}),
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.category !== undefined ? { category: input.category.trim() || 'Umum' } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl?.trim() || null } : {}),
       ...(input.itemType !== undefined ? { itemType: input.itemType } : {}),
       ...(input.unit !== undefined ? { unit: input.unit } : {}),
       ...(input.requiresKitchen !== undefined ? { requiresKitchen: input.requiresKitchen } : {}),

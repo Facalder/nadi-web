@@ -13,6 +13,20 @@ export type UpdateWorkspaceInput = {
   name?: string
   businessType?: BusinessType
   timezone?: string
+  address?: string
+  phone?: string
+  receiptFooter?: string
+  logoAssetId?: string | null
+}
+
+export type WorkspaceProfilePatch = {
+  name?: string
+  businessType?: BusinessType
+  timezone?: string
+  address?: string | null
+  phone?: string | null
+  receiptFooter?: string | null
+  logoUrl?: string | null
 }
 
 export type WorkspaceDetailDto = {
@@ -24,6 +38,10 @@ export type WorkspaceDetailDto = {
   status: WorkspaceStatus
   timezone: string
   currency: string
+  logoUrl: string | null
+  address: string | null
+  phone: string | null
+  receiptFooter: string | null
   createdAt: string
 }
 

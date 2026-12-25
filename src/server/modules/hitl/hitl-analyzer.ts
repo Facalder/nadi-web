@@ -13,6 +13,7 @@ import {
 } from '@/shared/enums'
 import { redactFreeTextPii, type MaskedScanContext } from './hitl-pii-redactor'
 import type { aiActionProposals } from '@/server/db/schema'
+import { formatIdr } from '@/shared/format'
 import type { GeneratedInsightDraft, GeneratedProposalDraft, ProposalDto } from './hitl.types'
 
 type ProposalRow = typeof aiActionProposals.$inferSelect
@@ -223,7 +224,7 @@ export function buildDeterministicScanFindings(context: MaskedScanContext): {
               .slice(0, 3)
               .map((p) => p.name)
               .join(', ')}.`
-          : `Ringkasan omzet 7 hari terakhir tercatat Rp ${totalRevenueIdr.toLocaleString('id-ID')}.`,
+          : `Ringkasan omzet 7 hari terakhir tercatat ${formatIdr(totalRevenueIdr)}.`,
       metrics: {
         lowStockCount: lowStockProducts.length,
         recentRevenueIdr: totalRevenueIdr,

@@ -90,6 +90,21 @@ export async function forwardBetterAuthRequest(
   })
 }
 
+export async function forwardBetterAuthJson(
+  request: Request,
+  body: Record<string, unknown>,
+  bindings: RuntimeBindings
+): Promise<Response> {
+  return forwardBetterAuthRequest(
+    new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: JSON.stringify(body)
+    }),
+    bindings
+  )
+}
+
 async function resolveWorkspaceAccess(params: {
   db: AppDatabase
   bindings: RuntimeBindings

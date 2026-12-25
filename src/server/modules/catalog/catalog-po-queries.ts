@@ -1,7 +1,13 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { products, purchaseOrderItems, purchaseOrders, suppliers } from '@/server/db/schema'
+import {
+  products,
+  purchaseOrderItems,
+  purchaseOrders,
+  suppliers,
+  workspaceAiPolicies
+} from '@/server/db/schema'
 
 export async function listPurchaseOrdersCursor(
   db: AppDatabase,
@@ -89,6 +95,18 @@ export async function findPurchaseOrderByNumber(
         isNull(purchaseOrders.deletedAt)
       )
     )
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function findWorkspacePoPolicyLimits(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({
+      maxPoAmountIdr: workspaceAiPolicies.maxPoAmountIdr,
+      managerMaxPoAmountIdr: workspaceAiPolicies.managerMaxPoAmountIdr
+    })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
     .limit(1)
   return rows[0] ?? null
 }

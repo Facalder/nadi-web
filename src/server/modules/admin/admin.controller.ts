@@ -27,10 +27,16 @@ const listWorkspacesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional()
 })
 
-const updateStatusSchema = z.object({
-  status: z.enum(WORKSPACE_STATUSES),
-  suspendedReason: z.string().trim().max(300).nullable().optional()
+const workspaceIdParamSchema = z.object({
+  workspaceId: z.string().uuid('workspaceId harus berupa UUID valid')
 })
+
+const updateStatusSchema = z
+  .object({
+    status: z.enum(WORKSPACE_STATUSES),
+    suspendedReason: z.string().trim().max(300).nullable().optional()
+  })
+  .strict()
 
 export function createAdminController() {
   const app = new Hono<AppEnv>()
@@ -52,18 +58,25 @@ export function createAdminController() {
     }
   )
 
-  app.get('/workspaces/:workspaceId', async (c) => {
-    const result = await getPlatformWorkspaceDetail(c.req.param('workspaceId'), getBindings(c))
-    return jsonOk(c, result)
-  })
+  app.get(
+    '/workspaces/:workspaceId',
+    zValidator('param', workspaceIdParamSchema, zodValidationHook),
+    async (c) => {
+      const { workspaceId } = c.req.valid('param')
+      const result = await getPlatformWorkspaceDetail(workspaceId, getBindings(c))
+      return jsonOk(c, result)
+    }
+  )
 
   app.post(
     '/workspaces/:workspaceId/status',
+    zValidator('param', workspaceIdParamSchema, zodValidationHook),
     zValidator('json', updateStatusSchema, zodValidationHook),
     async (c) => {
+      const { workspaceId } = c.req.valid('param')
       const result = await updatePlatformWorkspaceStatus(
         getActorOrThrow(c),
-        c.req.param('workspaceId'),
+        workspaceId,
         c.req.valid('json'),
         getBindings(c),
         c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)

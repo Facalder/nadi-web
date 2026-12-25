@@ -107,8 +107,14 @@ export function resolveActorApprovalLimits(
     }
   }
   return {
-    maxPoAmountIdr: workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr,
-    maxDiscountPercent: workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent
+    maxPoAmountIdr: Math.min(
+      workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr,
+      policy.maxPoAmountIdr
+    ),
+    maxDiscountPercent: Math.min(
+      workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent,
+      policy.maxDiscountPercent
+    )
   }
 }
 

@@ -1,10 +1,10 @@
 import 'server-only'
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { NotFoundError } from '@/server/api/errors'
-import { cashflowEntries, customers, dataImports } from '@/server/db/schema'
+import { cashflowEntries, customers, dataImports, mediaAssets } from '@/server/db/schema'
 import { assertNoActiveRow, type TrashEntityHandler } from './trash-shared'
 
-type OpsTrashKey = 'customer' | 'cashflow_entry' | 'data_import'
+type OpsTrashKey = 'customer' | 'cashflow_entry' | 'data_import' | 'media_asset'
 
 export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
   customer: {
@@ -163,6 +163,66 @@ export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
       try {
         const parsed = JSON.parse(snapshotJson) as { r2ObjectKey?: unknown }
         return typeof parsed.r2ObjectKey === 'string' ? parsed.r2ObjectKey : null
+      } catch {
+        return null
+      }
+    }
+  },
+  media_asset: {
+    cacheNamespace: () => 'media',
+    validateRestore: async (db, workspaceId, entityId) => {
+      const rows = await db
+        .select({ id: mediaAssets.id, r2Key: mediaAssets.r2Key })
+        .from(mediaAssets)
+        .where(
+          and(
+            eq(mediaAssets.id, entityId),
+            eq(mediaAssets.workspaceId, workspaceId),
+            isNotNull(mediaAssets.deletedAt)
+          )
+        )
+        .limit(1)
+      const row = rows[0]
+      if (!row) {
+        throw new NotFoundError('Berkas media di sampah tidak ditemukan')
+      }
+      await assertNoActiveRow(
+        db
+          .select({ id: mediaAssets.id })
+          .from(mediaAssets)
+          .where(and(eq(mediaAssets.r2Key, row.r2Key), isNull(mediaAssets.deletedAt)))
+          .limit(1),
+        'Berkas media sudah dipulihkan sebelumnya'
+      )
+    },
+    buildRestore: (db, workspaceId, entityId, now) =>
+      db
+        .update(mediaAssets)
+        .set({ deletedAt: null, deletedBy: null, updatedAt: now })
+        .where(and(eq(mediaAssets.id, entityId), eq(mediaAssets.workspaceId, workspaceId))),
+    canPurge: async () => true,
+    buildHardDelete: (db, workspaceId, entityId) =>
+      db
+        .delete(mediaAssets)
+        .where(
+          and(
+            eq(mediaAssets.id, entityId),
+            eq(mediaAssets.workspaceId, workspaceId),
+            isNotNull(mediaAssets.deletedAt)
+          )
+        ),
+    extractR2Key: async (db, workspaceId, entityId, snapshotJson) => {
+      const rows = await db
+        .select({ r2Key: mediaAssets.r2Key })
+        .from(mediaAssets)
+        .where(and(eq(mediaAssets.id, entityId), eq(mediaAssets.workspaceId, workspaceId)))
+        .limit(1)
+      if (rows[0]?.r2Key) {
+        return rows[0].r2Key
+      }
+      try {
+        const parsed = JSON.parse(snapshotJson) as { r2Key?: unknown }
+        return typeof parsed.r2Key === 'string' ? parsed.r2Key : null
       } catch {
         return null
       }

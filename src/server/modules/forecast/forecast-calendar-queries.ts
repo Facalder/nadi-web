@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, isNull, lte, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, businessCalendarEvents, trash } from '@/server/db/schema'
 import type { CalendarEventCategory } from '@/shared/enums'
@@ -23,8 +23,7 @@ export async function listCalendarEventsCursor(
     workspaceId: string
     fromDate?: string
     toDate?: string
-    cursorCreatedAt?: Date
-    cursorId?: string
+    cursor?: { eventDate: string; id: string }
     limit: number
   }
 ) {
@@ -33,28 +32,34 @@ export async function listCalendarEventsCursor(
     isNull(businessCalendarEvents.deletedAt)
   ]
   if (params.fromDate) {
-    conditions.push(gte(businessCalendarEvents.eventDate, params.fromDate))
+    const inRange = or(
+      gte(businessCalendarEvents.eventDate, params.fromDate),
+      eq(businessCalendarEvents.isRecurringMonthly, true)
+    )
+    if (inRange) {
+      conditions.push(inRange)
+    }
   }
   if (params.toDate) {
     conditions.push(lte(businessCalendarEvents.eventDate, params.toDate))
   }
-  if (params.cursorCreatedAt && params.cursorId) {
-    const f = or(
-      lt(businessCalendarEvents.createdAt, params.cursorCreatedAt),
+  if (params.cursor) {
+    const afterCursor = or(
+      gt(businessCalendarEvents.eventDate, params.cursor.eventDate),
       and(
-        eq(businessCalendarEvents.createdAt, params.cursorCreatedAt),
-        lt(businessCalendarEvents.id, params.cursorId)
+        eq(businessCalendarEvents.eventDate, params.cursor.eventDate),
+        gt(businessCalendarEvents.id, params.cursor.id)
       )
     )
-    if (f) {
-      conditions.push(f)
+    if (afterCursor) {
+      conditions.push(afterCursor)
     }
   }
   return db
     .select(CALENDAR_FIELDS)
     .from(businessCalendarEvents)
     .where(and(...conditions))
-    .orderBy(asc(businessCalendarEvents.eventDate), desc(businessCalendarEvents.createdAt))
+    .orderBy(asc(businessCalendarEvents.eventDate), asc(businessCalendarEvents.id))
     .limit(params.limit + 1)
 }
 

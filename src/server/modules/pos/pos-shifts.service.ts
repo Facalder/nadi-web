@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, NotFoundError } from '@/server/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   bumpModuleCache,
@@ -12,6 +12,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
 import type { PosShiftStatus } from '@/shared/enums'
+import { hasPermission } from '@/shared/permissions'
 import {
   ALLOWED_KITCHEN_TRANSITIONS,
   groupTxItems,
@@ -24,6 +25,7 @@ import {
   findOpenShiftForActor,
   findShiftById,
   listKitchenTransactions,
+  listRecentCompletedKitchenTransactions,
   listShiftsCursor,
   openShiftBatch,
   sumShiftCashSales
@@ -101,6 +103,15 @@ export async function closeWorkspaceShift(
   if (shift.status !== 'open') {
     throw new ConflictError('Shift kasir sudah ditutup sebelumnya', 'SHIFT_ALREADY_CLOSED')
   }
+  const canCloseOthers =
+    hasPermission(workspace.effectivePermissions, 'pos:void') ||
+    hasPermission(workspace.effectivePermissions, 'cashflow:manage')
+  if (shift.openedBy !== actor.userId && !canCloseOthers) {
+    throw new ForbiddenError(
+      'Anda hanya dapat menutup shift kasir milik Anda sendiri',
+      'SHIFT_OWNERSHIP_REQUIRED'
+    )
+  }
   const cashSales = await sumShiftCashSales(db, workspace.workspaceId, shiftId)
   const expectedCashIdr = shift.openingCashIdr + cashSales
   const varianceIdr = input.actualCashIdr - expectedCashIdr
@@ -130,6 +141,23 @@ export async function listWorkspaceKitchenQueue(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const rows = await listKitchenTransactions(db, workspace.workspaceId)
+  const itemMap = groupTxItems(
+    await listTransactionItemsForOrders(
+      db,
+      workspace.workspaceId,
+      rows.map((row) => row.id)
+    )
+  )
+  return rows.map((row) => mapTransactionDto(row, itemMap.get(row.id) ?? []))
+}
+
+export async function listWorkspaceRecentKitchen(
+  actor: AuthActor,
+  bindings: RuntimeBindings
+): Promise<PosTransactionDto[]> {
+  const workspace = requireActiveWorkspace(actor)
+  const db = requireDb(bindings)
+  const rows = await listRecentCompletedKitchenTransactions(db, workspace.workspaceId)
   const itemMap = groupTxItems(
     await listTransactionItemsForOrders(
       db,

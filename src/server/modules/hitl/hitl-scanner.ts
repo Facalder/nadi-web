@@ -56,6 +56,7 @@ async function evaluateSkipConditions(
       }),
       insightsCreated: 0,
       proposalsCreated: 0,
+      approvalsCreated: 0,
       proposalsSkippedDedupe: 0,
       autoSnoozed: false
     }
@@ -93,6 +94,7 @@ async function evaluateSkipConditions(
       }),
       insightsCreated: 0,
       proposalsCreated: 0,
+      approvalsCreated: 0,
       proposalsSkippedDedupe: 0,
       autoSnoozed: true
     }
@@ -116,6 +118,7 @@ async function evaluateSkipConditions(
       run: buildRunDto({ ...options, status: 'skipped_no_changes' }),
       insightsCreated: 0,
       proposalsCreated: 0,
+      approvalsCreated: 0,
       proposalsSkippedDedupe: 0,
       autoSnoozed: false
     }
@@ -229,6 +232,7 @@ export async function runWorkspaceScanCore(
     }),
     insightsCreated: analysis.findings.insights.length,
     proposalsCreated: freshProposals.length,
+    approvalsCreated: freshProposals.filter((p) => p.riskTier !== 1).length,
     proposalsSkippedDedupe: analysis.findings.proposals.length - freshProposals.length,
     autoSnoozed: false
   }

@@ -11,6 +11,7 @@ import {
   purchaseOrders
 } from '@/server/db/schema'
 import { PROMO_TYPES } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
 import {
   buildCustomerBlastStatements,
   buildExpenseCategorizationStatements,
@@ -20,7 +21,11 @@ import {
   type ExecutionActionDraft
 } from './hitl-execution-ops'
 import { redactFreeTextPii } from './hitl-pii-redactor'
-import { findPromoForExecution, findSupplierForExecution } from './hitl-scan-queries'
+import {
+  findActiveProductsForExecution,
+  findPromoForExecution,
+  findSupplierForExecution
+} from './hitl-scan-queries'
 
 const promoPayloadSchema = z.object({
   promoId: z.string().min(1).optional(),
@@ -140,13 +145,25 @@ async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionA
   if (!supplier) {
     throw new BadRequestError('Supplier pada proposal PO tidak ditemukan')
   }
+  const uniqueProductIds = Array.from(new Set(parsed.items.map((item) => item.productId)))
+  if (uniqueProductIds.length !== parsed.items.length) {
+    throw new BadRequestError('Item produk pada proposal PO tidak boleh duplikat')
+  }
+  const foundProducts = await findActiveProductsForExecution(
+    ctx.db,
+    ctx.workspaceId,
+    uniqueProductIds
+  )
+  if (foundProducts.length !== uniqueProductIds.length) {
+    throw new BadRequestError('Sebagian produk pada proposal PO tidak ditemukan di workspace ini')
+  }
   let totalIdr = 0
   for (const item of parsed.items) {
     totalIdr += item.qtyOrdered * item.unitCostIdr
   }
   if (totalIdr > ctx.limits.maxPoAmountIdr) {
     throw new ForbiddenError(
-      `Total PO Rp ${totalIdr} melebihi batas delegasi peran (Rp ${ctx.limits.maxPoAmountIdr})`
+      `Total PO ${formatIdr(totalIdr)} melebihi batas delegasi peran (${formatIdr(ctx.limits.maxPoAmountIdr)})`
     )
   }
   const poId = crypto.randomUUID()

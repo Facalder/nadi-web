@@ -187,6 +187,26 @@ export async function findProductForExecution(
   return rows[0] ?? null
 }
 
+export async function findActiveProductsForExecution(
+  db: AppDatabase,
+  workspaceId: string,
+  productIds: string[]
+) {
+  if (productIds.length === 0) {
+    return []
+  }
+  return db
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(
+        eq(products.workspaceId, workspaceId),
+        inArray(products.id, productIds),
+        isNull(products.deletedAt)
+      )
+    )
+}
+
 export async function findPromoForExecution(db: AppDatabase, workspaceId: string, promoId: string) {
   const rows = await db
     .select()

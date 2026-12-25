@@ -118,16 +118,60 @@ export function assertPrivilegeBoundaries(params: {
   }
 }
 
-export function assertMemberUpdateAllowed(params: {
+export function resolveMemberEffectivePermissions(row: {
+  systemKey: WorkspaceRole | null
+  permissionsJson: string
+  extraPermissionsJson: string | null
+}): Permission[] {
+  return resolveEffectivePermissions({
+    systemKey: row.systemKey,
+    rolePermissions: parseRolePermissionsJson(row.permissionsJson),
+    overrides: parseExtraPermissionsJson(row.extraPermissionsJson)
+  })
+}
+
+export function assertCanManageExistingMember(params: {
   actorSystemKey: string | null
+  actorEffectivePermissions: readonly Permission[]
   existingSystemKey: string | null
+  existingEffectivePermissions: readonly Permission[]
+}): void {
+  if (params.existingSystemKey === 'owner' && params.actorSystemKey !== 'owner') {
+    throw new ForbiddenError(
+      'Anda tidak memiliki izin mengelola anggota pemilik',
+      'PRIVILEGE_ESCALATION_DENIED'
+    )
+  }
+  if (
+    params.actorSystemKey !== 'owner' &&
+    !isSubsetPermissions(params.existingEffectivePermissions, params.actorEffectivePermissions)
+  ) {
+    throw new ForbiddenError(
+      'Anda tidak dapat mengelola anggota dengan izin lebih tinggi dari Anda',
+      'PRIVILEGE_ESCALATION_DENIED'
+    )
+  }
+}
+
+export function assertMemberUpdateAllowed(params: {
+  actorUserId: string
+  actorSystemKey: string | null
+  actorEffectivePermissions: readonly Permission[]
+  existingSystemKey: string | null
+  existingEffectivePermissions: readonly Permission[]
   existingRoleId: string
   existingUserId: string
   workspaceOwnerId: string
   input: UpdateMemberInput
 }): void {
-  if (params.existingSystemKey === 'owner' && params.actorSystemKey !== 'owner') {
-    throw new ForbiddenError('Anda tidak memiliki izin mengubah anggota pemilik')
+  assertCanManageExistingMember({
+    actorSystemKey: params.actorSystemKey,
+    actorEffectivePermissions: params.actorEffectivePermissions,
+    existingSystemKey: params.existingSystemKey,
+    existingEffectivePermissions: params.existingEffectivePermissions
+  })
+  if (params.existingUserId === params.actorUserId && params.input.isActive === false) {
+    throw new BadRequestError('Anda tidak dapat menonaktifkan keanggotaan diri sendiri')
   }
   if (
     params.workspaceOwnerId === params.existingUserId &&
@@ -163,8 +207,10 @@ export function buildMemberUpdates(
 export function assertMemberRemovable(params: {
   actorUserId: string
   actorSystemKey: string | null
+  actorEffectivePermissions: readonly Permission[]
   existingUserId: string
   existingSystemKey: string | null
+  existingEffectivePermissions: readonly Permission[]
   workspaceOwnerId: string
 }): void {
   if (params.workspaceOwnerId === params.existingUserId) {
@@ -176,7 +222,10 @@ export function assertMemberRemovable(params: {
   if (params.existingUserId === params.actorUserId) {
     throw new BadRequestError('Anda tidak dapat menghapus keanggotaan diri sendiri')
   }
-  if (params.existingSystemKey === 'owner' && params.actorSystemKey !== 'owner') {
-    throw new ForbiddenError('Anda tidak memiliki izin menghapus anggota pemilik')
-  }
+  assertCanManageExistingMember({
+    actorSystemKey: params.actorSystemKey,
+    actorEffectivePermissions: params.actorEffectivePermissions,
+    existingSystemKey: params.existingSystemKey,
+    existingEffectivePermissions: params.existingEffectivePermissions
+  })
 }

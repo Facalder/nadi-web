@@ -12,7 +12,8 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
-import { addDaysToBusinessDate, computeDeterministicForecasts } from './forecast-engine'
+import { addDaysToDateKey } from '@/shared/calendar-dates'
+import { computeDeterministicForecasts } from './forecast-engine'
 import {
   insertForecastsBatch,
   listDailyRollupsSummary,
@@ -68,7 +69,7 @@ export async function generateWorkspaceForecastCore(
 ): Promise<GenerateForecastResultDto> {
   const horizonDays = input.horizonDays ?? 7
   const horizonType = input.horizonType ?? 'daily'
-  const fromRollupDate = addDaysToBusinessDate(formatBusinessDate(now, 'Asia/Jakarta'), -28)
+  const fromRollupDate = addDaysToDateKey(formatBusinessDate(now, 'Asia/Jakarta'), -28)
   const ctx = await loadForecastInputs(db, workspaceId, fromRollupDate)
 
   const computed = computeDeterministicForecasts({
@@ -166,6 +167,6 @@ export async function listWorkspaceRollups(
   bindings: RuntimeBindings
 ): Promise<DailyRollupSummaryDto[]> {
   const workspace = requireActiveWorkspace(actor)
-  const fromDate = addDaysToBusinessDate(formatBusinessDate(new Date(), 'Asia/Jakarta'), -days)
-  return listDailyRollupsSummary(requireDb(bindings), workspace.workspaceId, fromDate, 100)
+  const fromDate = addDaysToDateKey(formatBusinessDate(new Date(), 'Asia/Jakarta'), -days)
+  return listDailyRollupsSummary(requireDb(bindings), workspace.workspaceId, fromDate)
 }

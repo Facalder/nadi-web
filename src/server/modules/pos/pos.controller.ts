@@ -21,6 +21,7 @@ import { mountPosCashflowRoutes } from './pos-cashflow.controller'
 import {
   closeWorkspaceShift,
   listWorkspaceKitchenQueue,
+  listWorkspaceRecentKitchen,
   listWorkspaceShifts,
   openWorkspaceShift,
   updateWorkspaceKitchenStatus
@@ -58,6 +59,7 @@ const closeShiftSchema = z
 const listTxQuery = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional(),
   status: z.enum(POS_TRANSACTION_STATUSES).optional(),
   fulfillmentStatus: z.enum(POS_FULFILLMENT_STATUSES).optional(),
   shiftId: z.string().uuid().optional()
@@ -134,6 +136,9 @@ function mountPosShiftAndKitchenRoutes(router: Hono<AppEnv>): void {
   )
   router.get('/kitchen', requireWorkspacePermission('pos:kitchen'), async (c) =>
     jsonOk(c, await listWorkspaceKitchenQueue(getActorOrThrow(c), getBindings(c)))
+  )
+  router.get('/kitchen/recent', requireWorkspacePermission('pos:kitchen'), async (c) =>
+    jsonOk(c, await listWorkspaceRecentKitchen(getActorOrThrow(c), getBindings(c)))
   )
   router.patch(
     '/kitchen/:transactionId/status',

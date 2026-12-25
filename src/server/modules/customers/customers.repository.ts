@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, ne, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, customers, trash, workspaceAiPolicies } from '@/server/db/schema'
 import type { CustomerSegment } from '@/shared/enums'
@@ -34,6 +34,7 @@ export async function listCustomersCursor(
   db: AppDatabase,
   params: {
     workspaceId: string
+    likePattern?: string | null
     segmentTag?: CustomerSegment
     cursorCreatedAt?: Date
     cursorId?: string
@@ -41,6 +42,17 @@ export async function listCustomersCursor(
   }
 ) {
   const conditions = [eq(customers.workspaceId, params.workspaceId), isNull(customers.deletedAt)]
+  if (params.likePattern) {
+    const searchFilter = or(
+      sql`${customers.fullName} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${customers.phone} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${customers.email} LIKE ${params.likePattern} ESCAPE '\\'`,
+      sql`${customers.maskCode} LIKE ${params.likePattern} ESCAPE '\\'`
+    )
+    if (searchFilter) {
+      conditions.push(searchFilter)
+    }
+  }
   if (params.segmentTag) {
     conditions.push(eq(customers.segmentTag, params.segmentTag))
   }
