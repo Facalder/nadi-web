@@ -85,6 +85,16 @@ describe('Skema auth & onboarding bersama', () => {
     expect(headers.some((entry) => entry.key === 'Content-Security-Policy')).toBe(true)
   })
 
+  it('mengizinkan foto menu dari tautan HTTPS tanpa membuka sumber lain di CSP', () => {
+    const headers = buildSecurityHeaders({ isProduction: true, hstsMaxAge: 31536000 })
+    const directives = headers
+      .find((entry) => entry.key === 'Content-Security-Policy')
+      ?.value.split('; ')
+    expect(directives).toContain("img-src 'self' data: blob: https:")
+    expect(directives).toContain("connect-src 'self'")
+    expect(directives).toContain("script-src 'self' 'unsafe-inline'")
+  })
+
   it('menjaga keselarasan template CSV dan SKU starter dengan validator backend', () => {
     const validated = validateProductMatrix(parseCsvMatrix(PRODUCTS_CSV_TEMPLATE))
     expect(validated.errors).toHaveLength(0)

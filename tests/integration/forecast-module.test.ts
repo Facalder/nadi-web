@@ -88,16 +88,16 @@ async function setupForecastOwner(app: ReturnType<typeof createApiApp>, bindings
   return ownerCookie
 }
 
+const bindings = getTestBindings()
+
+beforeAll(async () => {
+  process.env.APP_NAME = 'nadi-web'
+  process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
+  resetServerEnvCache()
+  await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
+})
+
 describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permintaan)', () => {
-  const bindings = getTestBindings()
-
-  beforeAll(async () => {
-    process.env.APP_NAME = 'nadi-web'
-    process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
-    resetServerEnvCache()
-    await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
-  })
-
   it('menjalankan seed kalender, checkout POS -> rollup, generate proyeksi, dan daftar rollup', async () => {
     const app = createApiApp()
     const ownerCookie = await setupForecastOwner(app, bindings)
@@ -200,5 +200,93 @@ describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permi
         )
       ).status
     ).toBe(200)
+  })
+})
+
+describe('Kalender toko (rentang tanggal, agenda bulanan, dan paginasi)', () => {
+  it('mengambil agenda per rentang tanggal, memuat agenda bulanan, dan membagi halaman tanpa celah', async () => {
+    const app = createApiApp()
+    const ownerCookie = await setupForecastOwner(app, bindings)
+    const addEvent = (eventDate: string, title: string, isRecurringMonthly = false) =>
+      jsonReq(
+        app,
+        bindings,
+        'POST',
+        '/forecast/calendar',
+        { eventDate, title, eventCategory: 'local_event', isRecurringMonthly },
+        ownerCookie
+      )
+    await addEvent('2031-06-20', 'Agenda C')
+    await addEvent('2031-06-10', 'Agenda A')
+    await addEvent('2031-06-20', 'Agenda D')
+    await addEvent('2031-06-15', 'Agenda B')
+    await addEvent('2031-08-01', 'Agenda Agustus')
+    await addEvent('2031-01-05', 'Arisan Bulanan', true)
+    await addEvent('2031-09-05', 'Arisan Mulai September', true)
+
+    const get = (query: string) =>
+      jsonReq(app, bindings, 'GET', `/forecast/calendar?${query}`, undefined, ownerCookie)
+    const list = async (query: string) => {
+      const res = await get(query)
+      expect(res.status).toBe(200)
+      return (
+        (await res.json()) as {
+          data: { items: Array<{ title: string }>; nextCursor: string | null; hasMore: boolean }
+        }
+      ).data
+    }
+
+    const june = await list('fromDate=2031-06-01&toDate=2031-06-30&limit=100')
+    expect(june.items.map((item) => item.title).sort()).toEqual([
+      'Agenda A',
+      'Agenda B',
+      'Agenda C',
+      'Agenda D',
+      'Arisan Bulanan'
+    ])
+
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const page: Awaited<ReturnType<typeof list>> = await list(
+        `limit=2${cursor ? `&cursor=${cursor}` : ''}`
+      )
+      seen.push(...page.items.map((item) => item.title))
+      cursor = page.nextCursor
+    } while (cursor)
+    expect(seen).toHaveLength(7)
+    expect(new Set(seen).size).toBe(7)
+    expect(seen.slice(0, 3)).toEqual(['Arisan Bulanan', 'Agenda A', 'Agenda B'])
+
+    expect((await get('cursor=1766500000000_abc')).status).toBe(400)
+  })
+
+  it('tidak menggandakan gajian bulanan saat libur diisi lagi di tahun berikutnya', async () => {
+    const app = createApiApp()
+    const ownerCookie = await setupForecastOwner(app, bindings)
+    await jsonReq(
+      app,
+      bindings,
+      'POST',
+      '/forecast/calendar',
+      {
+        eventDate: '2025-01-25',
+        title: 'Tanggal Gajian Akhir Bulan',
+        eventCategory: 'payday',
+        isRecurringMonthly: true
+      },
+      ownerCookie
+    )
+    const seedRes = await jsonReq(
+      app,
+      bindings,
+      'POST',
+      '/forecast/calendar/seed-indonesia',
+      undefined,
+      ownerCookie
+    )
+    expect(((await seedRes.json()) as { data: { insertedCount: number } }).data.insertedCount).toBe(
+      4
+    )
   })
 })

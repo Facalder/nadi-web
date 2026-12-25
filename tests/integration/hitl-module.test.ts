@@ -152,6 +152,7 @@ async function verifyLifecycleFlow(bindings: TestBindings) {
   expect(scan.run.status).toBe('completed')
   expect(scan.insightsCreated).toBe(1)
   expect(scan.proposalsCreated).toBe(2)
+  expect(scan.approvalsCreated).toBe(1)
 
   const listPropRes = await jsonReq(app, bindings, 'GET', '/hitl/proposals', undefined, ownerCookie)
   const proposals = (
