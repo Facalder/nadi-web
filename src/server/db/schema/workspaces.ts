@@ -19,6 +19,10 @@ export const workspaces = sqliteTable(
     suspendedReason: text('suspended_reason'),
     timezone: text('timezone').notNull().default('Asia/Jakarta'),
     currency: text('currency').notNull().default('IDR'),
+    logoUrl: text('logo_url'),
+    address: text('address'),
+    phone: text('phone'),
+    receiptFooter: text('receipt_footer'),
     ...timestampColumns(),
     ...softDeleteColumns()
   },

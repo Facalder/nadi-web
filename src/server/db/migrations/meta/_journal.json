@@ -22,6 +22,34 @@
       "when": 1797935152219,
       "tag": "0002_user_role_platform_enum",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798055500000,
+      "tag": "0003_product_image_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798080000000,
+      "tag": "0004_media_and_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798089600000,
+      "tag": "0005_settings_profile_and_notification_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798093200000,
+      "tag": "0006_notification_reads",
+      "breakpoints": true
     }
   ]
 }

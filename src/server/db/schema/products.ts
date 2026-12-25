@@ -15,6 +15,7 @@ export const products = sqliteTable(
     sku: text('sku'),
     name: text('name').notNull(),
     category: text('category').notNull().default('Umum'),
+    imageUrl: text('image_url'),
     itemType: text('item_type', { enum: PRODUCT_ITEM_TYPES }).notNull().default('finished_good'),
     unit: text('unit', { enum: PRODUCT_UNITS }).notNull().default('pcs'),
     requiresKitchen: integer('requires_kitchen', { mode: 'boolean' }).notNull().default(false),
