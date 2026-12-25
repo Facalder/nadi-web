@@ -214,9 +214,30 @@ export const TRASH_ENTITY_TYPES = [
   'customer',
   'cashflow_entry',
   'data_import',
+  'media_asset',
   'business_calendar_event',
   'ai_insight',
   'ai_action_proposal',
   'customer_message_simulation'
 ] as const
 export type TrashEntityType = (typeof TRASH_ENTITY_TYPES)[number]
+
+export const MEDIA_ASSET_CATEGORIES = [
+  'product',
+  'workspace_logo',
+  'cashflow_receipt',
+  'document'
+] as const
+export type MediaAssetCategory = (typeof MEDIA_ASSET_CATEGORIES)[number]
+
+export const NOTIFICATION_CATEGORIES = [
+  'pos_kitchen',
+  'ai_approval',
+  'stock_alert',
+  'import',
+  'system'
+] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+
+export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'critical'] as const
+export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number]

@@ -232,10 +232,6 @@ export function sanitizeEmailUrl(raw: string): string {
   }
 }
 
-export function formatEmailIdr(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString('id-ID')}`
-}
-
 export function formatEmailDateTime(isoOrText: string): string {
   const date = new Date(isoOrText)
   if (Number.isNaN(date.getTime())) {

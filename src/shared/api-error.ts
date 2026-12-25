@@ -7,6 +7,7 @@ export type NormalizedApiError = {
   status: number
   code: string
   message: string
+  description?: string
   requestId?: string
   issues?: ClientValidationIssue[]
   isServerError: boolean
@@ -34,17 +35,103 @@ export class ApiClientError extends Error {
   }
 }
 
+const TECHNICAL_ERROR_PATTERN =
+  /SQLITE_|D1_ERROR|ECONN|ETIMEDOUT|ENOTFOUND|ERR_[A-Z0-9_]+|HTTP\s*\d{3}|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read|Unexpected token|FetchError|NetworkError|AxiosError|Request failed with status code|^[A-Z0-9_]{4,}$/
+
+function pickSafeMessage(raw: string | undefined, fallback: string): string {
+  const trimmed = raw?.trim()
+  if (!trimmed || TECHNICAL_ERROR_PATTERN.test(trimmed)) return fallback
+  return trimmed
+}
+
+function resolveFriendlyError(
+  status: number,
+  code: string,
+  rawMessage: string | undefined,
+  issues?: ClientValidationIssue[]
+): { message: string; description: string } {
+  if (code === 'NETWORK_ERROR' || status === 0) {
+    return {
+      message: 'Tidak dapat terhubung ke server.',
+      description: 'Periksa koneksi internet Anda lalu coba kembali.'
+    }
+  }
+  if (code === 'REQUEST_TIMEOUT' || status === 408 || status === 504) {
+    return {
+      message: 'Permintaan membutuhkan waktu terlalu lama.',
+      description: 'Koneksi sedang lambat atau server sibuk. Coba ulangi sesaat lagi.'
+    }
+  }
+  if (status >= 500) {
+    return {
+      message: 'Layanan sedang mengalami kendala sementara.',
+      description: 'Tenang, data Anda tetap aman. Silakan coba kembali beberapa saat lagi.'
+    }
+  }
+  if (status === 401) {
+    return {
+      message: pickSafeMessage(rawMessage, 'Sesi masuk Anda telah berakhir.'),
+      description: 'Silakan masuk kembali untuk melanjutkan aktivitas Anda.'
+    }
+  }
+  if (status === 403) {
+    return {
+      message: pickSafeMessage(rawMessage, 'Anda tidak memiliki izin untuk tindakan ini.'),
+      description: 'Hubungi pemilik toko jika Anda memerlukan akses tambahan.'
+    }
+  }
+  if (status === 404) {
+    return {
+      message: pickSafeMessage(rawMessage, 'Data yang diminta tidak ditemukan.'),
+      description: 'Data mungkin sudah dihapus atau dipindahkan.'
+    }
+  }
+  if (status === 409) {
+    return {
+      message: pickSafeMessage(rawMessage, 'Data sudah digunakan atau bentrok dengan data lain.'),
+      description: 'Periksa kembali isian Anda lalu coba simpan ulang.'
+    }
+  }
+  if (status === 413) {
+    return {
+      message: 'Ukuran berkas atau data terlalu besar.',
+      description: 'Perkecil ukuran berkas lalu coba unggah kembali.'
+    }
+  }
+  if (status === 429) {
+    return {
+      message: 'Terlalu banyak permintaan dalam waktu singkat.',
+      description: 'Tunggu beberapa saat sebelum mencoba lagi.'
+    }
+  }
+  if (status === 400 || status === 422) {
+    const firstIssue = issues?.[0]?.message
+    return {
+      message: pickSafeMessage(rawMessage, 'Beberapa isian belum sesuai.'),
+      description:
+        firstIssue && !TECHNICAL_ERROR_PATTERN.test(firstIssue)
+          ? firstIssue
+          : 'Periksa kembali isian yang ditandai lalu coba lagi.'
+    }
+  }
+  return {
+    message: pickSafeMessage(rawMessage, 'Permintaan belum dapat diproses.'),
+    description: 'Silakan coba kembali beberapa saat lagi.'
+  }
+}
+
 export function normalizeOperationalError(error: unknown): NormalizedApiError {
   if (error instanceof ApiClientError) {
     const isServerError = error.status >= 500
+    const safeIssues = isServerError ? undefined : error.issues
+    const friendly = resolveFriendlyError(error.status, error.code, error.message, safeIssues)
     return {
       status: error.status,
       code: error.code,
-      message: isServerError
-        ? 'Terjadi kendala pada server. Silakan coba beberapa saat lagi.'
-        : error.message,
+      message: friendly.message,
+      description: friendly.description,
       requestId: isServerError ? error.requestId : undefined,
-      issues: isServerError ? undefined : error.issues,
+      issues: safeIssues,
       isServerError
     }
   }
@@ -52,7 +139,8 @@ export function normalizeOperationalError(error: unknown): NormalizedApiError {
   return {
     status: 500,
     code: 'UNKNOWN_ERROR',
-    message: 'Koneksi atau layanan sedang tidak dapat dijangkau. Coba ulangi sesaat lagi.',
+    message: 'Koneksi atau layanan sedang tidak dapat dijangkau.',
+    description: 'Periksa koneksi internet Anda lalu coba ulangi sesaat lagi.',
     isServerError: true
   }
 }

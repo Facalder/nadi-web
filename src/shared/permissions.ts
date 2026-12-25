@@ -29,6 +29,8 @@ export const APP_PERMISSIONS = [
   'ai:approve_draft',
   'ai:approve_critical',
   'ai:governance',
+  'media:read',
+  'media:manage',
   'audit:read',
   'trash:manage'
 ] as const
@@ -114,6 +116,8 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
       'ai:read',
       'ai:approve_draft',
       'ai:approve_critical',
+      'media:read',
+      'media:manage',
       'audit:read'
     ]
   },
@@ -131,7 +135,8 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
       'promos:read',
       'customers:read',
       'customers:manage',
-      'cashflow:read'
+      'cashflow:read',
+      'media:read'
     ]
   },
   {
@@ -139,7 +144,14 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
     slug: 'staff',
     name: 'Staf Operasional',
     description: 'Antrean pesanan dapur, cek katalog produk, dan penerimaan stok dasar',
-    permissions: ['workspace:read', 'pos:kitchen', 'products:read', 'suppliers:read', 'promos:read']
+    permissions: [
+      'workspace:read',
+      'pos:kitchen',
+      'products:read',
+      'suppliers:read',
+      'promos:read',
+      'media:read'
+    ]
   }
 ] as const
 

@@ -20,7 +20,7 @@ export function buildSecurityHeaders(options: SecurityHeadersOptions): SecurityH
     "object-src 'none'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self'"
   ].join('; ')
