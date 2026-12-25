@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import {
   Table,
   TableBody,
@@ -20,7 +21,6 @@ export const TabelPenggunaLengkap = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
-  const [feedback, setFeedback] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [dataRevision, setDataRevision] = useState(0)
   const timerRef = useRef<number | null>(null)
@@ -46,7 +46,7 @@ export const TabelPenggunaLengkap = () => {
       setRows((prev) => (prev.length === INITIAL_MEMBERS.length ? prev : INITIAL_MEMBERS))
       setIsRefreshing(false)
       bumpRevision()
-      setFeedback('Data berhasil dimuat ulang.')
+      toast.success('Data berhasil dimuat ulang.')
     }, 450)
   }
 
@@ -131,12 +131,6 @@ export const TabelPenggunaLengkap = () => {
         isRefreshing={isRefreshing}
       />
 
-      {feedback && (
-        <p role="status" className="type-caption text-muted-foreground">
-          {feedback}
-        </p>
-      )}
-
       <Table>
         <TableHeader>
           <TableRow>
@@ -166,13 +160,13 @@ export const TabelPenggunaLengkap = () => {
                 key={`${row.id}-${dataRevision}`}
                 row={row}
                 visibleCols={visibleCols}
-                onEdit={() => setFeedback(`Mode edit dibuka untuk ${row.name}.`)}
+                onEdit={() => toast.info(`Mode edit dibuka untuk ${row.name}.`)}
                 onDelete={() => {
                   setRows((prev) => prev.filter((item) => item.id !== row.id))
                   bumpRevision()
-                  setFeedback(`${row.name} dihapus dari daftar pratinjau.`)
+                  toast.success(`${row.name} dihapus dari daftar pratinjau.`)
                 }}
-                onFeedback={setFeedback}
+                onFeedback={(message) => toast.success(message)}
               />
             ))
           )}

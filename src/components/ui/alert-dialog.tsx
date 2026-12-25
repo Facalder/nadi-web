@@ -23,7 +23,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/45 transition-opacity duration-280 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-200 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
+        'fixed inset-0 isolate z-50 bg-black/45 transition-opacity duration-260 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-180 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
         className
       )}
       {...props}
@@ -45,7 +45,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          'group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-popover-foreground shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-280 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:[transform:translate3d(0,6px,0)] data-starting-style:scale-[0.95] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,10px,0)] data-[size=default]:sm:max-w-md data-[size=sm]:max-w-xs dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)]',
+          'group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-popover-foreground shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-260 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] data-[size=default]:sm:max-w-md data-[size=sm]:max-w-xs dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)]',
           className
         )}
         {...props}

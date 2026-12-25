@@ -7,7 +7,7 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto rounded-xl border border-border bg-popover"
+      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover"
     >
       <table
         data-slot="table"
@@ -77,16 +77,82 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
+function TableHead({
+  className,
+  resizable = true,
+  minWidth = 80,
+  children,
+  ...props
+}: React.ComponentProps<'th'> & {
+  resizable?: boolean
+  minWidth?: number
+}) {
+  const thRef = React.useRef<HTMLTableCellElement | null>(null)
+  const dragRef = React.useRef<{ startX: number; startWidth: number } | null>(null)
+
+  function handleResizeDown(e: React.PointerEvent<HTMLSpanElement>) {
+    if (!thRef.current) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    e.currentTarget.dataset.resizing = 'true'
+    dragRef.current = {
+      startX: e.clientX,
+      startWidth: thRef.current.getBoundingClientRect().width
+    }
+  }
+
+  function handleResizeMove(e: React.PointerEvent<HTMLSpanElement>) {
+    if (!dragRef.current || !thRef.current) return
+    const nextWidth = Math.max(
+      minWidth,
+      Math.round(dragRef.current.startWidth + (e.clientX - dragRef.current.startX))
+    )
+    thRef.current.style.width = `${nextWidth}px`
+    thRef.current.style.minWidth = `${nextWidth}px`
+  }
+
+  function handleResizeEnd(e: React.PointerEvent<HTMLSpanElement>) {
+    dragRef.current = null
+    delete e.currentTarget.dataset.resizing
+  }
+
+  function handleResizeReset() {
+    if (!thRef.current) return
+    thRef.current.style.width = ''
+    thRef.current.style.minWidth = ''
+  }
+
   return (
     <th
+      ref={thRef}
       data-slot="table-head"
       className={cn(
-        'h-10 px-3.5 text-left align-middle text-sm font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
+        'group/th relative h-10 px-3.5 text-left align-middle text-sm font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      {resizable && (
+        <span
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Ubah lebar kolom"
+          onPointerDown={handleResizeDown}
+          onPointerMove={handleResizeMove}
+          onPointerUp={handleResizeEnd}
+          onPointerCancel={handleResizeEnd}
+          onDoubleClick={handleResizeReset}
+          className="group/handle absolute top-1.5 right-0 bottom-1.5 flex w-2.5 cursor-col-resize touch-none items-center justify-center select-none group-last/th:hidden"
+        >
+          <span
+            aria-hidden="true"
+            className="h-4 w-px rounded-full bg-border transition-[background-color,width,height] duration-150 group-hover/th:bg-foreground/30 group-hover/handle:h-5 group-hover/handle:w-0.5 group-hover/handle:bg-primary group-data-[resizing=true]/handle:h-6 group-data-[resizing=true]/handle:w-0.5 group-data-[resizing=true]/handle:bg-primary"
+          />
+        </span>
+      )}
+    </th>
   )
 }
 
@@ -125,4 +191,9 @@ export {
   type TableRowActionMenuItem,
   type TableRowActionsProps
 } from '@/components/ui/table-row-actions'
-export { TablePagination, type TablePaginationProps } from '@/components/ui/table-pagination'
+export {
+  TablePagination,
+  TableCursorPagination,
+  type TablePaginationProps,
+  type TableCursorPaginationProps
+} from '@/components/ui/table-pagination'

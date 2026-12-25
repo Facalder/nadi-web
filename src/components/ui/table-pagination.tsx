@@ -112,7 +112,13 @@ function TablePagination({
   onPageSizeChange,
   className
 }: TablePaginationProps) {
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const sortedOptions = [...pageSizeOptions].sort((a, b) => a - b)
+  const isOptionDisabled = (index: number) => index > 0 && sortedOptions[index - 1] >= totalItems
+  const enabledOptions = sortedOptions.filter((_, index) => !isOptionDisabled(index))
+  const effectivePageSize = enabledOptions.includes(pageSize)
+    ? pageSize
+    : (enabledOptions[enabledOptions.length - 1] ?? pageSize)
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectivePageSize))
   const safePage = Math.min(Math.max(1, page), totalPages)
 
   return (
@@ -130,7 +136,7 @@ function TablePagination({
         <div className="flex items-center gap-2">
           <span>Baris per halaman</span>
           <Select
-            value={String(pageSize)}
+            value={String(effectivePageSize)}
             onValueChange={(next) => {
               if (next) onPageSizeChange(Number(next))
             }}
@@ -144,8 +150,12 @@ function TablePagination({
             </SelectTrigger>
             <SelectContent align="end" alignItemWithTrigger={false}>
               <SelectGroup>
-                {pageSizeOptions.map((option) => (
-                  <SelectItem key={option} value={String(option)}>
+                {sortedOptions.map((option, index) => (
+                  <SelectItem
+                    key={option}
+                    value={String(option)}
+                    disabled={isOptionDisabled(index)}
+                  >
                     {option}
                   </SelectItem>
                 ))}
@@ -185,4 +195,68 @@ function TablePagination({
   )
 }
 
-export { TablePagination, type TablePaginationProps }
+type TableCursorPaginationProps = {
+  itemCount: number
+  hasPrevious: boolean
+  hasMore: boolean
+  isLoading?: boolean
+  onPrevious: () => void
+  onNext: () => void
+  className?: string
+}
+
+function TableCursorPagination({
+  itemCount,
+  hasPrevious,
+  hasMore,
+  isLoading = false,
+  onPrevious,
+  onNext,
+  className
+}: TableCursorPaginationProps) {
+  return (
+    <nav
+      aria-label="Navigasi halaman tabel"
+      data-slot="table-cursor-pagination"
+      className={cn(
+        'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between',
+        className
+      )}
+    >
+      <span className="type-numeric text-sm text-muted-foreground">
+        Menampilkan {itemCount} data
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!hasPrevious || isLoading}
+          onClick={onPrevious}
+          className="min-h-9 gap-1"
+        >
+          <CaretLeftIcon aria-hidden="true" />
+          <span>Sebelumnya</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!hasMore || isLoading}
+          onClick={onNext}
+          className="min-h-9 gap-1"
+        >
+          <span>Berikutnya</span>
+          <CaretRightIcon aria-hidden="true" />
+        </Button>
+      </div>
+    </nav>
+  )
+}
+
+export {
+  TablePagination,
+  TableCursorPagination,
+  type TablePaginationProps,
+  type TableCursorPaginationProps
+}

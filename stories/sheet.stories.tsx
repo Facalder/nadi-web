@@ -25,11 +25,11 @@ export const PanelSamping = () => {
           <div className="flex flex-col gap-3 px-6 text-sm">
             <div className="flex justify-between">
               <span>2x Es Kopi Susu</span>
-              <span className="type-numeric">Rp 56.000</span>
+              <span className="type-numeric">Rp56.000</span>
             </div>
             <div className="flex justify-between">
               <span>1x Roti Mentega</span>
-              <span className="type-numeric">Rp 24.000</span>
+              <span className="type-numeric">Rp24.000</span>
             </div>
           </div>
           <SheetFooter>

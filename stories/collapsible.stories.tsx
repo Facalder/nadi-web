@@ -21,11 +21,11 @@ export const PanelLipat = () => {
         <CollapsibleContent className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
           <div className="flex justify-between">
             <span>Subtotal barang</span>
-            <span className="type-numeric">Rp 150.000</span>
+            <span className="type-numeric">Rp150.000</span>
           </div>
           <div className="flex justify-between">
             <span>PPN (11%)</span>
-            <span className="type-numeric">Rp 16.500</span>
+            <span className="type-numeric">Rp16.500</span>
           </div>
         </CollapsibleContent>
       </Collapsible>

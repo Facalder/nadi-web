@@ -11,7 +11,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-3xl border border-border bg-card bg-clip-padding pt-(--card-spacing) pb-(--card-spacing) text-sm text-card-foreground [--card-spacing:--spacing(4)] has-[>[data-slot=card-footer]]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-[calc(var(--radius-3xl)-1px)] *:[img:last-child]:rounded-b-[calc(var(--radius-3xl)-1px)]',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border bg-card bg-clip-padding pt-(--card-spacing) pb-(--card-spacing) text-sm text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.02)] [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3.5)] dark:shadow-none [&>form]:flex [&>form]:flex-col [&>form]:gap-(--card-spacing) *:[img:first-child]:rounded-t-[calc(var(--radius-xl)-1px)] *:[img:last-child]:rounded-b-[calc(var(--radius-xl)-1px)]',
         className
       )}
       {...props}
@@ -24,7 +24,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-header"
       className={cn(
-        'group/card-header @container/card-header grid auto-rows-min items-start gap-1.5 rounded-t-[calc(var(--radius-3xl)-1px)] px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:border-border [.border-b]:pb-(--card-spacing)',
+        'group/card-header @container/card-header grid auto-rows-min items-start gap-1.5 rounded-t-[calc(var(--radius-xl)-1px)] px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:border-border [.border-b]:pb-(--card-spacing)',
         className
       )}
       {...props}
@@ -36,7 +36,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-title"
-      className={cn('font-heading text-lg font-semibold', className)}
+      className={cn('font-heading text-base font-semibold', className)}
       {...props}
     />
   )
@@ -73,7 +73,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-footer"
       className={cn(
-        'flex items-center rounded-b-[calc(var(--radius-3xl)-1px)] border-t border-border bg-[var(--surface-footer)] px-(--card-spacing) py-3',
+        'flex items-center rounded-b-[calc(var(--radius-xl)-1px)] border-t border-border bg-[var(--surface-footer)] px-(--card-spacing) py-3',
         className
       )}
       {...props}

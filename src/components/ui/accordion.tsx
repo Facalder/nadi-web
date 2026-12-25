@@ -50,7 +50,7 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-280 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0"
+      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-260 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-200 data-starting-style:h-0 data-starting-style:opacity-0"
       {...props}
     >
       <div

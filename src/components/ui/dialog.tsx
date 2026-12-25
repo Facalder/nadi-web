@@ -28,7 +28,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/45 transition-opacity duration-280 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-200 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
+        'fixed inset-0 isolate z-50 bg-black/45 transition-opacity duration-260 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-180 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
         className
       )}
       {...props}
@@ -50,7 +50,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-280 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:[transform:translate3d(0,6px,0)] data-starting-style:scale-[0.95] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,10px,0)] sm:max-w-md dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)]',
+          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-260 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] sm:max-w-md dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)]',
           className
         )}
         {...props}
@@ -76,7 +76,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col items-start gap-1.5 px-5 pt-5 pb-4 text-left', className)}
+      className={cn('flex flex-col items-start gap-1.5 pt-5 pr-12 pb-4 pl-5 text-left', className)}
       {...props}
     />
   )

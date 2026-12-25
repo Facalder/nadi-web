@@ -17,7 +17,7 @@ function PopoverContent({
   align = 'center',
   alignOffset = 0,
   side = 'bottom',
-  sideOffset = 4,
+  sideOffset = 6,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
@@ -33,7 +33,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            'z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-2xl border border-border bg-popover bg-clip-padding p-3 text-sm text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,scale,translate] duration-220 ease-[var(--ease-fluid)] outline-hidden data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-[side=bottom]:data-starting-style:-translate-y-1 data-[side=left]:data-starting-style:translate-x-1 data-[side=right]:data-starting-style:-translate-x-1 data-[side=top]:data-starting-style:translate-y-1',
+            'relative isolate z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-2xl border border-border bg-popover/85 bg-clip-padding p-3 text-sm text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,scale,translate] duration-200 ease-[var(--ease-fluid)] outline-hidden data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-[side=bottom]:data-ending-style:-translate-y-1 data-[side=bottom]:data-starting-style:-translate-y-1 data-[side=left]:data-ending-style:translate-x-1 data-[side=left]:data-starting-style:translate-x-1 data-[side=right]:data-ending-style:-translate-x-1 data-[side=right]:data-starting-style:-translate-x-1 data-[side=top]:data-ending-style:translate-y-1 data-[side=top]:data-starting-style:translate-y-1 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150',
             className
           )}
           {...props}

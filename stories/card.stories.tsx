@@ -24,7 +24,7 @@ export const KartuOperasional = () => {
         <CardContent className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
             <span className="type-label text-muted-foreground">Total Penjualan</span>
-            <span className="type-title type-numeric">Rp 8.420.000</span>
+            <span className="type-title type-numeric">Rp8.420.000</span>
           </div>
           <div className="flex items-baseline justify-between">
             <span className="type-body-sm text-muted-foreground">Jumlah Struk</span>

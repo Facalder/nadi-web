@@ -45,8 +45,9 @@ function TableRowActions({
         variant="ghost"
         size="icon-sm"
         aria-label={`Edit ${rowLabel}`}
+        disabled={!onEdit}
         onClick={onEdit}
-        className="text-primary hover:bg-primary/10 hover:text-primary dark:text-[#6699FF]"
+        className="text-primary hover:bg-primary/10 hover:text-primary disabled:opacity-35 dark:text-[#6699FF]"
       >
         <PencilSimpleIcon aria-hidden="true" />
       </Button>
@@ -55,8 +56,9 @@ function TableRowActions({
         variant="ghost"
         size="icon-sm"
         aria-label={`Hapus ${rowLabel}`}
+        disabled={!onDelete}
         onClick={onDelete}
-        className="text-primary hover:bg-destructive/10 hover:text-destructive dark:text-[#6699FF] dark:hover:text-destructive"
+        className="text-primary hover:bg-destructive/10 hover:text-destructive disabled:opacity-35 dark:text-[#6699FF] dark:hover:text-destructive"
       >
         <TrashIcon aria-hidden="true" />
       </Button>
@@ -91,8 +93,9 @@ function TableRowActions({
           variant="ghost"
           size="icon-sm"
           aria-label={`Aksi lainnya untuk ${rowLabel}`}
+          disabled={!onMore}
           onClick={onMore}
-          className="text-primary hover:bg-accent hover:text-foreground dark:text-[#6699FF] dark:hover:text-foreground"
+          className="text-primary hover:bg-accent hover:text-foreground disabled:opacity-35 dark:text-[#6699FF] dark:hover:text-foreground"
         >
           <DotsThreeIcon aria-hidden="true" />
         </Button>

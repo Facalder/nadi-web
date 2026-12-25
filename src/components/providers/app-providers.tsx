@@ -13,10 +13,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <IconContext.Provider value={{ weight: 'duotone', size: 18 }}>
+      <IconContext.Provider value={{ weight: 'duotone', size: 16 }}>
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster />
+          <Toaster position="bottom-right" closeButton />
         </QueryClientProvider>
       </IconContext.Provider>
     </ThemeProvider>

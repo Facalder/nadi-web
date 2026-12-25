@@ -83,7 +83,7 @@ function ToolbarSortMenu({
         <ArrowsDownUpIcon aria-hidden="true" />
         <span>Urutkan</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
+      <DropdownMenuContent align="start" className="w-52">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Urutkan berdasarkan</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(String(next))}>
@@ -129,7 +129,7 @@ function ToolbarColumnMenu({
         <ColumnsIcon aria-hidden="true" />
         <span>Kolom</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
+      <DropdownMenuContent align="start" className="w-52">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Tampilkan kolom</DropdownMenuLabel>
           {columns.map((column) => (
@@ -156,10 +156,14 @@ function ToolbarFilterPopover({
   activeCount: number
   onReset?: () => void
 }) {
+  const filterBtnClass = cn(
+    TOOLBAR_CONTROL_CLASS,
+    activeCount > 0 && 'border-primary/40 bg-primary/[0.06] text-primary hover:bg-primary/10'
+  )
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button type="button" variant="outline" className={TOOLBAR_CONTROL_CLASS} />}
+        render={<Button type="button" variant="outline" className={filterBtnClass} />}
       >
         <FunnelIcon aria-hidden="true" />
         <span>Filter</span>
@@ -169,7 +173,7 @@ function ToolbarFilterPopover({
           </Badge>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56">
+      <PopoverContent align="start" className="w-60">
         {content}
         {activeCount > 0 && onReset && (
           <Button

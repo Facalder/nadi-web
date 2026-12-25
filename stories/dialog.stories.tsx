@@ -27,7 +27,7 @@ export const ModalEditProduk = () => {
           <div className="px-5 pb-5">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="dialog-price">Harga Jual (IDR)</FieldLabel>
+                <FieldLabel htmlFor="dialog-price">Harga Jual (Rp)</FieldLabel>
                 <Input
                   id="dialog-price"
                   name="sellPriceIdr"

@@ -1,5 +1,6 @@
 import { IconContext } from '@phosphor-icons/react'
 import { useEffect, type ReactNode } from 'react'
+import { Toaster } from '@/components/ui/sonner'
 import '../src/app/css/globals.css'
 
 type LadleGlobalProviderProps = {
@@ -22,6 +23,7 @@ export const Provider = ({ children, globalState }: LadleGlobalProviderProps) =>
   return (
     <IconContext.Provider value={{ weight: 'duotone', size: 18 }}>
       <div className="min-h-screen bg-background p-6 font-sans text-foreground">{children}</div>
+      <Toaster position="bottom-right" closeButton />
     </IconContext.Provider>
   )
 }

@@ -5,7 +5,64 @@ import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { cn } from 'cn'
 import { CaretDownIcon, CheckIcon, CaretUpIcon } from '@phosphor-icons/react'
 
-const Select = SelectPrimitive.Root
+function collectSelectItems(nodes: React.ReactNode, map: Record<string, React.ReactNode>): void {
+  React.Children.forEach(nodes, (node) => {
+    if (!React.isValidElement(node)) return
+    const props = node.props as { value?: unknown; children?: React.ReactNode }
+    if (
+      node.type === SelectItem &&
+      typeof props.value === 'string' &&
+      props.children !== undefined
+    ) {
+      map[props.value] = props.children
+      return
+    }
+    if (props.children !== undefined) {
+      collectSelectItems(props.children, map)
+    }
+  })
+}
+
+function hasSelectItem(nodes: React.ReactNode): boolean {
+  return React.Children.toArray(nodes).some((node) => {
+    if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return false
+    return node.type === SelectItem || hasSelectItem(node.props.children)
+  })
+}
+
+function Select<Value, Multiple extends boolean | undefined = false>({
+  items,
+  value,
+  children,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const autoItems = React.useMemo(() => {
+    if (items) return undefined
+    const map: Record<string, React.ReactNode> = {}
+    collectSelectItems(children, map)
+    return Object.keys(map).length > 0 ? map : undefined
+  }, [items, children])
+
+  const resolvedItems = items ?? autoItems
+  const normalizedValue = React.useMemo(() => {
+    if (typeof value !== 'string') return value
+    const hasExactItem =
+      resolvedItems && !Array.isArray(resolvedItems) && Object.hasOwn(resolvedItems, value)
+    if (hasExactItem) return value
+    if (value === '' || /^__.*__$/.test(value)) return null
+    return value
+  }, [value, resolvedItems])
+
+  return (
+    <SelectPrimitive.Root
+      items={resolvedItems}
+      {...(value !== undefined ? { value: normalizedValue } : {})}
+      {...props}
+    >
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
@@ -57,16 +114,21 @@ function SelectContent({
   className,
   children,
   side = 'bottom',
-  sideOffset = 4,
+  sideOffset = 6,
   align = 'center',
   alignOffset = 0,
   alignItemWithTrigger = true,
+  emptyMessage = 'Belum ada pilihan.',
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
+  > & { emptyMessage?: React.ReactNode }) {
+  const emptyId = React.useId()
+  const isEmpty = !hasSelectItem(children)
+  const alignWithTrigger = alignItemWithTrigger && !isEmpty
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -74,20 +136,30 @@ function SelectContent({
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
-        alignItemWithTrigger={alignItemWithTrigger}
+        alignItemWithTrigger={alignWithTrigger}
         className="isolate z-50"
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
-          data-align-trigger={alignItemWithTrigger}
+          data-align-trigger={alignWithTrigger}
+          {...(isEmpty && { role: 'group', 'aria-labelledby': emptyId })}
           className={cn(
-            'relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,scale,translate] duration-220 ease-[var(--ease-fluid)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-[align-trigger=true]:transition-none data-[side=bottom]:data-starting-style:-translate-y-1 data-[side=left]:data-starting-style:translate-x-1 data-[side=right]:data-starting-style:-translate-x-1 data-[side=top]:data-starting-style:translate-y-1 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-accent **:data-[slot$=-item]:data-highlighted:bg-accent **:data-[slot$=-separator]:bg-border/60 **:data-[slot$=-trigger]:focus:bg-accent **:data-[slot$=-trigger]:aria-expanded:bg-accent! **:data-[variant=destructive]:focus:bg-destructive/15! **:data-[variant=destructive]:text-destructive! **:data-[variant=destructive]:**:text-destructive!',
+            'relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,scale,translate] duration-200 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-[align-trigger=false]:data-[side=bottom]:data-ending-style:-translate-y-1 data-[align-trigger=false]:data-[side=bottom]:data-starting-style:-translate-y-1 data-[align-trigger=false]:data-[side=left]:data-ending-style:translate-x-1 data-[align-trigger=false]:data-[side=left]:data-starting-style:translate-x-1 data-[align-trigger=false]:data-[side=right]:data-ending-style:-translate-x-1 data-[align-trigger=false]:data-[side=right]:data-starting-style:-translate-x-1 data-[align-trigger=false]:data-[side=top]:data-ending-style:translate-y-1 data-[align-trigger=false]:data-[side=top]:data-starting-style:translate-y-1 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-accent **:data-[slot$=-item]:data-highlighted:bg-accent **:data-[slot$=-separator]:bg-border/60 **:data-[slot$=-trigger]:focus:bg-accent **:data-[slot$=-trigger]:aria-expanded:bg-accent! **:data-[variant=destructive]:focus:bg-destructive/15! **:data-[variant=destructive]:text-destructive! **:data-[variant=destructive]:**:text-destructive!',
             className
           )}
           {...props}
         >
           <SelectScrollUpButton />
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List>{isEmpty ? null : children}</SelectPrimitive.List>
+          {isEmpty && (
+            <p
+              id={emptyId}
+              data-slot="select-empty"
+              className="px-4 py-3 text-sm text-pretty text-muted-foreground"
+            >
+              {emptyMessage}
+            </p>
+          )}
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>

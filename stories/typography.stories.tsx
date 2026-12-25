@@ -34,7 +34,7 @@ export const SkalaDanPeran = () => {
       </header>
 
       <Tabs value={group} onValueChange={(next) => setGroup(next as RoleGroup)}>
-        <TabsList className="w-full flex-wrap justify-start gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-auto sm:w-fit">
+        <TabsList className="w-full flex-wrap justify-start sm:w-fit">
           <TabsTrigger value="all" className="min-h-11 flex-none px-3">
             Semua Peran
           </TabsTrigger>
@@ -146,7 +146,7 @@ export const KomposisiAntarmuka = () => {
               <CardContent className="flex flex-col gap-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="type-label text-muted-foreground">Total Nilai PO</span>
-                  <span className="type-title type-numeric">Rp 4.850.000</span>
+                  <span className="type-title type-numeric">Rp4.850.000</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="type-body-sm text-muted-foreground">Kode Dokumen</span>
@@ -216,9 +216,9 @@ export const KalibrasiBobotDanAksara = () => {
             </p>
             <div className="type-body-sm type-numeric grid grid-cols-2 gap-1 rounded-lg border border-border bg-popover p-2.5">
               <span>Cabang Bandung</span>
-              <span className="text-right font-medium">Rp 1.240.000</span>
+              <span className="text-right font-medium">Rp1.240.000</span>
               <span>Cabang Surabaya</span>
-              <span className="text-right font-medium">Rp 89.500</span>
+              <span className="text-right font-medium">Rp89.500</span>
             </div>
           </div>
         </CardContent>

@@ -19,7 +19,7 @@ export const PopoverInformasi = () => {
           <PopoverHeader>
             <PopoverTitle>Batas Persetujuan Cabang</PopoverTitle>
             <PopoverDescription>
-              Manajer cabang dapat menyetujui pembelian otomatis hingga Rp 5.000.000 per dokumen.
+              Manajer cabang dapat menyetujui pembelian otomatis hingga Rp5.000.000 per dokumen.
             </PopoverDescription>
           </PopoverHeader>
         </PopoverContent>

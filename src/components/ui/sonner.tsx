@@ -18,11 +18,31 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps['theme']}
       className="toaster group"
       icons={{
-        success: <CheckCircleIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <WarningIcon className="size-4" />,
-        error: <XCircleIcon className="size-4" />,
-        loading: <SpinnerIcon className="size-4 animate-spin" />
+        success: (
+          <CheckCircleIcon
+            weight="duotone"
+            className="size-4 text-emerald-600 dark:text-emerald-400"
+            aria-hidden="true"
+          />
+        ),
+        info: (
+          <InfoIcon
+            weight="duotone"
+            className="size-4 text-primary dark:text-[#7daeff]"
+            aria-hidden="true"
+          />
+        ),
+        warning: (
+          <WarningIcon
+            weight="duotone"
+            className="size-4 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
+        ),
+        error: (
+          <XCircleIcon weight="duotone" className="size-4 text-destructive" aria-hidden="true" />
+        ),
+        loading: <SpinnerIcon className="size-4 animate-spin" aria-hidden="true" />
       }}
       style={
         {

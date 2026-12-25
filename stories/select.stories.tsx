@@ -36,3 +36,21 @@ export const PilihanKustom = () => {
     </div>
   )
 }
+
+export const TanpaPilihan = () => (
+  <div className="mx-auto max-w-sm rounded-2xl border border-border bg-card p-4">
+    <FieldGroup>
+      <Field>
+        <FieldLabel htmlFor="select-product-empty">Barang</FieldLabel>
+        <Select>
+          <SelectTrigger id="select-product-empty" name="productEmpty" className="w-full">
+            <SelectValue placeholder="Pilih barang…" />
+          </SelectTrigger>
+          <SelectContent emptyMessage="Belum ada barang. Tambahkan dulu di menu Barang & Stok.">
+            <SelectGroup />
+          </SelectContent>
+        </Select>
+      </Field>
+    </FieldGroup>
+  </div>
+)

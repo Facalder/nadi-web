@@ -32,7 +32,7 @@ export const GrupInput = () => {
         </InputGroupAddon>
         <InputGroupInput name="amountIdr" autoComplete="off" placeholder="Nominal pembayaran…" />
         <InputGroupAddon align="inline-end">
-          <InputGroupText>IDR</InputGroupText>
+          <InputGroupText>Rp</InputGroupText>
         </InputGroupAddon>
       </InputGroup>
     </div>
