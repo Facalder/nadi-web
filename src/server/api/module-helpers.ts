@@ -156,3 +156,12 @@ export function isSqlitePrimaryKeyConflict(error: unknown): boolean {
     error instanceof Error ? `${error.message} ${String(error.cause ?? '')}` : String(error ?? '')
   return text.includes('SQLITE_CONSTRAINT_PRIMARYKEY') || text.includes('UNIQUE constraint failed')
 }
+
+export function buildLikePattern(raw: string | undefined): string | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed) {
+    return null
+  }
+  const escaped = trimmed.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
+  return `%${escaped}%`
+}
