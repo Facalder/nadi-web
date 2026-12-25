@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import { DashboardFullDemo } from '@/components/layout/dashboard-full-demo'
+import { PosView } from '@/features/pos/components/pos-view'
 
 export const metadata: Metadata = {
-  title: 'Kasir & Workspace | Nadi Web'
+  title: 'Kasir | Nadi Web'
 }
 
 export default function PosWorkspacePage() {
-  return <DashboardFullDemo />
+  return <PosView />
 }

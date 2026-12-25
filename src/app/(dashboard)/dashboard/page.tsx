@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import { DashboardContainedDemo } from '@/components/layout/dashboard-contained-demo'
+import { OverviewView } from '@/features/overview/components/overview-view'
 
 export const metadata: Metadata = {
-  title: 'Dashboard | Nadi Web'
+  title: 'Hari Ini | Nadi Web'
 }
 
 export default function DashboardPage() {
-  return <DashboardContainedDemo />
+  return <OverviewView />
 }

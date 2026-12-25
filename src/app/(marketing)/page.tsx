@@ -4,27 +4,29 @@ import { HealthStatusCard } from '@/features/health'
 import { ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
-const LAYOUT_CARDS = [
-  {
-    href: ROUTES.LOGIN,
-    title: 'Autentikasi',
-    description:
-      'Layout satu kolom terpusat untuk masuk, daftar, verifikasi email, dan atur ulang kata sandi.'
-  },
-  {
-    href: ROUTES.ONBOARDING,
-    title: 'Onboarding',
-    description: 'Wizard penyiapan ruang kerja 4 langkah dengan pratinjau langsung.'
-  },
-  {
-    href: ROUTES.DASHBOARD,
-    title: 'Dashboard tidak full',
-    description: 'Sidebar dan konten terpusat max-w-5xl untuk manajemen dan tabel.'
-  },
+const CAPABILITY_CARDS = [
   {
     href: ROUTES.POS,
-    title: 'Dashboard full',
-    description: 'Workspace split-pane selebar layar dengan panel yang dapat digeser.'
+    title: 'Kasir & Shift',
+    description:
+      'Catat penjualan tunai maupun non-tunai, kelola buka tutup shift, dan kirim pesanan ke dapur.'
+  },
+  {
+    href: ROUTES.PRODUCTS,
+    title: 'Barang & Stok',
+    description:
+      'Pantau sisa stok, atur harga jual, kelola pemasok, pesanan stok (PO), dan promo aktif.'
+  },
+  {
+    href: ROUTES.FINANCE,
+    title: 'Uang & Rekap',
+    description:
+      'Catat pengeluaran harian, periksa selisih kas shift, dan telusuri seluruh riwayat transaksi.'
+  },
+  {
+    href: ROUTES.APPROVALS,
+    title: 'Kontrol Penuh Pemilik',
+    description: 'Tinjau perkiraan ramai dan setiap saran operasional sebelum dijalankan ke tokomu.'
   }
 ] as const
 
@@ -32,30 +34,26 @@ export default function MarketingHomePage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
       <section className="flex flex-col items-start gap-5">
-        <h1 className="type-display max-w-3xl text-foreground">Fondasi layout untuk Nadi Web.</h1>
+        <h1 className="type-display max-w-3xl text-foreground">
+          Operasional kasir, stok, dan rekap harian dalam satu tempat.
+        </h1>
         <p className="type-lead prose-measure text-muted-foreground">
-          Seluruh shell utama tersedia langsung di App Router: publik, autentikasi, onboarding,
-          dashboard terpusat, dan workspace penuh.
+          Catat transaksi di kasir, pantau persediaan barang, dan periksa ringkasan uang toko setiap
+          hari tanpa spreadsheet terpisah.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Link
-            href={ROUTES.LOGIN}
-            className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
-          >
-            Buka halaman masuk
+          <Link href={ROUTES.LOGIN} className={cn(buttonVariants({ variant: 'default' }))}>
+            Masuk ke Toko
           </Link>
-          <Link
-            href={ROUTES.ONBOARDING}
-            className={cn(buttonVariants({ variant: 'outline', size: 'lg' }))}
-          >
-            Coba onboarding
+          <Link href={ROUTES.REGISTER} className={cn(buttonVariants({ variant: 'outline' }))}>
+            Daftar Akun Baru
           </Link>
         </div>
       </section>
 
-      <section aria-label="Daftar shell layout">
+      <section aria-label="Ringkasan fitur operasional">
         <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border sm:grid-cols-2 lg:grid-cols-4">
-          {LAYOUT_CARDS.map((item, index) => (
+          {CAPABILITY_CARDS.map((item, index) => (
             <Link
               key={item.href}
               href={item.href}
