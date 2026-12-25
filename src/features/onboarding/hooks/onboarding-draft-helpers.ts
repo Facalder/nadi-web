@@ -99,6 +99,13 @@ export function persistOnboardingState(
   )
 }
 
+export function shouldSkipOnboarding(
+  workspaceCount: number,
+  createdWorkspaceId: string | null
+): boolean {
+  return workspaceCount > 0 && !createdWorkspaceId
+}
+
 export function isOnboardingDraftDirty(draft: OnboardingDraft): boolean {
   return (
     draft.workspaceName.trim().length > 0 ||

@@ -1,15 +1,27 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { XIcon } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningIcon,
+  XIcon
+} from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+
+function NoticeIcon({ variant }: { variant: AuthNoticeState['variant'] }) {
+  if (variant === 'success') return <CheckCircleIcon aria-hidden="true" />
+  if (variant === 'warning') return <WarningIcon aria-hidden="true" />
+  if (variant === 'destructive') return <WarningCircleIcon aria-hidden="true" />
+  return <InfoIcon aria-hidden="true" />
+}
 
 export type AuthNoticeState = {
   variant: 'info' | 'success' | 'warning' | 'destructive'
   title: string
   message: string
-  referenceId?: string
   action?: ReactNode
 }
 
@@ -45,14 +57,10 @@ export function AuthNoticeAlert({
               role={role}
               className={onDismiss ? 'pr-10' : undefined}
             >
+              <NoticeIcon variant={renderedNotice.variant} />
               <AlertTitle>{renderedNotice.title}</AlertTitle>
               <AlertDescription>
                 <p>{renderedNotice.message}</p>
-                {renderedNotice.referenceId && (
-                  <p className="type-numeric mt-1 text-[13px] opacity-80">
-                    Kode referensi bantuan: {renderedNotice.referenceId}
-                  </p>
-                )}
               </AlertDescription>
               {renderedNotice.action && <AlertAction>{renderedNotice.action}</AlertAction>}
               {onDismiss && (

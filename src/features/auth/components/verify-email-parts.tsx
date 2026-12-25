@@ -110,7 +110,6 @@ export function EmailChangeDrawer({
                     id="verify-email-input"
                     name="email"
                     type="email"
-                    size="lg"
                     autoComplete="username"
                     autoCapitalize="none"
                     autoCorrect="off"

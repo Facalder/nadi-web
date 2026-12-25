@@ -8,7 +8,8 @@ import {
   getOnboardingDraftKey,
   INITIAL_ONBOARDING_DRAFT,
   parseStoredOnboardingState,
-  persistOnboardingState
+  persistOnboardingState,
+  shouldSkipOnboarding
 } from '@/features/onboarding/hooks/onboarding-draft-helpers'
 import { useOnboardingSubmit } from '@/features/onboarding/hooks/use-onboarding-submit'
 import type { OnboardingCheckpoint, OnboardingDraft } from '@/features/onboarding/types'
@@ -81,10 +82,16 @@ function useOnboardingPersistence(
 
 export function useOnboardingState(totalSteps: number) {
   const queryClient = useQueryClient()
-  const cachedMe = queryClient.getQueryData<{ user?: { id?: string } }>(['auth', 'me'])
+  const cachedMe = queryClient.getQueryData<{ user?: { id?: string }; workspaces?: unknown[] }>([
+    'auth',
+    'me'
+  ])
   const userId = cachedMe?.user?.id ?? null
   const storageKey = userId ? getOnboardingDraftKey(userId) : null
   const [initial] = useState(() => loadInitialOnboardingState(storageKey))
+  const [skipOnboarding] = useState(() =>
+    shouldSkipOnboarding(cachedMe?.workspaces?.length ?? 0, initial.checkpoint.createdWorkspaceId)
+  )
   const [draft, setDraft] = useState<OnboardingDraft>(initial.draft)
   const [checkpoint, setCheckpoint] = useState<OnboardingCheckpoint>(initial.checkpoint)
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward')
@@ -156,6 +163,7 @@ export function useOnboardingState(totalSteps: number) {
 
   return {
     storageKey,
+    skipOnboarding,
     draft,
     checkpoint,
     direction,

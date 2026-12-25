@@ -73,6 +73,12 @@ export function useSwitchWorkspaceMutation() {
     mutationFn: switchActiveWorkspace,
     meta: SUPPRESS_TOAST_META,
     onSuccess: async () => {
+      await queryClient.cancelQueries({
+        predicate: (query) => query.queryKey[0] !== authQueryKeys.all[0]
+      })
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== authQueryKeys.all[0]
+      })
       await queryClient.invalidateQueries({ queryKey: authQueryKeys.all })
     }
   })

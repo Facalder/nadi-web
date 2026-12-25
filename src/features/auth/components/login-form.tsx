@@ -86,7 +86,6 @@ function LoginFieldsForm({
                 id="login-email"
                 name="email"
                 type="email"
-                size="lg"
                 autoComplete="username"
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -139,7 +138,7 @@ function LoginFieldsForm({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+      <Button type="submit" className="mt-1 w-full" disabled={isPending}>
         {isPending ? 'Memeriksa akun…' : 'Masuk'}
       </Button>
     </form>

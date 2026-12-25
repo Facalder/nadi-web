@@ -160,7 +160,6 @@ function IdentityNameForm({
                 id="workspace-name"
                 name="workspaceName"
                 type="text"
-                size="lg"
                 autoComplete="organization"
                 enterKeyHint="next"
                 placeholder="Contoh: Kopi Sudut Senja…"

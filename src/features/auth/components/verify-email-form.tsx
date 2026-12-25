@@ -247,7 +247,7 @@ export function VerifyEmailForm({
             />
           )}
         </flow.form.Field>
-        <Button type="submit" size="lg" className="w-full" disabled={flow.verifying}>
+        <Button type="submit" className="w-full" disabled={flow.verifying}>
           {flow.verifying ? 'Memverifikasi kode…' : 'Verifikasi & lanjut'}
         </Button>
       </form>

@@ -1,18 +1,19 @@
 'use client'
 
 import Link from 'next/link'
+import { InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   BUSINESS_TYPE_LABELS,
   formatFileSize,
-  formatRupiah,
   formatTimezoneLabel,
   STARTER_PRODUCT_TEMPLATES
 } from '@/features/onboarding/components/onboarding-preview'
 import type { OnboardingSubmitIssue } from '@/features/onboarding/hooks/use-onboarding-submit'
 import type { OnboardingDraft } from '@/features/onboarding/types'
 import { ROUTES } from '@/shared/routes'
+import { formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 
 function describeDataSetup(
@@ -95,14 +96,10 @@ function SummaryRow({
 function SummaryIssueAlert({ issue }: { issue: OnboardingSubmitIssue }) {
   return (
     <Alert variant="destructive" role="alert">
+      <WarningCircleIcon aria-hidden="true" />
       <AlertTitle>{issue.title}</AlertTitle>
       <AlertDescription>
         <p>{issue.message}</p>
-        {issue.referenceId && (
-          <p className="type-numeric mt-1 text-[13px] opacity-80">
-            Kode referensi bantuan: {issue.referenceId}
-          </p>
-        )}
         {issue.rowErrors && issue.rowErrors.length > 0 && (
           <ul className="mt-2 list-disc space-y-1 pl-4 text-[13px]">
             {issue.rowErrors.slice(0, 5).map((entry) => (
@@ -192,7 +189,7 @@ export function SummaryStep({
               <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="truncate text-foreground">{item.name}</span>
                 <span className="type-numeric shrink-0 text-[13px] text-muted-foreground">
-                  {formatRupiah(item.price)} · Stok {item.stock} {item.unit}
+                  {formatIdr(item.price)} · Stok {item.stock} {item.unit}
                 </span>
               </li>
             ))}
@@ -202,6 +199,7 @@ export function SummaryStep({
 
       {statusText && !issue && (
         <Alert variant="info" role="status">
+          <InfoIcon aria-hidden="true" />
           <AlertTitle>Sedang menyiapkan toko</AlertTitle>
           <AlertDescription>{statusText}</AlertDescription>
         </Alert>

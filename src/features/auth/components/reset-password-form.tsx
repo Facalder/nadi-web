@@ -105,7 +105,7 @@ function ResetPasswordFields({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+      <Button type="submit" className="mt-1 w-full" disabled={isPending}>
         {isPending ? 'Menyimpan kata sandi…' : 'Simpan kata sandi baru'}
       </Button>
     </form>
@@ -161,7 +161,7 @@ export function ResetPasswordForm({
       ) : (
         <Link
           href={ROUTES.FORGOT_PASSWORD}
-          className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'w-full')}
+          className={cn(buttonVariants({ variant: 'default' }), 'w-full')}
         >
           Minta tautan baru
         </Link>

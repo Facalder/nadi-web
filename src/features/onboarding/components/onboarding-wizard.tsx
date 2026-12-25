@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { OnboardingShell } from '@/components/layout/onboarding-shell'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { LoadingGate, useAuthMeQuery } from '@/features/auth'
 import { DataSetupStep } from '@/features/onboarding/components/onboarding-data-step'
 import { SummaryStep } from '@/features/onboarding/components/onboarding-invites-summary'
 import { IdentityStep } from '@/features/onboarding/components/onboarding-steps'
@@ -102,6 +104,9 @@ function WizardStepView({
 
 export function OnboardingWizard() {
   const router = useRouter()
+  const meQuery = useAuthMeQuery(true)
+  const exitDestination =
+    (meQuery.data?.workspaces.length ?? 0) > 0 ? ROUTES.DASHBOARD : ROUTES.HOME
   const nameInputRef = useRef<HTMLInputElement>(null)
   const isOnline = useSyncExternalStore(
     subscribeOnlineStatus,
@@ -109,13 +114,17 @@ export function OnboardingWizard() {
     () => true
   )
   const state = useOnboardingState(STEPS.length)
-  const { checkpoint, draft, submit } = state
+  const { checkpoint, draft, skipOnboarding, submit } = state
   const headingRef = useStepScrollFocus(checkpoint.stepIndex)
   const currentStep = STEPS[checkpoint.stepIndex]
   const hasEnteredData =
     (draft.dataSetup === 'manual_quick' && draft.quickProducts.length > 0) ||
     (draft.dataSetup === 'import_csv' &&
       (draft.importPreview !== null || Boolean(checkpoint.uploadedImportId)))
+
+  useEffect(() => {
+    if (skipOnboarding) router.replace(ROUTES.DASHBOARD)
+  }, [router, skipOnboarding])
 
   function handleExitRequest() {
     if (checkpoint.createdWorkspaceId) {
@@ -128,8 +137,10 @@ export function OnboardingWizard() {
       state.setExitOpen(true)
       return
     }
-    router.push(ROUTES.HOME)
+    router.push(exitDestination)
   }
+
+  if (skipOnboarding) return <LoadingGate label="Membuka dashboard…" />
 
   return (
     <>
@@ -158,6 +169,7 @@ export function OnboardingWizard() {
       >
         {!isOnline && (
           <Alert variant="warning" role="status">
+            <WarningIcon aria-hidden="true" />
             <AlertTitle>Koneksi sedang offline</AlertTitle>
             <AlertDescription>
               Perubahan draf tetap tersimpan di perangkat ini. Sambungkan internet sebelum membuat
@@ -192,7 +204,7 @@ export function OnboardingWizard() {
         onConfirmExit={() => {
           if (state.storageKey) safeStorage.remove(state.storageKey)
           state.setExitOpen(false)
-          router.push(ROUTES.HOME)
+          router.push(exitDestination)
         }}
       />
     </>

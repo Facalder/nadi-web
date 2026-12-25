@@ -1,6 +1,7 @@
 'use client'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { WarningCircleIcon, WarningIcon } from '@phosphor-icons/react'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { normalizeOperationalError } from '@/shared/api-error'
 
@@ -26,28 +27,34 @@ function GateStatusCard(props: {
   secondaryLabel?: string
   onSecondary?: () => void
 }) {
+  const variant = props.variant ?? 'destructive'
   return (
     <div className="flex min-h-dvh w-full items-center justify-center bg-background px-5 py-10">
-      <div className="flex w-full max-w-md flex-col gap-4">
-        <Alert variant={props.variant ?? 'destructive'} role="alert">
+      <div className="w-full max-w-md">
+        <Alert variant={variant} role="alert">
+          {variant === 'warning' ? (
+            <WarningIcon aria-hidden="true" />
+          ) : (
+            <WarningCircleIcon aria-hidden="true" />
+          )}
           <AlertTitle>{props.title}</AlertTitle>
           <AlertDescription>{props.message}</AlertDescription>
-        </Alert>
-        <div className="flex flex-wrap justify-end gap-2">
-          {props.secondaryLabel && props.onSecondary && (
-            <Button type="button" variant="outline" size="lg" onClick={props.onSecondary}>
-              {props.secondaryLabel}
+          <AlertAction>
+            {props.secondaryLabel && props.onSecondary && (
+              <Button type="button" variant="outline" size="sm" onClick={props.onSecondary}>
+                {props.secondaryLabel}
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={props.primaryDisabled}
+              onClick={props.onPrimary}
+            >
+              {props.primaryLabel}
             </Button>
-          )}
-          <Button
-            type="button"
-            size="lg"
-            disabled={props.primaryDisabled}
-            onClick={props.onPrimary}
-          >
-            {props.primaryLabel}
-          </Button>
-        </div>
+          </AlertAction>
+        </Alert>
       </div>
     </div>
   )

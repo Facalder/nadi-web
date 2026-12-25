@@ -22,5 +22,18 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/onboarding/:path*', '/dashboard/:path*', '/pos/:path*', '/change-password/:path*']
+  matcher: [
+    '/onboarding/:path*',
+    '/dashboard/:path*',
+    '/pos/:path*',
+    '/kitchen/:path*',
+    '/persetujuan/:path*',
+    '/produk/:path*',
+    '/keuangan/:path*',
+    '/perkiraan/:path*',
+    '/pelanggan/:path*',
+    '/pengaturan/:path*',
+    '/admin/:path*',
+    '/change-password/:path*'
+  ]
 }

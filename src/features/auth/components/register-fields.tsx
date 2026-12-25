@@ -26,7 +26,6 @@ export function TextFieldItem(props: {
         id={props.id}
         name={props.name}
         type={props.type}
-        size="lg"
         autoComplete={props.autoComplete}
         autoCapitalize={props.isIdentifier ? 'none' : undefined}
         autoCorrect={props.isIdentifier ? 'off' : undefined}

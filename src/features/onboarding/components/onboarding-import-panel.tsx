@@ -1,7 +1,16 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { DownloadSimpleIcon, FileCsvIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
+import {
+  CheckCircleIcon,
+  DownloadSimpleIcon,
+  FileCsvIcon,
+  InfoIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  WarningIcon
+} from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -136,7 +145,6 @@ function ImportDropzone({
       <Button
         type="button"
         variant="outline"
-        size="lg"
         className="mt-auto w-full"
         onClick={() => fileInputRef.current?.click()}
       >
@@ -174,7 +182,9 @@ export function ImportPanel({
       return
     }
     onChange({ importPreview: result.preview, importFile: file })
-    setStatusMessage(`Berkas ${result.preview.fileName} berhasil dimuat.`)
+    const message = `Berkas ${result.preview.fileName} berhasil dimuat.`
+    setStatusMessage(message)
+    toast.success(message)
   }
 
   return (
@@ -188,7 +198,6 @@ export function ImportPanel({
           <Button
             type="button"
             variant="outline"
-            size="lg"
             className="mt-auto w-full"
             onClick={downloadImportTemplate}
           >
@@ -208,6 +217,7 @@ export function ImportPanel({
       {error && <FieldError className="ui-reveal-enter">{error}</FieldError>}
       {!preview && uploadedImportId && (
         <Alert variant="success" role="status">
+          <CheckCircleIcon aria-hidden="true" />
           <AlertTitle>Berkas sudah tersimpan di server</AlertTitle>
           <AlertDescription>
             {reuploadFileName
@@ -218,6 +228,7 @@ export function ImportPanel({
       )}
       {!preview && !uploadedImportId && needsReupload && (
         <Alert variant="warning" role="status">
+          <WarningIcon aria-hidden="true" />
           <AlertTitle>Pilih ulang berkas daftar barang</AlertTitle>
           <AlertDescription>
             {reuploadFileName
@@ -232,11 +243,13 @@ export function ImportPanel({
           onClear={() => {
             onChange({ importPreview: null, importFile: null })
             setStatusMessage('Berkas dihapus.')
+            toast.info('Berkas dihapus.')
           }}
         />
       )}
       {preview && (
         <Alert variant="info" role="status">
+          <InfoIcon aria-hidden="true" />
           <AlertTitle>Siap diunggah saat selesai</AlertTitle>
           <AlertDescription>
             Berkas akan divalidasi dan dimasukkan ke katalog otomatis saat kamu menekan Buat toko di

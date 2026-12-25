@@ -83,7 +83,6 @@ export function ForgotPasswordForm() {
                   id="forgot-email"
                   name="email"
                   type="email"
-                  size="lg"
                   autoComplete="username"
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -110,7 +109,7 @@ export function ForgotPasswordForm() {
           }}
         </form.Field>
 
-        <Button type="submit" size="lg" className="mt-1 w-full" disabled={resetMutation.isPending}>
+        <Button type="submit" className="mt-1 w-full" disabled={resetMutation.isPending}>
           {resetMutation.isPending ? 'Mengirim tautan…' : 'Kirim tautan pemulihan'}
         </Button>
       </form>

@@ -27,7 +27,6 @@ export function getOnboardingDraftKey(userId: string): string {
 export type OnboardingSubmitIssue = {
   title: string
   message: string
-  referenceId?: string
   rowErrors?: ImportRowErrorDto[]
   workspaceCreated: boolean
 }
@@ -176,7 +175,6 @@ export function useOnboardingSubmit(params: {
       setSubmitIssue({
         title: workspaceId ? 'Toko sudah dibuat, barang awal tertunda' : 'Gagal membuat toko',
         message: normalized.message,
-        referenceId: normalized.requestId,
         workspaceCreated: Boolean(workspaceId)
       })
     }

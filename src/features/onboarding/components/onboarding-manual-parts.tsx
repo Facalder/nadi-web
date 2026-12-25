@@ -5,12 +5,10 @@ import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  formatRupiah,
-  QUICK_UNIT_OPTIONS
-} from '@/features/onboarding/components/onboarding-preview'
+import { QUICK_UNIT_OPTIONS } from '@/features/onboarding/components/onboarding-preview'
 import type { QuickProductItem } from '@/features/onboarding/types'
 import type { ProductUnit } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 
 export function QuickNameField({
@@ -34,7 +32,6 @@ export function QuickNameField({
         id="quick-name"
         name="quickProductName"
         type="text"
-        size="lg"
         autoComplete="off"
         enterKeyHint="next"
         placeholder="Kopi susu…"
@@ -78,7 +75,6 @@ export function QuickPriceField({
         type="number"
         inputMode="numeric"
         min={0}
-        size="lg"
         autoComplete="off"
         enterKeyHint="next"
         placeholder="20000…"
@@ -94,7 +90,7 @@ export function QuickPriceField({
         </FieldError>
       ) : (
         <FieldDescription id="quick-price-preview" className="type-numeric min-h-5 text-[13px]">
-          {showPricePreview ? `= ${formatRupiah(Math.round(parsedPrice))}` : '\u00A0'}
+          {showPricePreview ? `= ${formatIdr(Math.round(parsedPrice))}` : '\u00A0'}
         </FieldDescription>
       )}
     </Field>
@@ -124,7 +120,6 @@ export function QuickStockField({
         type="number"
         inputMode="numeric"
         min={0}
-        size="lg"
         autoComplete="off"
         enterKeyHint="done"
         placeholder="10…"
@@ -165,7 +160,7 @@ export function QuickProductList({
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{item.name}</p>
             <p className="type-numeric text-[13px] text-muted-foreground">
-              {formatRupiah(item.price)} · Stok {item.stock} {item.unit}
+              {formatIdr(item.price)} · Stok {item.stock} {item.unit}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">

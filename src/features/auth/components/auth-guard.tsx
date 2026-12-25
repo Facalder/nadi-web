@@ -17,7 +17,7 @@ import { ApiClientError } from '@/shared/api-error'
 import { resolveSafeNextPath } from '@/shared/auth-schemas'
 import { ROUTES } from '@/shared/routes'
 
-type AuthGuardMode = 'require-auth' | 'require-workspace' | 'require-password-change'
+type AuthGuardMode = 'require-onboarding' | 'require-workspace' | 'require-password-change'
 
 function subscribeOnlineStatus(callback: () => void): () => void {
   window.addEventListener('online', callback)
@@ -28,7 +28,7 @@ function subscribeOnlineStatus(callback: () => void): () => void {
   }
 }
 
-function resolveGuardRedirect(params: {
+export function resolveGuardRedirect(params: {
   mode: AuthGuardMode
   isUnauthorized: boolean
   me: AuthMeDto | undefined
@@ -45,6 +45,12 @@ function resolveGuardRedirect(params: {
   }
   if (mode !== 'require-password-change' && me.user.mustChangePassword) {
     return ROUTES.CHANGE_PASSWORD
+  }
+  if (
+    mode === 'require-onboarding' &&
+    (me.user.role === 'super_admin' || isProvisionedWithoutWorkspace)
+  ) {
+    return ROUTES.DASHBOARD
   }
   if (
     mode === 'require-workspace' &&

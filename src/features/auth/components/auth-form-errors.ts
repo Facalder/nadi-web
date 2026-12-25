@@ -51,8 +51,7 @@ export function extractServerErrorNotice(
     notice: {
       variant: 'destructive',
       title: options?.title ?? 'Permintaan belum berhasil',
-      message,
-      referenceId: normalized.requestId
+      message
     }
   }
 }

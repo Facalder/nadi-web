@@ -133,7 +133,7 @@ function RegisterFieldsForm({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>
+      <Button type="submit" className="mt-1 w-full" disabled={isSubmitting}>
         {isSubmitting ? 'Mendaftarkan akun…' : 'Daftar & kirim kode'}
       </Button>
     </form>

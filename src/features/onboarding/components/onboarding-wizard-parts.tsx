@@ -44,7 +44,6 @@ export function WizardFooter({
       <Button
         type="submit"
         form="onboarding-identity-form"
-        size="lg"
         className="w-full"
         disabled={isSubmitting}
       >
@@ -55,23 +54,17 @@ export function WizardFooter({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        onClick={onBack}
-        disabled={!canBack || isSubmitting}
-      >
+      <Button type="button" variant="outline" onClick={onBack} disabled={!canBack || isSubmitting}>
         Kembali
       </Button>
       <div className="flex items-center gap-2">
         {stepIndex === 1 && !hasEnteredData && (
-          <Button type="button" variant="ghost" size="lg" onClick={onSkip} disabled={isSubmitting}>
+          <Button type="button" variant="ghost" onClick={onSkip} disabled={isSubmitting}>
             Lewati, isi nanti
           </Button>
         )}
         {isLast ? (
-          <Button type="button" size="lg" onClick={onSubmit} disabled={isSubmitting}>
+          <Button type="button" onClick={onSubmit} disabled={isSubmitting}>
             {isSubmitting
               ? 'Menyimpan toko…'
               : hasRetryIssue
@@ -81,7 +74,7 @@ export function WizardFooter({
                   : 'Buat toko & buka dashboard'}
           </Button>
         ) : (
-          <Button type="button" size="lg" onClick={onNext} disabled={isSubmitting}>
+          <Button type="button" onClick={onNext} disabled={isSubmitting}>
             Lanjutkan
           </Button>
         )}
