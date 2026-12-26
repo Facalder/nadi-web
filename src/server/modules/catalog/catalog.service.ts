@@ -1,5 +1,5 @@
 import 'server-only'
-import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
+import { ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   buildLikePattern,
@@ -13,49 +13,27 @@ import {
   resolvePageLimit
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
-import type { AppDatabase } from '@/server/db/client'
+import { loadCategoryNameResolver } from '@/server/db/product-category-helpers'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
-import { groupIngredientsByProduct, mapProductDto, normalizeSku } from './catalog-mappers'
+import { normalizeSku } from './catalog-mappers'
+import { listOptionNamesUsingIngredient } from './catalog-option-queries'
 import { createProductBatch, updateProductBatch } from './catalog-product-mutations'
+import { findProductById, findProductBySku, listProductsCursor } from './catalog-product-queries'
 import {
-  findActiveProductsByIds,
-  findProductById,
-  findProductBySku,
-  listIngredientsForProducts,
-  listProductsCursor
-} from './catalog-product-queries'
-import { adjustProductStockBatch, softDeleteProductBatch } from './catalog-stock-mutations'
+  toProductDtos,
+  validateImageUnused,
+  validateIngredients,
+  validateOptionGroups
+} from './catalog-product-support'
+import { softDeleteProductBatch } from './catalog-stock-mutations'
+import { listMenuNamesUsingIngredient } from './catalog-stock-queries'
 import type {
-  AdjustStockInput,
   CreateProductInput,
   ListProductsQuery,
   ProductDto,
-  ProductIngredientInput,
   UpdateProductInput
 } from './catalog.types'
-
-async function validateIngredients(
-  db: AppDatabase,
-  workspaceId: string,
-  selfProductId: string | null,
-  ingredients: ProductIngredientInput[]
-): Promise<void> {
-  if (ingredients.length === 0) {
-    return
-  }
-  const uniqueIds = Array.from(new Set(ingredients.map((item) => item.ingredientId)))
-  if (uniqueIds.length !== ingredients.length) {
-    throw new BadRequestError('Daftar bahan baku tidak boleh duplikat')
-  }
-  if (selfProductId && uniqueIds.includes(selfProductId)) {
-    throw new BadRequestError('Produk tidak dapat menjadi bahan baku dirinya sendiri')
-  }
-  const found = await findActiveProductsByIds(db, workspaceId, uniqueIds)
-  if (found.length !== uniqueIds.length) {
-    throw new NotFoundError('Sebagian bahan baku tidak ditemukan di toko ini')
-  }
-}
 
 export async function listWorkspaceProducts(
   actor: AuthActor,
@@ -72,19 +50,13 @@ export async function listWorkspaceProducts(
     category: query.category,
     itemType: query.itemType,
     activeOnly: query.activeOnly,
+    lowStockOnly: query.lowStockOnly,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit
   })
   const page = buildCursorPage(rows, limit, (row) => ({ timestamp: row.createdAt, id: row.id }))
-  const ingMap = groupIngredientsByProduct(
-    await listIngredientsForProducts(
-      db,
-      workspace.workspaceId,
-      page.items.map((item) => item.id)
-    )
-  )
-  return { ...page, items: page.items.map((row) => mapProductDto(row, ingMap.get(row.id) ?? [])) }
+  return { ...page, items: await toProductDtos(db, workspace, page.items) }
 }
 
 export async function getWorkspaceProduct(
@@ -98,10 +70,11 @@ export async function getWorkspaceProduct(
   if (!row) {
     throw new NotFoundError('Produk tidak ditemukan')
   }
-  const ingMap = groupIngredientsByProduct(
-    await listIngredientsForProducts(db, workspace.workspaceId, [productId])
-  )
-  return mapProductDto(row, ingMap.get(productId) ?? [])
+  const [dto] = await toProductDtos(db, workspace, [row])
+  if (!dto) {
+    throw new NotFoundError('Produk tidak ditemukan')
+  }
+  return dto
 }
 
 export async function createWorkspaceProduct(
@@ -125,8 +98,13 @@ export async function createWorkspaceProduct(
   if (sku && (await findProductBySku(db, workspace.workspaceId, sku))) {
     throw new ConflictError('SKU produk sudah digunakan di toko ini', 'PRODUCT_SKU_CONFLICT')
   }
+  const imageUrl = input.imageUrl?.trim() || null
+  await validateImageUnused(db, workspace.workspaceId, null, imageUrl)
   const ingredients = input.ingredients ?? []
   await validateIngredients(db, workspace.workspaceId, null, ingredients)
+  const optionGroupIds = input.optionGroupIds ?? []
+  await validateOptionGroups(db, workspace.workspaceId, optionGroupIds)
+  const resolveCategory = await loadCategoryNameResolver(db, workspace.workspaceId)
 
   try {
     await createProductBatch(db, {
@@ -134,8 +112,8 @@ export async function createWorkspaceProduct(
       workspaceId: workspace.workspaceId,
       sku,
       name: input.name.trim(),
-      category: input.category?.trim() || 'Umum',
-      imageUrl: input.imageUrl?.trim() || null,
+      category: resolveCategory(input.category),
+      imageUrl,
       itemType: input.itemType ?? 'finished_good',
       unit: input.unit ?? 'pcs',
       requiresKitchen: input.requiresKitchen ?? false,
@@ -146,6 +124,7 @@ export async function createWorkspaceProduct(
       maxStockThreshold: input.maxStockThreshold ?? null,
       isActive: input.isActive ?? true,
       ingredients,
+      optionGroupIds,
       actorId: actor.userId,
       actorRole: workspace.roleSlug,
       requestId,
@@ -175,16 +154,25 @@ export async function updateWorkspaceProduct(
 ): Promise<ProductDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
-  if (!(await findProductById(db, workspace.workspaceId, productId))) {
+  const current = await findProductById(db, workspace.workspaceId, productId)
+  if (!current) {
     throw new NotFoundError('Produk tidak ditemukan')
   }
   const nextSku = normalizeSku(input.sku)
   if (nextSku && (await findProductBySku(db, workspace.workspaceId, nextSku, productId))) {
     throw new ConflictError('SKU produk sudah digunakan di toko ini', 'PRODUCT_SKU_CONFLICT')
   }
+  const imageUrl = input.imageUrl === undefined ? undefined : input.imageUrl?.trim() || null
+  if (imageUrl !== current.imageUrl) {
+    await validateImageUnused(db, workspace.workspaceId, productId, imageUrl)
+  }
   if (input.ingredients) {
     await validateIngredients(db, workspace.workspaceId, productId, input.ingredients)
   }
+  if (input.optionGroupIds) {
+    await validateOptionGroups(db, workspace.workspaceId, input.optionGroupIds)
+  }
+  const resolveCategory = await loadCategoryNameResolver(db, workspace.workspaceId)
 
   await updateProductBatch(db, {
     productId,
@@ -192,8 +180,8 @@ export async function updateWorkspaceProduct(
     updates: {
       ...(nextSku !== undefined ? { sku: nextSku } : {}),
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.category !== undefined ? { category: input.category.trim() || 'Umum' } : {}),
-      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl?.trim() || null } : {}),
+      ...(input.category !== undefined ? { category: resolveCategory(input.category) } : {}),
+      ...(imageUrl !== undefined ? { imageUrl } : {}),
       ...(input.itemType !== undefined ? { itemType: input.itemType } : {}),
       ...(input.unit !== undefined ? { unit: input.unit } : {}),
       ...(input.requiresKitchen !== undefined ? { requiresKitchen: input.requiresKitchen } : {}),
@@ -208,43 +196,13 @@ export async function updateWorkspaceProduct(
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {})
     },
     replaceIngredients: input.ingredients,
+    replaceOptionGroupIds: input.optionGroupIds,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,
     now: new Date()
   })
 
-  await bumpModuleCache('catalog', bindings)
-  return getWorkspaceProduct(actor, productId, bindings)
-}
-
-export async function adjustWorkspaceProductStock(
-  actor: AuthActor,
-  productId: string,
-  input: AdjustStockInput,
-  bindings: RuntimeBindings,
-  requestId?: string
-): Promise<ProductDto> {
-  const workspace = requireActiveWorkspace(actor)
-  if (input.qtyDelta === 0) {
-    throw new BadRequestError('Perubahan stok tidak boleh bernilai 0')
-  }
-  const db = requireDb(bindings)
-  const existing = await findProductById(db, workspace.workspaceId, productId)
-  if (!existing) {
-    throw new NotFoundError('Produk tidak ditemukan')
-  }
-
-  await adjustProductStockBatch(db, {
-    productId,
-    workspaceId: workspace.workspaceId,
-    qtyDelta: input.qtyDelta,
-    qtyAfter: existing.stockQty + input.qtyDelta,
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    requestId,
-    now: new Date()
-  })
   await bumpModuleCache('catalog', bindings)
   return getWorkspaceProduct(actor, productId, bindings)
 }
@@ -260,6 +218,18 @@ export async function deleteWorkspaceProduct(
   const existing = await findProductById(db, workspace.workspaceId, productId)
   if (!existing) {
     throw new NotFoundError('Produk tidak ditemukan')
+  }
+  const usedBy = (
+    await Promise.all([
+      listMenuNamesUsingIngredient(db, workspace.workspaceId, productId),
+      listOptionNamesUsingIngredient(db, workspace.workspaceId, productId)
+    ])
+  ).flat()
+  if (usedBy.length > 0) {
+    throw new ConflictError(
+      `${existing.name} masih dipakai di ${usedBy.join(', ')}. Ubah resep atau pilihannya dulu.`,
+      'INGREDIENT_IN_USE'
+    )
   }
   const now = new Date()
   await softDeleteProductBatch(db, {

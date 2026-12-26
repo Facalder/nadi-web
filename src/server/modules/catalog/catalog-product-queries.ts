@@ -1,6 +1,8 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
+import { availableQtySql } from '@/server/db/recipe-stock'
 import { productIngredients, products, workspaces } from '@/server/db/schema'
 import type { ProductItemType } from '@/shared/enums'
 
@@ -17,6 +19,7 @@ const PRODUCT_SELECT_FIELDS = {
   sellPriceIdr: products.sellPriceIdr,
   costPriceIdr: products.costPriceIdr,
   stockQty: products.stockQty,
+  availableQty: availableQtySql,
   minStockThreshold: products.minStockThreshold,
   maxStockThreshold: products.maxStockThreshold,
   isActive: products.isActive,
@@ -33,6 +36,7 @@ export async function listProductsCursor(
     category?: string
     itemType?: ProductItemType
     activeOnly?: boolean
+    lowStockOnly?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
@@ -57,6 +61,9 @@ export async function listProductsCursor(
   }
   if (params.activeOnly) {
     conditions.push(eq(products.isActive, true))
+  }
+  if (params.lowStockOnly) {
+    conditions.push(sql`${availableQtySql} <= ${products.minStockThreshold}`)
   }
   if (params.cursorCreatedAt && params.cursorId) {
     const cursorFilter = or(
@@ -112,6 +119,28 @@ export async function findProductBySku(
   return rows[0] ?? null
 }
 
+export async function findProductByImageUrl(
+  db: AppDatabase,
+  workspaceId: string,
+  imageUrl: string,
+  excludeProductId?: string
+) {
+  const conditions = [
+    eq(products.workspaceId, workspaceId),
+    eq(products.imageUrl, imageUrl),
+    isNull(products.deletedAt)
+  ]
+  if (excludeProductId) {
+    conditions.push(ne(products.id, excludeProductId))
+  }
+  const rows = await db
+    .select({ name: products.name })
+    .from(products)
+    .where(and(...conditions))
+    .limit(1)
+  return rows[0] ?? null
+}
+
 export async function findActiveProductsByIds(
   db: AppDatabase,
   workspaceId: string,
@@ -131,7 +160,7 @@ export async function findActiveProductsByIds(
     .where(
       and(
         eq(products.workspaceId, workspaceId),
-        inArray(products.id, productIds),
+        inIds(products.id, productIds),
         isNull(products.deletedAt)
       )
     )
@@ -159,7 +188,7 @@ export async function listIngredientsForProducts(
     .where(
       and(
         eq(productIngredients.workspaceId, workspaceId),
-        inArray(productIngredients.productId, productIds),
+        inIds(productIngredients.productId, productIds),
         isNull(productIngredients.deletedAt),
         isNull(products.deletedAt)
       )

@@ -1,5 +1,5 @@
 import 'server-only'
-import { BadRequestError, NotFoundError } from '@/server/api/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   bumpModuleCache,
@@ -12,14 +12,73 @@ import {
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import type { CashflowSummaryPeriod } from '@/shared/enums'
 import {
   createCashflowBatch,
   findCashflowById,
+  findCashflowWorkspaceTimezone,
   listCashflowCursor,
+  queryCashflowSummaryTotals,
   softDeleteCashflowBatch
 } from './pos-cashflow-mutations'
 import { mapCashflowDto } from './pos-mappers'
-import type { CashflowEntryDto, CreateCashflowInput, ListCashflowQuery } from './pos.types'
+import { findShiftById } from './pos-shift-queries'
+import type {
+  CashflowEntryDto,
+  CashflowSummaryDto,
+  CreateCashflowInput,
+  ListCashflowQuery
+} from './pos.types'
+
+const DAY_MS = 86_400_000
+
+function resolvePeriodStart(
+  period: CashflowSummaryPeriod,
+  timezone: string,
+  now: Date
+): Date | null {
+  if (period === 'all') {
+    return null
+  }
+  const [hour, minute, second] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  })
+    .format(now)
+    .split(':')
+    .map(Number)
+  const elapsedMs = (hour * 3600 + minute * 60 + second) * 1000 + now.getMilliseconds()
+  const todayStart = new Date(now.getTime() - elapsedMs)
+  if (period === 'today') {
+    return todayStart
+  }
+  const daysBack = period === '7d' ? 6 : 29
+  return new Date(todayStart.getTime() - daysBack * DAY_MS)
+}
+
+export async function getWorkspaceCashflowSummary(
+  actor: AuthActor,
+  period: CashflowSummaryPeriod,
+  bindings: RuntimeBindings
+): Promise<CashflowSummaryDto> {
+  const workspace = requireActiveWorkspace(actor)
+  const db = requireDb(bindings)
+  const timezone = await findCashflowWorkspaceTimezone(db, workspace.workspaceId)
+  const since = resolvePeriodStart(period, timezone, new Date())
+  const totals = await queryCashflowSummaryTotals(db, workspace.workspaceId, since)
+  const totalInflowIdr = totals.posSalesTotalIdr + totals.otherIncomeIdr
+  const totalOutflowIdr = totals.expenseIdr
+  return {
+    period,
+    ...totals,
+    totalInflowIdr,
+    totalOutflowIdr,
+    netCashflowIdr: totalInflowIdr - totalOutflowIdr
+  }
+}
 
 export async function listWorkspaceCashflow(
   actor: AuthActor,
@@ -53,6 +112,17 @@ export async function createWorkspaceCashflow(
   if (Number.isNaN(occurredAt.getTime())) {
     throw new BadRequestError('Tanggal transaksi kas tidak valid')
   }
+  let resolvedShiftId: string | null = null
+  if (input.shiftId) {
+    const shift = await findShiftById(db, workspace.workspaceId, input.shiftId)
+    if (!shift) {
+      throw new NotFoundError('Shift kasir tidak ditemukan')
+    }
+    if (shift.status !== 'open') {
+      throw new ConflictError('Shift kasir sudah ditutup sebelumnya', 'SHIFT_ALREADY_CLOSED')
+    }
+    resolvedShiftId = shift.id
+  }
   const entryId = crypto.randomUUID()
   await createCashflowBatch(db, {
     id: entryId,
@@ -62,6 +132,7 @@ export async function createWorkspaceCashflow(
     description: input.description.trim(),
     amountIdr: input.amountIdr,
     occurredAt,
+    shiftId: resolvedShiftId,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,

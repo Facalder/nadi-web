@@ -5,9 +5,11 @@ import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { hasPermission } from '@/shared/permissions'
 import {
   countCompletedTransactions,
+  countLowStockProducts,
   countPendingApprovals,
   findWorkspaceTimezone,
   hasOpenShift,
+  hasWorkspaceBeenScanned,
   sumRevenueOnDate
 } from './dashboard.repository'
 import type { TodaySummaryDto } from './dashboard.types'
@@ -42,17 +44,32 @@ export async function getTodaySummary(
   const dayEnd = new Date(dayStart.getTime() + DAY_MS)
   const canReadSales = hasPermission(effectivePermissions, 'forecast:read')
 
-  const [revenueIdr, transactionCount, openShift, pendingApprovalCount] = await Promise.all([
+  const canReadAi = hasPermission(effectivePermissions, 'ai:read')
+
+  const [
+    revenueIdr,
+    transactionCount,
+    openShift,
+    pendingApprovalCount,
+    lowStockCount,
+    hasBeenScanned
+  ] = await Promise.all([
     canReadSales ? sumRevenueOnDate(db, workspaceId, businessDate) : null,
     canReadSales ? countCompletedTransactions(db, workspaceId, dayStart, dayEnd) : null,
     hasPermission(effectivePermissions, 'pos:shift') ? hasOpenShift(db, workspaceId) : null,
-    hasPermission(effectivePermissions, 'ai:read') ? countPendingApprovals(db, workspaceId) : null
+    canReadAi ? countPendingApprovals(db, workspaceId) : null,
+    hasPermission(effectivePermissions, 'products:read')
+      ? countLowStockProducts(db, workspaceId)
+      : null,
+    canReadAi ? hasWorkspaceBeenScanned(db, workspaceId) : null
   ])
   return {
     businessDate,
     revenueIdr,
     transactionCount,
     hasOpenShift: openShift,
-    pendingApprovalCount
+    pendingApprovalCount,
+    lowStockCount,
+    hasBeenScanned
   }
 }

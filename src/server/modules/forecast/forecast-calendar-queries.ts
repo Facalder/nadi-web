@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, gt, gte, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, isNull, lte, or, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, businessCalendarEvents, trash } from '@/server/db/schema'
 import type { CalendarEventCategory } from '@/shared/enums'
@@ -17,6 +17,13 @@ const CALENDAR_FIELDS = {
   updatedAt: businessCalendarEvents.updatedAt
 }
 
+export function visibleToWorkspace(workspaceId: string): SQL | undefined {
+  return or(
+    eq(businessCalendarEvents.workspaceId, workspaceId),
+    isNull(businessCalendarEvents.workspaceId)
+  )
+}
+
 export async function listCalendarEventsCursor(
   db: AppDatabase,
   params: {
@@ -28,7 +35,7 @@ export async function listCalendarEventsCursor(
   }
 ) {
   const conditions = [
-    eq(businessCalendarEvents.workspaceId, params.workspaceId),
+    visibleToWorkspace(params.workspaceId),
     isNull(businessCalendarEvents.deletedAt)
   ]
   if (params.fromDate) {
@@ -121,34 +128,6 @@ export async function createCalendarEventBatch(
       occurredAt: params.now
     })
   ])
-}
-
-export async function seedCalendarEventsBatch(
-  db: AppDatabase,
-  params: {
-    workspaceId: string
-    events: Array<{
-      id: string
-      eventDate: string
-      title: string
-      eventCategory: CalendarEventCategory
-      impactWeightBps: number
-      isRecurringMonthly: boolean
-    }>
-    now: Date
-  }
-): Promise<void> {
-  if (params.events.length === 0) {
-    return
-  }
-  await db.insert(businessCalendarEvents).values(
-    params.events.map((ev) => ({
-      ...ev,
-      workspaceId: params.workspaceId,
-      createdAt: params.now,
-      updatedAt: params.now
-    }))
-  )
 }
 
 export async function updateCalendarEventRow(

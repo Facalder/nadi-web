@@ -15,10 +15,12 @@ import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { seedStarterRequestSchema } from '@/shared/auth-schemas'
 import { getWorkspaceProductImage, uploadWorkspaceProductImage } from './catalog-media.service'
+import { mountCatalogCategoryRoutes } from './catalog-category.controller'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
+import { mountCatalogOptionRoutes } from './catalog-option.controller'
+import { mountCatalogStockRoutes } from './catalog-stock.controller'
 import { seedStarterCatalogTemplates } from './catalog-starter.service'
 import {
-  adjustWorkspaceProductStock,
   createWorkspaceProduct,
   deleteWorkspaceProduct,
   getWorkspaceProduct,
@@ -37,6 +39,10 @@ const listProductsQuerySchema = z.object({
   category: z.string().trim().min(1).max(60).optional(),
   itemType: z.enum(PRODUCT_ITEM_TYPES).optional(),
   activeOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  lowStockOnly: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional()
@@ -74,18 +80,12 @@ const createProductSchema = z
     minStockThreshold: z.number().int().min(0).max(1000000).optional(),
     maxStockThreshold: z.number().int().min(0).max(1000000).nullable().optional(),
     isActive: z.boolean().optional(),
-    ingredients: z.array(ingredientSchema).max(30).optional()
+    ingredients: z.array(ingredientSchema).max(30).optional(),
+    optionGroupIds: z.array(z.string().uuid()).max(20).optional()
   })
   .strict()
 
 const updateProductSchema = createProductSchema.omit({ stockQty: true }).partial().strict()
-
-const adjustStockSchema = z
-  .object({
-    qtyDelta: z.number().int().min(-1000000).max(1000000),
-    reason: z.string().trim().max(240).optional()
-  })
-  .strict()
 
 function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
   const trimmed = raw.trim()
@@ -207,26 +207,6 @@ export function createCatalogController() {
     }
   )
 
-  router.post(
-    '/products/:productId/stock-adjust',
-    requireWorkspacePermission('products:manage'),
-    zValidator('param', productIdParam, zodValidationHook),
-    zValidator('json', adjustStockSchema, zodValidationHook),
-    async (c) => {
-      const { productId } = c.req.valid('param')
-      return jsonOk(
-        c,
-        await adjustWorkspaceProductStock(
-          getActorOrThrow(c),
-          productId,
-          c.req.valid('json'),
-          getBindings(c),
-          c.get('requestId')
-        )
-      )
-    }
-  )
-
   router.delete(
     '/products/:productId',
     requireWorkspacePermission('products:manage'),
@@ -245,6 +225,9 @@ export function createCatalogController() {
     }
   )
 
+  mountCatalogStockRoutes(router)
+  mountCatalogOptionRoutes(router)
+  mountCatalogCategoryRoutes(router)
   mountCatalogOpsRoutes(router)
   return router
 }

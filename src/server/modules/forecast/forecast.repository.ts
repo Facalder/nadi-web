@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, desc, eq, gte, isNull, lt, lte, or, sum } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { AppDatabase } from '@/server/db/client'
+import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   businessCalendarEvents,
   dailySalesRollups,
@@ -10,6 +11,7 @@ import {
   workspaces
 } from '@/server/db/schema'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
+import { visibleToWorkspace } from './forecast-calendar-queries'
 
 const D1_MAX_BOUND_PARAMS = 100
 const FORECAST_COLUMNS = 14
@@ -30,7 +32,7 @@ export async function loadForecastInputs(
       .select({
         id: products.id,
         name: products.name,
-        stockQty: products.stockQty,
+        stockQty: availableQtySql,
         minStockThreshold: products.minStockThreshold,
         maxStockThreshold: products.maxStockThreshold
       })
@@ -58,6 +60,7 @@ export async function loadForecastInputs(
       ),
     db
       .select({
+        workspaceId: businessCalendarEvents.workspaceId,
         eventDate: businessCalendarEvents.eventDate,
         title: businessCalendarEvents.title,
         eventCategory: businessCalendarEvents.eventCategory,
@@ -65,12 +68,7 @@ export async function loadForecastInputs(
         isRecurringMonthly: businessCalendarEvents.isRecurringMonthly
       })
       .from(businessCalendarEvents)
-      .where(
-        and(
-          eq(businessCalendarEvents.workspaceId, workspaceId),
-          isNull(businessCalendarEvents.deletedAt)
-        )
-      )
+      .where(and(visibleToWorkspace(workspaceId), isNull(businessCalendarEvents.deletedAt)))
   ])
 
   return {

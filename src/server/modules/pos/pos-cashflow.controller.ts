@@ -10,10 +10,11 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
-import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES } from '@/shared/enums'
+import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES, CASHFLOW_SUMMARY_PERIODS } from '@/shared/enums'
 import {
   createWorkspaceCashflow,
   deleteWorkspaceCashflow,
+  getWorkspaceCashflowSummary,
   listWorkspaceCashflow
 } from './pos-cashflow.service'
 
@@ -26,17 +27,36 @@ const listCashflowQuery = z.object({
   category: z.enum(CASHFLOW_CATEGORIES).optional()
 })
 
+const summaryCashflowQuery = z.object({
+  period: z.enum(CASHFLOW_SUMMARY_PERIODS).default('30d')
+})
+
 const createCashflowSchema = z
   .object({
     entryType: z.enum(CASHFLOW_ENTRY_TYPES),
     category: z.enum(CASHFLOW_CATEGORIES).optional(),
     description: z.string().trim().min(2).max(240),
     amountIdr: z.number().int().min(1).max(1000000000),
-    occurredAt: z.string().trim().min(1).optional()
+    occurredAt: z.string().trim().min(1).optional(),
+    shiftId: z.string().uuid().nullable().optional()
   })
   .strict()
 
 export function mountPosCashflowRoutes(router: Hono<AppEnv>): void {
+  router.get(
+    '/cashflow/summary',
+    requireWorkspacePermission('cashflow:read'),
+    zValidator('query', summaryCashflowQuery, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await getWorkspaceCashflowSummary(
+          getActorOrThrow(c),
+          c.req.valid('query').period,
+          getBindings(c)
+        )
+      )
+  )
   router.get(
     '/cashflow',
     requireWorkspacePermission('cashflow:read'),

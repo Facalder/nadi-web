@@ -1,5 +1,11 @@
 import 'server-only'
-import type { ProductItemType, ProductUnit, PromoType, PurchaseOrderStatus } from '@/shared/enums'
+import type {
+  ProductItemType,
+  ProductUnit,
+  PromoType,
+  PurchaseOrderStatus,
+  StockMovementType
+} from '@/shared/enums'
 
 export type ProductIngredientInput = {
   ingredientId: string
@@ -25,15 +31,55 @@ export type ProductDto = {
   unit: ProductUnit
   requiresKitchen: boolean
   sellPriceIdr: number
-  costPriceIdr: number
+  costPriceIdr: number | null
   stockQty: number
+  availableQty: number
   minStockThreshold: number
   maxStockThreshold: number | null
   isActive: boolean
   catalogVersion: number
   ingredients: ProductIngredientDto[]
+  optionGroupIds: string[]
   createdAt: string
   updatedAt: string
+}
+
+export type MenuOptionDto = {
+  id: string
+  name: string
+  priceDeltaIdr: number
+  isActive: boolean
+  ingredientId: string | null
+  ingredientName: string | null
+  ingredientUnit: ProductUnit | null
+  ingredientQty: number | null
+  availableQty: number | null
+}
+
+export type MenuOptionGroupDto = {
+  id: string
+  name: string
+  minSelect: number
+  maxSelect: number
+  productCount: number
+  options: MenuOptionDto[]
+}
+
+export type StockMovementDto = {
+  id: string
+  movementType: StockMovementType
+  qtyDelta: number
+  qtyAfter: number
+  note: string | null
+  actorName: string | null
+  createdAt: string
+}
+
+export type ProductCategoryDto = {
+  id: string
+  name: string
+  sortOrder: number
+  productCount: number
 }
 
 export type CreateProductInput = {
@@ -51,6 +97,7 @@ export type CreateProductInput = {
   maxStockThreshold?: number | null
   isActive?: boolean
   ingredients?: ProductIngredientInput[]
+  optionGroupIds?: string[]
 }
 
 export type UpdateProductInput = {
@@ -67,6 +114,7 @@ export type UpdateProductInput = {
   maxStockThreshold?: number | null
   isActive?: boolean
   ingredients?: ProductIngredientInput[]
+  optionGroupIds?: string[]
 }
 
 export type AdjustStockInput = {
@@ -81,6 +129,7 @@ export type ListProductsQuery = {
   category?: string
   itemType?: ProductItemType
   activeOnly?: boolean
+  lowStockOnly?: boolean
 }
 
 export type SupplierDto = {

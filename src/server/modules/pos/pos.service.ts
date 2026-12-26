@@ -12,24 +12,26 @@ import {
 } from '@/server/api/module-helpers'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
+import type { AppDatabase } from '@/server/db/client'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
 import { hasPermission } from '@/shared/permissions'
-import { buildCheckoutPlan, groupTxItems, mapTransactionDto } from './pos-mappers'
-import { checkoutPosTransactionBatch } from './pos-mutations'
+import { buildCheckoutPlan } from './pos-checkout-plan'
+import { groupTxItems, mapTransactionDto } from './pos-mappers'
+import { commitCheckout } from './pos-stock.service'
 import { emitCheckoutNotifications } from './pos-notifications'
+import { loadCheckoutOptionGroups } from './pos-option-queries'
 import {
   findTransactionById,
   findTransactionByIdempotencyKey,
   findWorkspaceTimezone,
   listTransactionItemsForOrders,
   listTransactionsCursor,
-  listTxStockMovements,
   loadCheckoutContext
 } from './pos-queries'
-import { findOpenShiftForActor, findShiftById } from './pos-shift-queries'
-import { voidPosTransactionBatch } from './pos-void-mutations'
+import { findNextQueueNumber, findOpenShiftForActor, findShiftById } from './pos-shift-queries'
+import { listTxStockMovements, voidPosTransactionBatch } from './pos-void-mutations'
 import type {
   ListTransactionsQuery,
   PosCheckoutInput,
@@ -81,7 +83,9 @@ export async function listWorkspaceTransactions(
   )
   return {
     ...page,
-    items: page.items.map((row) => mapTransactionDto(row, itemMap.get(row.id) ?? []))
+    items: page.items.map((row) =>
+      mapTransactionDto(row, itemMap.get(row.id) ?? [], workspace.effectivePermissions)
+    )
   }
 }
 
@@ -93,13 +97,36 @@ export async function getWorkspaceTransaction(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const row = await findTransactionById(db, workspace.workspaceId, txId)
-  if (!row) {
-    throw new NotFoundError('Transaksi POS tidak ditemukan')
-  }
+  if (!row) throw new NotFoundError('Transaksi POS tidak ditemukan')
   const itemMap = groupTxItems(
     await listTransactionItemsForOrders(db, workspace.workspaceId, [txId])
   )
-  return mapTransactionDto(row, itemMap.get(txId) ?? [])
+  return mapTransactionDto(row, itemMap.get(txId) ?? [], workspace.effectivePermissions)
+}
+
+async function resolveCheckoutShiftId(
+  db: AppDatabase,
+  actor: AuthActor,
+  shiftId: string | null | undefined
+): Promise<string | null> {
+  const { workspaceId, effectivePermissions } = requireActiveWorkspace(actor)
+  if (!shiftId) {
+    return (await findOpenShiftForActor(db, workspaceId, actor.userId))?.id ?? null
+  }
+  const shift = await findShiftById(db, workspaceId, shiftId)
+  if (!shift || shift.status !== 'open') {
+    throw new ConflictError('Shift kasir tidak ditemukan atau sudah ditutup', 'SHIFT_NOT_OPEN')
+  }
+  const canUseOtherShift =
+    hasPermission(effectivePermissions, 'pos:void') ||
+    hasPermission(effectivePermissions, 'cashflow:manage')
+  if (shift.openedBy !== actor.userId && !canUseOtherShift) {
+    throw new ForbiddenError(
+      'Kamu tidak dapat menggunakan shift milik kasir lain',
+      'SHIFT_OWNERSHIP_REQUIRED'
+    )
+  }
+  return shift.id
 }
 
 export async function checkoutPosTransaction(
@@ -120,77 +147,78 @@ export async function checkoutPosTransaction(
       await listTransactionItemsForOrders(db, workspace.workspaceId, [existingTx.id])
     )
     return {
-      transaction: mapTransactionDto(existingTx, itemMap.get(existingTx.id) ?? []),
+      transaction: mapTransactionDto(
+        existingTx,
+        itemMap.get(existingTx.id) ?? [],
+        workspace.effectivePermissions
+      ),
       idempotentReplay: true
     }
   }
 
-  let resolvedShiftId: string | null = input.shiftId ?? null
-  if (resolvedShiftId) {
-    const shift = await findShiftById(db, workspace.workspaceId, resolvedShiftId)
-    if (!shift || shift.status !== 'open') {
-      throw new ConflictError('Shift kasir tidak ditemukan atau sudah ditutup', 'SHIFT_NOT_OPEN')
-    }
-    const canUseOtherShift =
-      hasPermission(workspace.effectivePermissions, 'pos:void') ||
-      hasPermission(workspace.effectivePermissions, 'cashflow:manage')
-    if (shift.openedBy !== actor.userId && !canUseOtherShift) {
-      throw new ForbiddenError(
-        'Anda tidak dapat menggunakan shift milik kasir lain',
-        'SHIFT_OWNERSHIP_REQUIRED'
-      )
-    }
-  } else {
-    const openShift = await findOpenShiftForActor(db, workspace.workspaceId, actor.userId)
-    resolvedShiftId = openShift?.id ?? null
+  const resolvedShiftId = await resolveCheckoutShiftId(db, actor, input.shiftId)
+  if (input.paymentMethod === 'cash' && !resolvedShiftId) {
+    throw new ConflictError(
+      'Buka shift kasir terlebih dahulu sebelum menerima pembayaran tunai',
+      'SHIFT_REQUIRED_FOR_CASH'
+    )
   }
-
-  const cartQtyMap = new Map<string, number>()
-  for (const item of input.items) {
-    cartQtyMap.set(item.productId, (cartQtyMap.get(item.productId) ?? 0) + item.qty)
-  }
-  const ctx = await loadCheckoutContext(db, {
-    workspaceId: workspace.workspaceId,
-    productIds: Array.from(cartQtyMap.keys()),
-    promoId: input.promoId,
-    customerId: input.customerId
-  })
-  if (input.customerId && !ctx.customerExists) {
-    throw new NotFoundError('Pelanggan tidak ditemukan')
-  }
-  if (input.promoId && !ctx.promo) {
-    throw new NotFoundError('Promo tidak ditemukan')
-  }
+  const productIds = Array.from(new Set(input.items.map((item) => item.productId)))
+  const [ctx, optionGroups] = await Promise.all([
+    loadCheckoutContext(db, {
+      workspaceId: workspace.workspaceId,
+      productIds,
+      promoId: input.promoId,
+      customerId: input.customerId
+    }),
+    loadCheckoutOptionGroups(db, workspace.workspaceId, productIds)
+  ])
+  if (input.customerId && !ctx.customerExists) throw new NotFoundError('Pelanggan tidak ditemukan')
+  if (input.promoId && !ctx.promo) throw new NotFoundError('Promo tidak ditemukan')
 
   const now = new Date()
+  const orderType = input.orderType ?? 'takeaway'
   const plan = buildCheckoutPlan({
-    ctx,
-    cartQtyMap,
+    ctx: { ...ctx, optionGroups },
+    lines: input.items,
+    orderType,
     amountPaidIdr: input.amountPaidIdr,
     now
   })
   const txId = crypto.randomUUID()
-  const receiptNo = `STR-${formatBusinessDate(now, ctx.timezone).replaceAll('-', '')}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+  const businessDate = formatBusinessDate(now, ctx.timezone)
+  const queueNumber = await findNextQueueNumber(db, workspace.workspaceId, businessDate)
+  const receiptNo = `STR-${businessDate.replaceAll('-', '')}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+  const customerNameSnapshot = ctx.customerName ?? (input.customerName?.trim() || null)
+  const paymentReference =
+    input.paymentMethod === 'cash' ? null : input.paymentReference?.trim() || null
 
-  await checkoutPosTransactionBatch(db, {
+  await commitCheckout(db, input.items, {
     txId,
     workspaceId: workspace.workspaceId,
     shiftId: resolvedShiftId,
     receiptNo,
+    queueNumber,
     cashierId: actor.userId,
     customerId: input.customerId ?? null,
+    customerNameSnapshot,
     appliedPromoId: input.promoId ?? null,
-    orderType: input.orderType ?? 'retail',
+    orderType,
+    tableLabel:
+      orderType === 'dine_in' ? input.tableLabel?.replace(/^meja\s+/i, '').trim() || null : null,
     fulfillmentStatus: plan.requiresKitchen ? 'queued' : 'completed',
     paymentMethod: input.paymentMethod,
+    paymentReference,
     subtotalIdr: plan.subtotalIdr,
     discountIdr: plan.discountIdr,
+    serviceIdr: plan.serviceIdr,
+    taxIdr: plan.taxIdr,
     totalIdr: plan.totalIdr,
     amountPaidIdr: input.amountPaidIdr,
     changeIdr: input.amountPaidIdr - plan.totalIdr,
     idempotencyKey,
     notes: input.notes?.trim() || null,
-    businessDate: formatBusinessDate(now, ctx.timezone),
+    businessDate,
     items: plan.items,
     stockDeductions: plan.stockDeductions,
     now
@@ -230,9 +258,7 @@ export async function voidWorkspaceTransaction(
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const tx = await findTransactionById(db, workspace.workspaceId, txId)
-  if (!tx) {
-    throw new NotFoundError('Transaksi POS tidak ditemukan')
-  }
+  if (!tx) throw new NotFoundError('Transaksi POS tidak ditemukan')
   if (tx.status === 'voided') {
     throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
   }
@@ -241,7 +267,6 @@ export async function voidWorkspaceTransaction(
     listTxStockMovements(db, workspace.workspaceId, txId),
     findWorkspaceTimezone(db, workspace.workspaceId)
   ])
-  const items = itemMap.get(txId) ?? []
   const stockReversals = movements
     .filter((m) => m.qtyDelta < 0)
     .map((m) => ({
@@ -257,12 +282,16 @@ export async function voidWorkspaceTransaction(
     totalIdr: tx.totalIdr,
     businessDate: formatBusinessDate(tx.transactedAt, timezone),
     reason: input.reason.trim(),
-    items,
+    items: itemMap.get(txId) ?? [],
     stockReversals,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,
     now: new Date()
+  }).catch(async (error: unknown) => {
+    const current = await findTransactionById(db, workspace.workspaceId, txId)
+    if (current?.status !== 'voided') throw error
+    throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
   })
   await Promise.all([bumpModuleCache('pos', bindings), bumpModuleCache('catalog', bindings)])
   return getWorkspaceTransaction(actor, txId, bindings)

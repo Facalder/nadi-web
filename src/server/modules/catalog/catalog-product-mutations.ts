@@ -1,7 +1,9 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
+import { buildEnsureCategoryStatements } from '@/server/db/product-category-helpers'
 import {
   auditLogs,
   productIngredients,
@@ -10,6 +12,7 @@ import {
   workspaceAiPolicies
 } from '@/server/db/schema'
 import type { ProductItemType, ProductUnit } from '@/shared/enums'
+import { buildReplaceProductGroups } from './catalog-option-mutations'
 import type { ProductIngredientInput } from './catalog.types'
 
 export async function createProductBatch(
@@ -31,6 +34,7 @@ export async function createProductBatch(
     maxStockThreshold: number | null
     isActive: boolean
     ingredients: ProductIngredientInput[]
+    optionGroupIds: string[]
     actorId: string
     actorRole: string
     requestId?: string
@@ -38,6 +42,7 @@ export async function createProductBatch(
   }
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
+    ...buildEnsureCategoryStatements(db, params.workspaceId, [params.category], params.now),
     db.insert(products).values({
       id: params.id,
       workspaceId: params.workspaceId,
@@ -91,9 +96,21 @@ export async function createProductBatch(
     )
   }
 
+  if (params.optionGroupIds.length > 0) {
+    stmts.push(
+      ...buildReplaceProductGroups(db, {
+        ...params,
+        productId: params.id,
+        groupIds: params.optionGroupIds
+      })
+    )
+  }
+
   if (params.ingredients.length > 0) {
     stmts.push(
-      db.insert(productIngredients).values(
+      ...buildInsertStatements(
+        db,
+        productIngredients,
         params.ingredients.map((ing) => ({
           workspaceId: params.workspaceId,
           productId: params.id,
@@ -130,6 +147,7 @@ export async function updateProductBatch(
       isActive?: boolean
     }
     replaceIngredients?: ProductIngredientInput[]
+    replaceOptionGroupIds?: string[]
     actorId: string
     actorRole: string
     requestId?: string
@@ -169,6 +187,23 @@ export async function updateProductBatch(
     })
   ]
 
+  if (params.updates.category) {
+    stmts.push(
+      ...buildEnsureCategoryStatements(
+        db,
+        params.workspaceId,
+        [params.updates.category],
+        params.now
+      )
+    )
+  }
+
+  if (params.replaceOptionGroupIds !== undefined) {
+    stmts.push(
+      ...buildReplaceProductGroups(db, { ...params, groupIds: params.replaceOptionGroupIds })
+    )
+  }
+
   if (params.replaceIngredients !== undefined) {
     stmts.push(
       db
@@ -184,7 +219,9 @@ export async function updateProductBatch(
     )
     if (params.replaceIngredients.length > 0) {
       stmts.push(
-        db.insert(productIngredients).values(
+        ...buildInsertStatements(
+          db,
+          productIngredients,
           params.replaceIngredients.map((ing) => ({
             workspaceId: params.workspaceId,
             productId: params.productId,

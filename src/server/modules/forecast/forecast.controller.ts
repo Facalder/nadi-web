@@ -15,7 +15,6 @@ import {
   createWorkspaceCalendarEvent,
   deleteWorkspaceCalendarEvent,
   listWorkspaceCalendarEvents,
-  seedIndonesianCalendar,
   updateWorkspaceCalendarEvent
 } from './forecast-calendar.service'
 import {
@@ -23,6 +22,7 @@ import {
   listWorkspaceForecasts,
   listWorkspaceRollups
 } from './forecast.service'
+import { getWorkspacePurchasePlan } from './purchase-plan.service'
 
 const DATE_YMD_RE = /^\d{4}-\d{2}-\d{2}$/
 const eventIdParam = z.object({ eventId: z.string().uuid('eventId harus UUID valid') })
@@ -76,11 +76,6 @@ function mountCalendarRoutes(router: Hono<AppEnv>): void {
         c,
         await listWorkspaceCalendarEvents(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
-  )
-  router.post(
-    '/calendar/seed-indonesia',
-    requireWorkspacePermission('forecast:manage'),
-    async (c) => jsonCreated(c, await seedIndonesianCalendar(getActorOrThrow(c), getBindings(c)))
   )
   router.post(
     '/calendar',
@@ -147,6 +142,9 @@ export function createForecastController() {
         c,
         await listWorkspaceForecasts(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
+  )
+  router.get('/plan', requireWorkspacePermission('forecast:read'), async (c) =>
+    jsonOk(c, await getWorkspacePurchasePlan(getActorOrThrow(c), getBindings(c)))
   )
   router.post(
     '/generate',

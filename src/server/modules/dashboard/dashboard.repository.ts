@@ -1,11 +1,14 @@
 import 'server-only'
-import { and, count, eq, gte, isNull, lt, sum } from 'drizzle-orm'
+import { and, count, eq, gte, isNull, lt, sql, sum } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
+import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   aiActionProposals,
   dailySalesRollups,
   posShifts,
   posTransactions,
+  products,
+  workspaceAiPolicies,
   workspaces
 } from '@/server/db/schema'
 
@@ -83,4 +86,31 @@ export async function countPendingApprovals(db: AppDatabase, workspaceId: string
       )
     )
   return rows[0]?.total ?? 0
+}
+
+export async function countLowStockProducts(db: AppDatabase, workspaceId: string): Promise<number> {
+  const rows = await db
+    .select({ total: count() })
+    .from(products)
+    .where(
+      and(
+        eq(products.workspaceId, workspaceId),
+        eq(products.isActive, true),
+        isNull(products.deletedAt),
+        sql`${availableQtySql} <= ${products.minStockThreshold}`
+      )
+    )
+  return rows[0]?.total ?? 0
+}
+
+export async function hasWorkspaceBeenScanned(
+  db: AppDatabase,
+  workspaceId: string
+): Promise<boolean> {
+  const rows = await db
+    .select({ lastProactiveScanAt: workspaceAiPolicies.lastProactiveScanAt })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
+    .limit(1)
+  return Boolean(rows[0]?.lastProactiveScanAt)
 }

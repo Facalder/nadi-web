@@ -1,7 +1,13 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { auditLogs, posShifts, posTransactions, workspaceAiPolicies } from '@/server/db/schema'
+import {
+  auditLogs,
+  cashflowEntries,
+  posShifts,
+  posTransactions,
+  workspaceAiPolicies
+} from '@/server/db/schema'
 import type { PosShiftStatus } from '@/shared/enums'
 
 const SHIFT_FIELDS = {
@@ -24,12 +30,16 @@ export async function listShiftsCursor(
   params: {
     workspaceId: string
     status?: PosShiftStatus
+    openedBy?: string
     cursorOpenedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
   const conditions = [eq(posShifts.workspaceId, params.workspaceId), isNull(posShifts.deletedAt)]
+  if (params.openedBy) {
+    conditions.push(eq(posShifts.openedBy, params.openedBy))
+  }
   if (params.status) {
     conditions.push(eq(posShifts.status, params.status))
   }
@@ -101,6 +111,26 @@ export async function sumShiftCashSales(
   return Number(rows[0]?.total ?? 0)
 }
 
+export async function sumShiftCashflowDelta(
+  db: AppDatabase,
+  workspaceId: string,
+  shiftId: string
+): Promise<number> {
+  const rows = await db
+    .select({
+      delta: sql<number>`COALESCE(SUM(CASE WHEN ${cashflowEntries.entryType} = 'other_income' THEN ${cashflowEntries.amountIdr} ELSE -${cashflowEntries.amountIdr} END), 0)`
+    })
+    .from(cashflowEntries)
+    .where(
+      and(
+        eq(cashflowEntries.workspaceId, workspaceId),
+        eq(cashflowEntries.shiftId, shiftId),
+        isNull(cashflowEntries.deletedAt)
+      )
+    )
+  return Number(rows[0]?.delta ?? 0)
+}
+
 export async function openShiftBatch(
   db: AppDatabase,
   params: {
@@ -141,6 +171,21 @@ export async function openShiftBatch(
   ])
 }
 
+function buildCloseShiftGuard(db: AppDatabase, workspaceId: string, shiftId: string) {
+  return db.insert(posShifts).select(
+    db
+      .select()
+      .from(posShifts)
+      .where(
+        and(
+          eq(posShifts.id, shiftId),
+          eq(posShifts.workspaceId, workspaceId),
+          ne(posShifts.status, 'open')
+        )
+      )
+  )
+}
+
 export async function closeShiftBatch(
   db: AppDatabase,
   params: {
@@ -157,6 +202,7 @@ export async function closeShiftBatch(
   }
 ): Promise<void> {
   await db.batch([
+    buildCloseShiftGuard(db, params.workspaceId, params.shiftId),
     db
       .update(posShifts)
       .set({
@@ -200,57 +246,20 @@ export async function closeShiftBatch(
   ])
 }
 
-const KITCHEN_TX_FIELDS = {
-  id: posTransactions.id,
-  workspaceId: posTransactions.workspaceId,
-  shiftId: posTransactions.shiftId,
-  receiptNo: posTransactions.receiptNo,
-  cashierId: posTransactions.cashierId,
-  customerId: posTransactions.customerId,
-  appliedPromoId: posTransactions.appliedPromoId,
-  orderType: posTransactions.orderType,
-  fulfillmentStatus: posTransactions.fulfillmentStatus,
-  paymentMethod: posTransactions.paymentMethod,
-  subtotalIdr: posTransactions.subtotalIdr,
-  discountIdr: posTransactions.discountIdr,
-  totalIdr: posTransactions.totalIdr,
-  amountPaidIdr: posTransactions.amountPaidIdr,
-  changeIdr: posTransactions.changeIdr,
-  status: posTransactions.status,
-  voidReason: posTransactions.voidReason,
-  voidedAt: posTransactions.voidedAt,
-  entrySource: posTransactions.entrySource,
-  notes: posTransactions.notes,
-  transactedAt: posTransactions.transactedAt
-}
-
-export async function listKitchenTransactions(db: AppDatabase, workspaceId: string) {
-  return db
-    .select(KITCHEN_TX_FIELDS)
+export async function findNextQueueNumber(
+  db: AppDatabase,
+  workspaceId: string,
+  businessDate: string
+): Promise<number> {
+  const rows = await db
+    .select({ maxQueue: sql<number>`COALESCE(MAX(${posTransactions.queueNumber}), 0)` })
     .from(posTransactions)
     .where(
       and(
         eq(posTransactions.workspaceId, workspaceId),
-        inArray(posTransactions.fulfillmentStatus, ['queued', 'preparing', 'ready']),
+        eq(posTransactions.businessDate, businessDate),
         isNull(posTransactions.deletedAt)
       )
     )
-    .orderBy(asc(posTransactions.transactedAt), asc(posTransactions.id))
-    .limit(100)
-}
-
-export async function listRecentCompletedKitchenTransactions(db: AppDatabase, workspaceId: string) {
-  return db
-    .select(KITCHEN_TX_FIELDS)
-    .from(posTransactions)
-    .where(
-      and(
-        eq(posTransactions.workspaceId, workspaceId),
-        eq(posTransactions.fulfillmentStatus, 'completed'),
-        eq(posTransactions.status, 'completed'),
-        isNull(posTransactions.deletedAt)
-      )
-    )
-    .orderBy(desc(posTransactions.updatedAt), desc(posTransactions.id))
-    .limit(10)
+  return Number(rows[0]?.maxQueue ?? 0) + 1
 }

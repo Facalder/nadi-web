@@ -1,5 +1,10 @@
 import 'server-only'
-import type { CalendarEventCategory, ForecastHorizonType, ForecastMethod } from '@/shared/enums'
+import type {
+  CalendarEventCategory,
+  ForecastHorizonType,
+  ForecastMethod,
+  ProductUnit
+} from '@/shared/enums'
 
 export type CalendarEventDto = {
   id: string
@@ -68,6 +73,40 @@ export type ListForecastsQuery = {
   fromDate?: string
   toDate?: string
   minStockoutRisk?: number
+}
+
+export type PurchasePlanItemDto = {
+  productId: string
+  name: string
+  unit: ProductUnit
+  stockQty: number
+  runOutDate: string | null
+  orderByDate: string
+  suggestedQty: number
+  openOrderQty: number
+  leadTimeDays: number
+  supplierId: string | null
+  supplierName: string | null
+  unitCostIdr: number | null
+  dailyDemand: number
+  salesDays: number
+}
+
+export type BusyDayDto = { date: string; titles: string[]; upliftPercent: number }
+
+export type MenuOutlookDto = {
+  productId: string
+  name: string
+  tomorrowUnits: number
+  weekUnits: number
+}
+
+export type PurchasePlanDto = {
+  today: string
+  hasSalesData: boolean
+  items: PurchasePlanItemDto[]
+  busyDays: BusyDayDto[]
+  menus: MenuOutlookDto[]
 }
 
 export type DailyRollupSummaryDto = {

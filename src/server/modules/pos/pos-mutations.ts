@@ -1,31 +1,30 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   customers,
-  dailySalesRollups,
   posTransactionItems,
   posTransactions,
   products,
   stockMovements,
   workspaceAiPolicies
 } from '@/server/db/schema'
+import { buildStockGuard } from '@/server/db/stock-guard'
 import type {
   PosFulfillmentStatus,
   PosOrderType,
   PosPaymentMethod,
   StockMovementType
 } from '@/shared/enums'
+import type { MenuOptionSnapshot } from '@/shared/menu-options'
+import { buildRollupUpsert, sumLinesByProduct, type SoldLine } from './pos-rollups'
 
-type CheckoutItem = {
-  productId: string
+type CheckoutItem = SoldLine & {
   productNameSnapshot: string
-  qty: number
-  unitPriceIdr: number
-  unitCostIdr: number
-  discountIdr: number
-  lineTotalIdr: number
+  options: MenuOptionSnapshot[]
+  note: string | null
 }
 
 type CheckoutBatchParams = {
@@ -33,14 +32,20 @@ type CheckoutBatchParams = {
   workspaceId: string
   shiftId: string | null
   receiptNo: string
+  queueNumber: number
   cashierId: string
   customerId: string | null
+  customerNameSnapshot: string | null
   appliedPromoId: string | null
   orderType: PosOrderType
+  tableLabel: string | null
   fulfillmentStatus: PosFulfillmentStatus
   paymentMethod: PosPaymentMethod
+  paymentReference: string | null
   subtotalIdr: number
   discountIdr: number
+  serviceIdr: number
+  taxIdr: number
   totalIdr: number
   amountPaidIdr: number
   changeIdr: number
@@ -57,47 +62,6 @@ type CheckoutBatchParams = {
   now: Date
 }
 
-function buildRollupUpsert(
-  db: AppDatabase,
-  workspaceId: string,
-  businessDate: string,
-  item: CheckoutItem,
-  now: Date
-): BatchItem<'sqlite'> {
-  const gross = item.qty * item.unitPriceIdr
-  const cogs = item.qty * item.unitCostIdr
-  return db
-    .insert(dailySalesRollups)
-    .values({
-      workspaceId,
-      businessDate,
-      productId: item.productId,
-      unitsSold: item.qty,
-      grossRevenueIdr: gross,
-      discountIdr: item.discountIdr,
-      netRevenueIdr: item.lineTotalIdr,
-      cogsIdr: cogs,
-      txCount: 1,
-      updatedAt: now
-    })
-    .onConflictDoUpdate({
-      target: [
-        dailySalesRollups.workspaceId,
-        dailySalesRollups.businessDate,
-        dailySalesRollups.productId
-      ],
-      set: {
-        unitsSold: sql`${dailySalesRollups.unitsSold} + ${item.qty}`,
-        grossRevenueIdr: sql`${dailySalesRollups.grossRevenueIdr} + ${gross}`,
-        discountIdr: sql`${dailySalesRollups.discountIdr} + ${item.discountIdr}`,
-        netRevenueIdr: sql`${dailySalesRollups.netRevenueIdr} + ${item.lineTotalIdr}`,
-        cogsIdr: sql`${dailySalesRollups.cogsIdr} + ${cogs}`,
-        txCount: sql`${dailySalesRollups.txCount} + 1`,
-        updatedAt: now
-      }
-    })
-}
-
 function buildTxHeadStatements(
   db: AppDatabase,
   params: CheckoutBatchParams
@@ -108,14 +72,21 @@ function buildTxHeadStatements(
       workspaceId: params.workspaceId,
       shiftId: params.shiftId,
       receiptNo: params.receiptNo,
+      queueNumber: params.queueNumber,
+      businessDate: params.businessDate,
       cashierId: params.cashierId,
       customerId: params.customerId,
+      customerNameSnapshot: params.customerNameSnapshot,
       appliedPromoId: params.appliedPromoId,
       orderType: params.orderType,
+      tableLabel: params.tableLabel,
       fulfillmentStatus: params.fulfillmentStatus,
       paymentMethod: params.paymentMethod,
+      paymentReference: params.paymentReference,
       subtotalIdr: params.subtotalIdr,
       discountIdr: params.discountIdr,
+      serviceIdr: params.serviceIdr,
+      taxIdr: params.taxIdr,
       totalIdr: params.totalIdr,
       amountPaidIdr: params.amountPaidIdr,
       changeIdr: params.changeIdr,
@@ -127,12 +98,16 @@ function buildTxHeadStatements(
       createdAt: params.now,
       updatedAt: params.now
     }),
-    db.insert(posTransactionItems).values(
+    ...buildInsertStatements(
+      db,
+      posTransactionItems,
       params.items.map((item) => ({
         workspaceId: params.workspaceId,
         transactionId: params.txId,
         productId: item.productId,
         productNameSnapshot: item.productNameSnapshot,
+        optionsJson: item.options.length > 0 ? item.options : null,
+        note: item.note,
         qty: item.qty,
         unitPriceIdr: item.unitPriceIdr,
         unitCostIdr: item.unitCostIdr,
@@ -149,6 +124,9 @@ export async function checkoutPosTransactionBatch(
   params: CheckoutBatchParams
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
+    ...params.stockDeductions
+      .filter((ded) => ded.qtyDelta < 0)
+      .map((ded) => buildStockGuard(db, params.workspaceId, ded.productId, -ded.qtyDelta)),
     ...buildTxHeadStatements(db, params),
     ...params.stockDeductions.map((ded) =>
       db
@@ -162,7 +140,7 @@ export async function checkoutPosTransactionBatch(
           )
         )
     ),
-    ...params.items.map((item) =>
+    ...sumLinesByProduct(params.items).map((item) =>
       buildRollupUpsert(db, params.workspaceId, params.businessDate, item, params.now)
     ),
     db
@@ -173,7 +151,9 @@ export async function checkoutPosTransactionBatch(
 
   if (params.stockDeductions.length > 0) {
     stmts.push(
-      db.insert(stockMovements).values(
+      ...buildInsertStatements(
+        db,
+        stockMovements,
         params.stockDeductions.map((ded) => ({
           workspaceId: params.workspaceId,
           productId: ded.productId,

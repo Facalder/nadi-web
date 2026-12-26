@@ -25,6 +25,10 @@ const listQuerySchema = z.object({
 
 const poIdParam = z.object({ poId: z.string().uuid('poId harus UUID valid') })
 
+const receivePoQuerySchema = z.object({
+  recordCashflow: z.enum(['true', 'false']).optional()
+})
+
 const createPoSchema = z
   .object({
     poNumber: z.string().trim().min(2).max(40).optional(),
@@ -104,8 +108,10 @@ export function mountCatalogPoRoutes(router: Hono<AppEnv>): void {
     '/purchase-orders/:poId/receive',
     requireWorkspacePermission('suppliers:manage'),
     zValidator('param', poIdParam, zodValidationHook),
+    zValidator('query', receivePoQuerySchema, zodValidationHook),
     async (c) => {
       const { poId } = c.req.valid('param')
+      const { recordCashflow } = c.req.valid('query')
       return jsonOk(
         c,
         await transitionWorkspacePurchaseOrder(
@@ -113,7 +119,8 @@ export function mountCatalogPoRoutes(router: Hono<AppEnv>): void {
           poId,
           'receive',
           getBindings(c),
-          c.get('requestId')
+          c.get('requestId'),
+          { recordCashflow: recordCashflow !== 'false' }
         )
       )
     }

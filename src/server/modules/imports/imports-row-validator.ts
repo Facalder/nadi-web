@@ -9,6 +9,7 @@ import {
   type PosPaymentMethod,
   type ProductUnit
 } from '@/shared/enums'
+import { normalizePhoneNumber } from '@/shared/phone'
 import type {
   ImportRowError,
   ParsedCustomerRow,
@@ -137,7 +138,7 @@ export function validateCustomerMatrix(matrix: string[][]): ValidationResult<Par
     }
     validRows.push({
       fullName,
-      phone: cell(r, cols, 'telepon', 'phone', 'hp') || null,
+      phone: normalizePhoneNumber(cell(r, cols, 'telepon', 'phone', 'hp')),
       email: cell(r, cols, 'email').toLowerCase() || null,
       address: cell(r, cols, 'alamat', 'address') || null
     })

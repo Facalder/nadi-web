@@ -16,6 +16,7 @@ const CUSTOMER_UI_FIELDS = {
   totalOrdersCount: customers.totalOrdersCount,
   totalSpentIdr: customers.totalSpentIdr,
   lastTransactionAt: customers.lastTransactionAt,
+  doNotContact: customers.doNotContact,
   createdAt: customers.createdAt,
   updatedAt: customers.updatedAt
 }
@@ -35,6 +36,7 @@ export async function listCustomersCursor(
   params: {
     workspaceId: string
     likePattern?: string | null
+    phoneLikePattern?: string | null
     segmentTag?: CustomerSegment
     cursorCreatedAt?: Date
     cursorId?: string
@@ -46,24 +48,21 @@ export async function listCustomersCursor(
     const searchFilter = or(
       sql`${customers.fullName} LIKE ${params.likePattern} ESCAPE '\\'`,
       sql`${customers.phone} LIKE ${params.likePattern} ESCAPE '\\'`,
+      ...(params.phoneLikePattern
+        ? [sql`${customers.phone} LIKE ${params.phoneLikePattern} ESCAPE '\\'`]
+        : []),
       sql`${customers.email} LIKE ${params.likePattern} ESCAPE '\\'`,
       sql`${customers.maskCode} LIKE ${params.likePattern} ESCAPE '\\'`
     )
-    if (searchFilter) {
-      conditions.push(searchFilter)
-    }
+    if (searchFilter) conditions.push(searchFilter)
   }
-  if (params.segmentTag) {
-    conditions.push(eq(customers.segmentTag, params.segmentTag))
-  }
+  if (params.segmentTag) conditions.push(eq(customers.segmentTag, params.segmentTag))
   if (params.cursorCreatedAt && params.cursorId) {
     const cursorFilter = or(
       lt(customers.createdAt, params.cursorCreatedAt),
       and(eq(customers.createdAt, params.cursorCreatedAt), lt(customers.id, params.cursorId))
     )
-    if (cursorFilter) {
-      conditions.push(cursorFilter)
-    }
+    if (cursorFilter) conditions.push(cursorFilter)
   }
 
   return db
@@ -223,6 +222,7 @@ export async function updateCustomerBatch(
       email?: string | null
       address?: string | null
       segmentTag?: CustomerSegment
+      doNotContact?: boolean
     }
     now: Date
   }

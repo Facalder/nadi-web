@@ -1,7 +1,6 @@
 import 'server-only'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
-import { emitWorkspaceNotificationSafe } from '@/server/modules/notifications/notifications.service'
-import { ROUTES } from '@/shared/routes'
+import { dispatchNotificationSafe } from '@/server/modules/notifications/notifications.service'
 
 export async function emitCheckoutNotifications(
   params: {
@@ -10,38 +9,32 @@ export async function emitCheckoutNotifications(
     receiptNo: string
     kitchenItemCount: number
     hasLowStock: boolean
+    requestId?: string | null
   },
   bindings: RuntimeBindings
 ): Promise<void> {
   await Promise.all([
     params.kitchenItemCount > 0
-      ? emitWorkspaceNotificationSafe(
+      ? dispatchNotificationSafe(
           {
+            eventKey: 'pos.kitchen_order_created',
             workspaceId: params.workspaceId,
-            permissionScope: 'pos:kitchen',
-            category: 'pos_kitchen',
-            severity: 'info',
-            title: `Pesanan dapur baru ${params.receiptNo}`,
-            body: `${params.kitchenItemCount} item menunggu dibuat di antrean dapur.`,
-            actionUrl: ROUTES.KITCHEN,
-            entityType: 'pos_transaction',
-            entityId: params.txId
+            txId: params.txId,
+            receiptNo: params.receiptNo,
+            kitchenItemCount: params.kitchenItemCount,
+            requestId: params.requestId
           },
           bindings
         )
       : Promise.resolve(),
     params.hasLowStock
-      ? emitWorkspaceNotificationSafe(
+      ? dispatchNotificationSafe(
           {
+            eventKey: 'stock.low_threshold_reached',
             workspaceId: params.workspaceId,
-            permissionScope: 'products:read',
-            category: 'stock_alert',
-            severity: 'warning',
-            title: 'Stok barang menipis',
-            body: `Transaksi ${params.receiptNo} membuat stok beberapa barang mencapai batas minimum.`,
-            actionUrl: ROUTES.PRODUCTS,
-            entityType: 'pos_transaction',
-            entityId: params.txId
+            txId: params.txId,
+            receiptNo: params.receiptNo,
+            requestId: params.requestId
           },
           bindings
         )

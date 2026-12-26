@@ -1,6 +1,6 @@
 import 'server-only'
 import { formatBusinessDate } from '@/server/api/module-helpers'
-import { addDaysToDateKey, combineImpactBps, occursOnDate } from '@/shared/calendar-dates'
+import { addDaysToDateKey, combineImpactBps, eventsOnDate } from '@/shared/calendar-dates'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
 
 export type ForecastProductInput = {
@@ -18,6 +18,7 @@ export type ForecastRollupInput = {
 }
 
 export type ForecastCalendarInput = {
+  workspaceId?: string | null
   eventDate: string
   title: string
   eventCategory: string
@@ -39,53 +40,34 @@ export type ComputedForecastRow = {
   method: ForecastMethod
 }
 
-export const INDONESIAN_STARTER_CALENDAR: ReadonlyArray<{
-  monthDay: string
-  title: string
-  eventCategory: 'payday' | 'national_holiday'
-  impactWeightBps: number
-  isRecurringMonthly: boolean
-}> = [
-  {
-    monthDay: '01',
-    title: 'Tanggal Gajian Awal Bulan',
-    eventCategory: 'payday',
-    impactWeightBps: 12500,
-    isRecurringMonthly: true
-  },
-  {
-    monthDay: '25',
-    title: 'Tanggal Gajian Akhir Bulan',
-    eventCategory: 'payday',
-    impactWeightBps: 12500,
-    isRecurringMonthly: true
-  },
-  {
-    monthDay: '01-01',
-    title: 'Tahun Baru Masehi',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13000,
-    isRecurringMonthly: false
-  },
-  {
-    monthDay: '08-17',
-    title: 'Hari Kemerdekaan RI',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13500,
-    isRecurringMonthly: false
-  },
-  {
-    monthDay: '12-25',
-    title: 'Hari Raya Natal',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13000,
-    isRecurringMonthly: false
-  }
-]
+export function dayMultiplier(
+  dateKey: string,
+  events: ReadonlyArray<{ impactWeightBps: number }>
+): number {
+  const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay()
+  const weekend = day === 0 || day === 6 ? 1.15 : 1
+  return weekend * (combineImpactBps(events) / 10000)
+}
 
-function isWeekendDate(dateStr: string): boolean {
-  const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay()
-  return day === 0 || day === 6
+function groupDailySales(
+  rollups: readonly ForecastRollupInput[]
+): Map<string, ForecastRollupInput[]> {
+  const activeDays = [...new Set(rollups.map((row) => row.businessDate))].sort()
+  const sales = new Map<string, Map<string, number>>()
+  for (const row of rollups) {
+    const days = sales.get(row.productId) ?? new Map<string, number>()
+    days.set(row.businessDate, (days.get(row.businessDate) ?? 0) + row.unitsSold)
+    sales.set(row.productId, days)
+  }
+  return new Map(
+    [...sales].map(([productId, days]) => {
+      const firstSale = [...days.keys()].sort()[0]
+      const series = activeDays
+        .filter((day) => day >= firstSale)
+        .map((day) => ({ businessDate: day, productId, unitsSold: days.get(day) ?? 0 }))
+      return [productId, series]
+    })
+  )
 }
 
 function computeProductBaseline(
@@ -126,12 +108,7 @@ export function computeDeterministicForecasts(params: {
 }): ComputedForecastRow[] {
   const todayStr = formatBusinessDate(params.now, params.timezone)
   const recentCutoffDate = addDaysToDateKey(todayStr, -7)
-  const rollupsByProduct = new Map<string, ForecastRollupInput[]>()
-  for (const r of params.rollups) {
-    const list = rollupsByProduct.get(r.productId) ?? []
-    list.push(r)
-    rollupsByProduct.set(r.productId, list)
-  }
+  const rollupsByProduct = groupDailySales(params.rollups)
 
   const method: ForecastMethod =
     params.calendarEvents.length > 0 ? 'weighted_calendar_ts' : 'seasonal_baseline'
@@ -146,10 +123,8 @@ export function computeDeterministicForecasts(params: {
 
     for (let offset = 1; offset <= params.horizonDays; offset += 1) {
       const targetDate = addDaysToDateKey(todayStr, offset)
-      const matchedEvents = params.calendarEvents.filter((ev) => occursOnDate(ev, targetDate))
-      const weekendMultiplier = isWeekendDate(targetDate) ? 1.15 : 1
-      const multiplier =
-        matchedEvents.length > 0 ? combineImpactBps(matchedEvents) / 10000 : weekendMultiplier
+      const matchedEvents = eventsOnDate(params.calendarEvents, targetDate)
+      const multiplier = dayMultiplier(targetDate, matchedEvents)
 
       const predicted = Math.max(0, Math.round(avg * multiplier))
       const spread = Math.max(1, Math.round(stdDev * multiplier))

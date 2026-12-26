@@ -1,5 +1,6 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   products,
@@ -131,7 +132,7 @@ export async function listPoItemsForOrders(db: AppDatabase, workspaceId: string,
     .where(
       and(
         eq(purchaseOrderItems.workspaceId, workspaceId),
-        inArray(purchaseOrderItems.purchaseOrderId, poIds)
+        inIds(purchaseOrderItems.purchaseOrderId, poIds)
       )
     )
 }

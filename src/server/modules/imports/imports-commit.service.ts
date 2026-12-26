@@ -10,6 +10,8 @@ import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { runAutoWorkspaceScanSafe } from '@/server/modules/hitl/hitl.service'
+import { markEntityNotificationsReadSafe } from '@/server/modules/notifications/notifications.service'
 import {
   commitCustomerImportBatch,
   commitExpenseImportBatch,
@@ -44,6 +46,29 @@ async function markPostImportDirtyFlag(
   } catch (error) {
     getLogger().warn({ err: error, workspaceId }, 'Gagal menulis flag ai:dirty pasca impor')
   }
+}
+
+async function finalizeCommittedImport(
+  workspaceId: string,
+  actorId: string,
+  actorRole: string,
+  bindings: RuntimeBindings,
+  requestId?: string
+): Promise<void> {
+  await markPostImportDirtyFlag(workspaceId, bindings)
+  await runAutoWorkspaceScanSafe(workspaceId, bindings, {
+    triggerType: 'post_import',
+    triggeredBy: actorId,
+    actorRole,
+    requestId
+  })
+  await Promise.all([
+    bumpModuleCache('imports', bindings),
+    bumpModuleCache('catalog', bindings),
+    bumpModuleCache('customers', bindings),
+    bumpModuleCache('pos', bindings),
+    bumpModuleCache('forecast', bindings)
+  ])
 }
 
 export async function commitWorkspaceImport(
@@ -151,13 +176,17 @@ export async function commitWorkspaceImport(
     })
   }
 
-  await markPostImportDirtyFlag(workspace.workspaceId, bindings)
-  await Promise.all([
-    bumpModuleCache('imports', bindings),
-    bumpModuleCache('catalog', bindings),
-    bumpModuleCache('customers', bindings),
-    bumpModuleCache('pos', bindings),
-    bumpModuleCache('forecast', bindings)
-  ])
+  await finalizeCommittedImport(
+    workspace.workspaceId,
+    actor.userId,
+    workspace.roleSlug,
+    bindings,
+    requestId
+  )
+  await markEntityNotificationsReadSafe(
+    actor,
+    { entityType: 'data_import', entityId: importId },
+    bindings
+  )
   return getWorkspaceImport(actor, importId, bindings)
 }

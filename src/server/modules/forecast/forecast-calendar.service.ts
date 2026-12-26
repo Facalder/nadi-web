@@ -3,7 +3,6 @@ import { BadRequestError, NotFoundError } from '@/server/api/errors'
 import {
   bumpModuleCache,
   computeTrashPurgeDate,
-  formatBusinessDate,
   requireActiveWorkspace,
   requireDb,
   resolvePageLimit
@@ -15,11 +14,9 @@ import {
   createCalendarEventBatch,
   findCalendarEventById,
   listCalendarEventsCursor,
-  seedCalendarEventsBatch,
   softDeleteCalendarEventBatch,
   updateCalendarEventRow
 } from './forecast-calendar-queries'
-import { INDONESIAN_STARTER_CALENDAR } from './forecast-engine'
 import type {
   CalendarEventDto,
   CreateCalendarEventInput,
@@ -50,14 +47,6 @@ function decodeCalendarCursor(cursor: string): { eventDate: string; id: string }
     throw new BadRequestError('Cursor pagination tidak valid', 'INVALID_CURSOR')
   }
   return { eventDate: match[1], id: match[2] }
-}
-
-function calendarSeedKey(event: {
-  eventDate: string
-  title: string
-  isRecurringMonthly: boolean
-}): string {
-  return `${event.isRecurringMonthly ? 'monthly' : event.eventDate}:${event.title}`
 }
 
 export async function listWorkspaceCalendarEvents(
@@ -113,39 +102,6 @@ export async function createWorkspaceCalendarEvent(
     throw new NotFoundError('Agenda kalender tidak ditemukan')
   }
   return mapCalendarDto(created)
-}
-
-export async function seedIndonesianCalendar(
-  actor: AuthActor,
-  bindings: RuntimeBindings
-): Promise<{ insertedCount: number }> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const now = new Date()
-  const year = Number(formatBusinessDate(now, 'Asia/Jakarta').slice(0, 4))
-  const existing = await listCalendarEventsCursor(db, {
-    workspaceId: workspace.workspaceId,
-    limit: 100
-  })
-  const existingKeys = new Set(existing.map(calendarSeedKey))
-
-  const toInsert = INDONESIAN_STARTER_CALENDAR.map((tpl) => {
-    const eventDate = tpl.isRecurringMonthly
-      ? `${year}-01-${tpl.monthDay}`
-      : `${year}-${tpl.monthDay}`
-    return {
-      id: crypto.randomUUID(),
-      eventDate,
-      title: tpl.title,
-      eventCategory: tpl.eventCategory,
-      impactWeightBps: tpl.impactWeightBps,
-      isRecurringMonthly: tpl.isRecurringMonthly
-    }
-  }).filter((item) => !existingKeys.has(calendarSeedKey(item)))
-
-  await seedCalendarEventsBatch(db, { workspaceId: workspace.workspaceId, events: toInsert, now })
-  await bumpModuleCache('forecast', bindings)
-  return { insertedCount: toInsert.length }
 }
 
 export async function updateWorkspaceCalendarEvent(

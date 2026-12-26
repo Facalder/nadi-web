@@ -1,8 +1,11 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   auditLogs,
+  cashflowEntries,
   products,
   purchaseOrderItems,
   purchaseOrders,
@@ -50,7 +53,9 @@ export async function createPurchaseOrderBatch(
       createdAt: params.now,
       updatedAt: params.now
     }),
-    db.insert(purchaseOrderItems).values(
+    ...buildInsertStatements(
+      db,
+      purchaseOrderItems,
       params.items.map((item) => ({
         workspaceId: params.workspaceId,
         purchaseOrderId: params.id,
@@ -126,6 +131,7 @@ export async function receivePurchaseOrderBatch(
     poId: string
     workspaceId: string
     items: Array<{ productId: string; qtyOrdered: number; nextStockQty: number }>
+    cashflowRecord?: { id: string; description: string; amountIdr: number }
     actorId: string
     actorRole: string
     requestId?: string
@@ -145,7 +151,7 @@ export async function receivePurchaseOrderBatch(
       )
   )
 
-  await db.batch([
+  const stmts: BatchItem<'sqlite'>[] = [
     db
       .update(purchaseOrders)
       .set({ status: 'received', receivedAt: params.now, updatedAt: params.now })
@@ -158,7 +164,9 @@ export async function receivePurchaseOrderBatch(
         )
       ),
     ...stockUpdates,
-    db.insert(stockMovements).values(
+    ...buildInsertStatements(
+      db,
+      stockMovements,
       params.items.map((item) => ({
         workspaceId: params.workspaceId,
         productId: item.productId,
@@ -187,7 +195,29 @@ export async function receivePurchaseOrderBatch(
       executionStatus: 'success',
       occurredAt: params.now
     })
-  ])
+  ]
+
+  if (params.cashflowRecord && params.cashflowRecord.amountIdr > 0) {
+    stmts.push(
+      db.insert(cashflowEntries).values({
+        id: params.cashflowRecord.id,
+        workspaceId: params.workspaceId,
+        entryType: 'expense',
+        category: 'bahan_baku',
+        description: params.cashflowRecord.description,
+        amountIdr: params.cashflowRecord.amountIdr,
+        occurredAt: params.now,
+        entrySource: 'purchase_order',
+        purchaseOrderId: params.poId,
+        createdBy: params.actorId,
+        createdAt: params.now,
+        updatedAt: params.now
+      })
+    )
+  }
+
+  const [first, ...rest] = stmts
+  await db.batch([first, ...rest])
 }
 
 export async function softDeletePurchaseOrderBatch(

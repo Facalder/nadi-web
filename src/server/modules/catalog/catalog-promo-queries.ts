@@ -1,5 +1,6 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, ne, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, ne, or } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import { products, promoItems, promos, workspaceAiPolicies } from '@/server/db/schema'
 
@@ -107,7 +108,7 @@ export async function listPromoItemsForPromos(
     .where(
       and(
         eq(promoItems.workspaceId, workspaceId),
-        inArray(promoItems.promoId, promoIds),
+        inIds(promoItems.promoId, promoIds),
         isNull(promoItems.deletedAt),
         isNull(products.deletedAt)
       )
