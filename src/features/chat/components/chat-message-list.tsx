@@ -37,7 +37,8 @@ function AutoScrollFollower({ trigger }: { trigger: string }) {
   const { scrollToEnd } = useMessageScroller()
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
-      scrollToEnd({ behavior: 'smooth' })
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      scrollToEnd({ behavior: reduced ? 'auto' : 'smooth' })
     })
     return () => window.cancelAnimationFrame(id)
   }, [trigger, scrollToEnd])
@@ -51,7 +52,7 @@ function ChatSectionJumper({ sections }: { sections: readonly ChatMessage[] }) {
   if (sections.length < 2) return null
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-1.5">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-1.5 inset-shadow-ui-surface">
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Loncat ke bagian percakapan"
@@ -153,7 +154,6 @@ function PendingChatIndicators({
 }
 
 export function ChatMessageList({
-  threadId,
   messages,
   loading,
   error,
@@ -167,7 +167,6 @@ export function ChatMessageList({
   onWorkflowConfirmed,
   onWorkflowDismiss
 }: {
-  threadId: string | null
   messages: readonly ChatMessage[]
   loading: boolean
   error: boolean
@@ -232,7 +231,6 @@ export function ChatMessageList({
               <ChatMessageRow
                 key={msg.id}
                 msg={msg}
-                threadId={threadId}
                 canApprove={canApprove}
                 canManageWorkflows={canManageWorkflows}
                 sending={sending}

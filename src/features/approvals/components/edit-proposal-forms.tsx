@@ -68,7 +68,7 @@ export function OrderEditForm({ item, pending, onCancel, onSave }: EditFormProps
   return (
     <EditFormShell pending={pending} onCancel={onCancel} onSubmit={() => void form.handleSubmit()}>
       {form.state.values.items.map((line, index) => (
-        <div key={line.productId} className="grid gap-3 sm:grid-cols-2">
+        <div key={line.productId} className="grid grid-cols-1 gap-3">
           <form.Field name={`items[${index}].qtyOrdered`}>
             {(field) => (
               <NumberField

@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { ArrowLeftIcon, CheckIcon } from '@phosphor-icons/react'
 import { useForm, useStore } from '@tanstack/react-form'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahInput } from '@/components/layout/rupiah-input'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
@@ -70,25 +71,18 @@ function WorkflowTriggerDetails({
         </>
       )}
       {values.triggerType === 'interval' && (
-        <Field>
-          <FieldLabel htmlFor="wf-interval">Ulangi setiap (jam)</FieldLabel>
-          <Input
-            id="wf-interval"
-            name="intervalHours"
-            type="number"
-            min={1}
-            max={168}
-            autoComplete="off"
-            placeholder="4…"
-            value={values.intervalHours}
-            onChange={(e) =>
-              onFieldChange(
-                'intervalHours',
-                Math.min(168, Math.max(1, Number(e.target.value) || 6))
-              )
-            }
-          />
-        </Field>
+        <NumberStepperField
+          id="wf-interval"
+          name="intervalHours"
+          label="Ulangi setiap (jam)"
+          min={1}
+          max={168}
+          placeholder="4…"
+          value={values.intervalHours}
+          onValueChange={(next) =>
+            onFieldChange('intervalHours', Math.min(168, Math.max(1, next ?? 6)))
+          }
+        />
       )}
       {needsThreshold && (
         <Field>

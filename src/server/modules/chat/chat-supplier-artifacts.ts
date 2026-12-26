@@ -24,7 +24,10 @@ const normalize = (value: string) =>
     .trim()
 const digits = (value: string) => value.replace(/\D/g, '')
 
-function verifySupplier(supplier: SupplierAction['suppliers'][number], grounding: ChatGrounding) {
+export function verifySupplier(
+  supplier: SupplierAction['suppliers'][number],
+  grounding: ChatGrounding
+) {
   const name = normalize(supplier.name)
   const source = grounding.sources.find((item) =>
     normalize(`${item.title} ${item.snippet}`).includes(name)

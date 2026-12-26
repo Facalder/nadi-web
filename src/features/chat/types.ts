@@ -24,6 +24,7 @@ export type ChatProposalCard = {
   title: string
   rationaleSummary: string
   estimatedImpactIdr: number
+  proposedPayload: Record<string, unknown>
 }
 
 export type ChatThread = {

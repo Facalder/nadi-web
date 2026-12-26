@@ -59,7 +59,9 @@ function describeStarterSeed(payload: ProposalItem['proposedPayload']): Row[] {
   ]
 }
 
-function describeProposal(item: ProposalItem): Row[] {
+type DetailSource = Pick<ProposalItem, 'actionType' | 'proposedPayload' | 'customerName'>
+
+function describeProposal(item: DetailSource): Row[] {
   const payload = item.proposedPayload
   switch (item.actionType) {
     case 'po_issue':
@@ -141,11 +143,11 @@ function describeProposal(item: ProposalItem): Row[] {
   }
 }
 
-export function ProposalDetails({ item }: { item: ProposalItem }) {
+export function ProposalDetails({ item }: { item: DetailSource }) {
   const rows = describeProposal(item).filter((row) => row.value !== '')
   if (rows.length === 0) return null
   return (
-    <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-2">
       {rows.map((row) => (
         <div key={`${row.label}-${row.value}`} className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">{row.label}</dt>

@@ -22,6 +22,7 @@ import {
   buildProductsCreateArtifact,
   buildRoleCreateArtifact
 } from './chat-module-artifacts'
+import { buildMenuCreateArtifact } from './chat-menu-artifacts'
 import {
   buildPriceChangeArtifact,
   buildPurchaseOrderArtifact,
@@ -157,6 +158,7 @@ export function buildChatActionArtifacts(
     actionType: ChatWorkflowActionValue
   }
   extraNote?: string
+  replyOverride?: string
 } {
   if (!action) return {}
   if (action.kind === 'promo') {
@@ -214,6 +216,9 @@ export function buildChatActionArtifacts(
   }
   if (action.kind === 'recommend_suppliers') {
     return buildSupplierRecommendationArtifact(action, ctx, grounding)
+  }
+  if (action.kind === 'create_menu') {
+    return buildMenuCreateArtifact(action, ctx, grounding)
   }
   if (action.kind === 'adjust_stock') {
     return buildStockAdjustArtifact(action, ctx)

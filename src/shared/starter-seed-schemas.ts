@@ -33,7 +33,8 @@ export const starterSeedProductSchema = z.object({
     .number()
     .int('Isi angka bulat.')
     .min(0, 'Batas minimum tidak boleh negatif.')
-    .max(1_000_000)
+    .max(1_000_000),
+  completeRecipe: z.boolean().optional()
 })
 
 export const starterSeedRecipeSchema = z.object({

@@ -3,18 +3,18 @@ import { withTimeout } from '@/server/api/async-handler'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import { generateLlmText } from '@/server/llm/gateway'
-import type { LlmGenerateTextInput, LlmWebSearchResult } from '@/server/llm/types'
+import type { LlmGenerateTextInput } from '@/server/llm/types'
 import { searchWebGrounding } from '@/server/llm/web-search'
 import { getLogger } from '@/server/logging/logger'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
-import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { findSupplierLeads } from '@/server/modules/catalog/catalog-discovery.service'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import { buildChatActionArtifacts } from './chat-artifacts'
 import { buildDeterministicChatReply, type ChatStoreContext } from './chat-context'
 import {
+  buildOutOfScopeReply,
   CHAT_SYSTEM_PROMPT,
   inferFallbackAction,
+  isMenuCreationRequest,
   parseChatLlmReply,
   shouldEnableChatWebSearch,
   type ParsedChatAction,
@@ -108,9 +108,9 @@ export async function resolveAssistantReply(
   bindings: RuntimeBindings,
   deps?: ChatServiceDeps,
   recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> = [],
-  attachments: readonly ChatAttachmentInput[] = [],
-  localSources: readonly LlmWebSearchResult[] = []
+  attachments: readonly ChatAttachmentInput[] = []
 ): Promise<{
+  inScope: boolean
   reply: string
   followups: string[]
   action: ParsedChatAction | null
@@ -131,13 +131,12 @@ export async function resolveAssistantReply(
 
   if (llmFn) {
     try {
-      const searched = wantsWebSearch
+      const webResults = wantsWebSearch
         ? await searchFn(
-            `${redactFreeTextPii(cleanMessage)} ${ctx.businessLabel} Indonesia`,
+            `${isMenuCreationRequest(cleanMessage) ? 'pemasok distributor bahan baku ' : ''}${redactFreeTextPii(cleanMessage)} ${ctx.businessLabel} Indonesia`,
             envRecord
           )
         : []
-      const webResults = [...localSources, ...searched]
       const prompt = buildChatLlmPrompt({
         roleName,
         ctx,
@@ -156,14 +155,28 @@ export async function resolveAssistantReply(
           system: CHAT_SYSTEM_PROMPT,
           prompt,
           maxOutputTokens: CHAT_OUTPUT_TOKENS,
-          enableWebSearch: wantsWebSearch && searched.length === 0,
+          enableWebSearch: wantsWebSearch && webResults.length === 0,
           ...(images.length > 0 ? { images } : {})
         },
         envRecord,
         env.AI_TIMEOUT_MS
       )
       if (answer) {
+        if (!answer.parsed.inScope) {
+          const refused = buildOutOfScopeReply(ctx.workspaceName)
+          return {
+            inScope: false,
+            reply: refused.reply,
+            followups: refused.followups,
+            action: null,
+            actionNote: null,
+            grounding,
+            modelId: answer.modelId,
+            traces: []
+          }
+        }
         return {
+          inScope: true,
           reply: answer.parsed.reply,
           followups: answer.parsed.followups,
           action: answer.parsed.action,
@@ -187,6 +200,7 @@ export async function resolveAssistantReply(
     attachmentNames: attachments.map((item) => item.name)
   })
   return {
+    inScope: true,
     reply: fallback.reply,
     followups: fallback.followups,
     action: fallbackAction,
@@ -199,36 +213,4 @@ export async function resolveAssistantReply(
         : { title: 'Layanan AI sedang sibuk, coba kirim ulang sebentar lagi', status: 'error' }
     ]
   }
-}
-
-export async function askWithLocalData(
-  actor: AuthActor,
-  roleName: string,
-  ctx: ChatStoreContext,
-  bindings: RuntimeBindings,
-  turn: {
-    cleanMessage: string
-    recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>
-    attachments: readonly ChatAttachmentInput[]
-  },
-  deps?: ChatServiceDeps
-) {
-  const leads = await findSupplierLeads(
-    actor,
-    turn.cleanMessage,
-    ctx.products,
-    bindings,
-    deps?.discovery
-  )
-  const resolved = await resolveAssistantReply(
-    turn.cleanMessage,
-    roleName,
-    ctx,
-    bindings,
-    deps,
-    turn.recentConversation,
-    turn.attachments,
-    leads.sources
-  )
-  return { resolved, leadNote: leads.note }
 }

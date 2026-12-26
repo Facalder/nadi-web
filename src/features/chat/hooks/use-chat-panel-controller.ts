@@ -73,32 +73,33 @@ function formatPendingUserText(clean: string, items: readonly ChatAttachmentDraf
   return items.length > 0 ? `${clean}\n\n[Lampiran: ${items.map((a) => a.name).join(', ')}]` : clean
 }
 
+function readPersistedChat(storageKey: string): PersistedChatState {
+  const saved = readDraftJson<PersistedChatState>(storageKey, DEFAULT_PERSISTED_CHAT)
+  return {
+    tab: saved.tab === 'workflows' ? 'workflows' : 'chat',
+    selectedThreadId: typeof saved.selectedThreadId === 'string' ? saved.selectedThreadId : null,
+    isNewConversation: Boolean(saved.isNewConversation),
+    draft: typeof saved.draft === 'string' ? saved.draft : '',
+    attachments: Array.isArray(saved.attachments) ? saved.attachments : [],
+    suggestedWorkflow: saved.suggestedWorkflow ?? null
+  }
+}
+
 export function useChatPanelController(
   workspaceId: string | undefined,
   pinned: boolean | undefined,
   onClose: () => void
 ) {
   const storageKey = `chat:panel:${workspaceId ?? 'default'}`
-  const [initial] = useState(() =>
-    readDraftJson<PersistedChatState>(storageKey, DEFAULT_PERSISTED_CHAT)
-  )
-  const [tab, setTab] = useState<'chat' | 'workflows'>(
-    initial.tab === 'workflows' ? 'workflows' : 'chat'
-  )
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(
-    typeof initial.selectedThreadId === 'string' ? initial.selectedThreadId : null
-  )
-  const [isNewConversation, setIsNewConversation] = useState(Boolean(initial.isNewConversation))
-  const [draft, setDraft] = useState(typeof initial.draft === 'string' ? initial.draft : '')
-  const [attachments, setAttachments] = useState<ChatAttachmentDraft[]>(
-    Array.isArray(initial.attachments) ? initial.attachments : []
-  )
+  const [initial] = useState(() => readPersistedChat(storageKey))
+  const [tab, setTab] = useState(initial.tab)
+  const [selectedThreadId, setSelectedThreadId] = useState(initial.selectedThreadId)
+  const [isNewConversation, setIsNewConversation] = useState(initial.isNewConversation)
+  const [draft, setDraft] = useState(initial.draft)
+  const [attachments, setAttachments] = useState(initial.attachments)
   const [sendError, setSendError] = useState<string | null>(null)
   const [pendingUserText, setPendingUserText] = useState<string | null>(null)
-  const [suggestedWorkflow, setSuggestedWorkflow] = useState<{
-    messageId: string
-    payload: CreateWorkflowPayload
-  } | null>(initial.suggestedWorkflow ?? null)
+  const [suggestedWorkflow, setSuggestedWorkflow] = useState(initial.suggestedWorkflow)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const threadsQuery = useChatThreadsQuery(true)
   const validSelectedThreadId =
@@ -135,14 +136,16 @@ export function useChatPanelController(
     if (newConv) inputRef.current?.focus()
   }
 
-  async function handleSend(text: string) {
+  async function handleSend(text: string, options?: { keepDraft: boolean }) {
     const clean =
       text.trim() || (attachments.length > 0 ? 'Tolong baca dan proses lampiran ini.' : '')
     if (!clean || sendMutation.isPending) return
-    const currentAttachments = attachments
+    const currentAttachments = options?.keepDraft ? [] : attachments
     setSendError(null)
-    setDraft('')
-    setAttachments([])
+    if (!options?.keepDraft) {
+      setDraft('')
+      setAttachments([])
+    }
     setTab('chat')
     setPendingUserText(formatPendingUserText(clean, currentAttachments))
     try {
@@ -161,8 +164,10 @@ export function useChatPanelController(
           : null
       )
     } catch (error) {
-      setDraft(text.trim())
-      setAttachments(currentAttachments)
+      if (!options?.keepDraft) {
+        setDraft(text.trim())
+        setAttachments(currentAttachments)
+      }
       setSendError(
         normalizeOperationalError(error).message ||
           'Gagal menghubungi asisten. Periksa koneksi lalu coba lagi.'

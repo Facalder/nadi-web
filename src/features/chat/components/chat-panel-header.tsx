@@ -8,6 +8,7 @@ import {
   XIcon
 } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { Toggle } from '@/components/ui/toggle'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,20 +84,18 @@ export function ChatPanelHeader({
           </Button>
         )}
         {onTogglePin && (
-          <Button
-            type="button"
-            variant={pinned ? 'secondary' : 'ghost'}
-            size="icon"
+          <Toggle
+            pressed={Boolean(pinned)}
+            onPressedChange={() => onTogglePin()}
             aria-label={pinned ? 'Lepas sematan panel asisten' : 'Sematkan panel asisten'}
-            aria-pressed={Boolean(pinned)}
-            onClick={onTogglePin}
+            className="size-9 px-0"
           >
             {pinned ? (
               <PushPinSlashIcon weight="duotone" aria-hidden="true" />
             ) : (
               <PushPinIcon weight="duotone" aria-hidden="true" />
             )}
-          </Button>
+          </Toggle>
         )}
         <Button
           type="button"

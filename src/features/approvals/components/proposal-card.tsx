@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { AI_ACTION_TYPE_LABELS, formatDateTimeId, formatIdr } from '@/shared/format'
 import type { ProposalItem } from '../types'
-import { ProposalDetails } from './proposal-details'
+import { ProposalBreakdown } from './proposal-breakdown'
 import { editableKind } from './proposal-payload'
 
 export function ProposalCard({
@@ -43,7 +43,7 @@ export function ProposalCard({
 
       <CardContent className="space-y-4">
         <p className="text-[15px] leading-relaxed text-foreground">{item.rationaleSummary}</p>
-        <ProposalDetails item={item} />
+        <ProposalBreakdown item={item} />
         <p className="text-xs text-muted-foreground">
           Dibuat {formatDateTimeId(item.createdAt)}
           {item.expiresAt ? ` · Berlaku sampai ${formatDateTimeId(item.expiresAt)}` : ''}

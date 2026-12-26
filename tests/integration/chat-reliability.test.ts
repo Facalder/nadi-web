@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createDbClient } from '@/server/db/client'
 import { aiChatMessages } from '@/server/db/schema'
+import { shouldEnableChatWebSearch } from '@/server/modules/chat/chat-intent'
 import { getThreadMessages } from '@/server/modules/chat/chat.service'
 import { addProduct, chat, createStore, loadActor, scriptedModel } from '../support/chat-fixture'
 import { prepareTestDatabase, testBindings } from '../support/store-fixture'
@@ -204,5 +205,53 @@ describe('Asisten menjawab sesuai data', () => {
     const messages = await getThreadMessages(actor, threadId, testBindings)
 
     expect(messages.at(-1)?.content).toBe('pesan 69')
+  })
+})
+
+describe('Batas cakupan konteks asisten', () => {
+  it('menolak pertanyaan di luar konteks toko tanpa membocorkan jawaban model maupun trace data', async () => {
+    const actor = await loadActor(await createStore('Senja Kopi'))
+
+    const sent = await chat(
+      actor,
+      'Bisa jelaskan python itu apa?',
+      scriptedModel([
+        {
+          inScope: false,
+          reply: 'Python adalah bahasa pemrograman populer untuk mengolah data.',
+          action: { kind: 'promo', name: 'Promo Python', discountValue: 10, durationDays: 7 }
+        }
+      ])
+    )
+
+    expect(sent.assistantMessage.content).not.toContain('bahasa pemrograman')
+    expect(sent.assistantMessage.content).toContain('Senja Kopi')
+    expect(sent.assistantMessage.proposal).toBeNull()
+    expect(sent.assistantMessage.traces).toEqual([])
+    expect(sent.assistantMessage.followups.length).toBeGreaterThan(0)
+  })
+
+  it('tetap mengizinkan pertanyaan toko yang mengandung istilah ambigu', async () => {
+    const store = await createStore('Kedai Kopi Java')
+    const actor = await loadActor(store)
+    await addProduct(store, 'JV-01', 'Kopi Java', 12)
+
+    const sent = await chat(
+      actor,
+      'Stok kopi Java masih ada?',
+      scriptedModel([
+        { inScope: true, reply: 'Stok Kopi Java masih tersedia 12 pcs.', action: null }
+      ])
+    )
+
+    expect(sent.assistantMessage.content).toContain('Kopi Java')
+    expect(sent.assistantMessage.traces.length).toBeGreaterThan(0)
+  })
+
+  it('hanya mengaktifkan pencarian web untuk pertanyaan yang relevan dengan bisnis toko', () => {
+    expect(shouldEnableChatWebSearch('carikan tutorial python terbaru')).toBe(false)
+    expect(shouldEnableChatWebSearch('cari berita olahraga online')).toBe(false)
+    expect(shouldEnableChatWebSearch('carikan pemasok biji kopi murah')).toBe(true)
+    expect(shouldEnableChatWebSearch('tren minuman kopi terbaru')).toBe(true)
   })
 })

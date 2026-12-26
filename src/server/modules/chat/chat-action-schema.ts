@@ -67,6 +67,32 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
       .max(12)
   }),
   z.object({
+    kind: z.literal('create_menu'),
+    menus: z
+      .array(
+        z.object({
+          name: productNameSchema,
+          category: z.string().trim().min(2).max(60).default('Minuman'),
+          sellPriceIdr: z.number().int().min(0).max(100_000_000),
+          requiresKitchen: z.boolean().default(false),
+          ingredients: z
+            .array(
+              z.object({
+                name: productNameSchema,
+                unit: z.enum(PRODUCT_UNITS).default('gram'),
+                qty: z.number().int().min(1).max(100_000),
+                costPerUnitIdr: z.number().int().min(0).max(10_000_000).default(0)
+              })
+            )
+            .min(1)
+            .max(8)
+        })
+      )
+      .min(1)
+      .max(3),
+    suppliers: z.array(recommendedSupplierSchema).max(5).optional()
+  }),
+  z.object({
     kind: z.literal('recommend_suppliers'),
     title: z.string().trim().min(3).max(100).optional(),
     suppliers: z.array(recommendedSupplierSchema).min(1).max(5)

@@ -93,18 +93,18 @@ function WorkflowsEmptyBlock({
   onCreateClick: () => void
 }) {
   return (
-    <>
-      <DataEmptyState
-        title="Belum ada pengingat otomatis"
-        description="Pilih saran cepat di bawah atau buat jadwal sendiri agar asisten memantau toko rutin."
-      />
-      {canManage && (
-        <Button type="button" onClick={onCreateClick} className="w-full">
-          <PlusIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
-          <span>Buat Pengingat Sendiri</span>
-        </Button>
-      )}
-    </>
+    <DataEmptyState
+      title="Belum ada pengingat otomatis"
+      description="Pilih saran cepat di bawah atau buat jadwal sendiri agar asisten memantau toko rutin."
+      action={
+        canManage ? (
+          <Button type="button" onClick={onCreateClick}>
+            <PlusIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+            <span>Buat Pengingat Sendiri</span>
+          </Button>
+        ) : undefined
+      }
+    />
   )
 }
 

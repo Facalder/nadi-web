@@ -93,7 +93,8 @@ export async function listThreadMessagesWithProposals(
       proposalStatus: aiActionProposals.status,
       proposalTitle: aiActionProposals.title,
       proposalRationale: aiActionProposals.rationaleSummary,
-      proposalImpactIdr: aiActionProposals.estimatedImpactIdr
+      proposalImpactIdr: aiActionProposals.estimatedImpactIdr,
+      proposalPayloadJson: aiActionProposals.proposedPayloadJson
     })
     .from(aiChatMessages)
     .leftJoin(
@@ -123,7 +124,8 @@ export async function findPendingProposalByDedupe(
       actionType: aiActionProposals.actionType,
       title: aiActionProposals.title,
       rationaleSummary: aiActionProposals.rationaleSummary,
-      estimatedImpactIdr: aiActionProposals.estimatedImpactIdr
+      estimatedImpactIdr: aiActionProposals.estimatedImpactIdr,
+      proposedPayloadJson: aiActionProposals.proposedPayloadJson
     })
     .from(aiActionProposals)
     .where(

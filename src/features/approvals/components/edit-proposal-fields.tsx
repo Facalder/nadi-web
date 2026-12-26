@@ -1,7 +1,6 @@
 'use client'
 
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 
 export function NumberField({
   id,
@@ -17,22 +16,15 @@ export function NumberField({
   onValueChange: (next: number) => void
 }) {
   return (
-    <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        name={id}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        autoComplete="off"
-        placeholder="Isi angka…"
-        value={value || ''}
-        onChange={(event) => onValueChange(Math.trunc(Number(event.target.value)))}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
-    </Field>
+    <NumberStepperField
+      id={id}
+      name={id}
+      label={label}
+      min={1}
+      placeholder="Isi angka…"
+      error={error}
+      value={value || null}
+      onValueChange={(next) => onValueChange(Math.trunc(next ?? 0))}
+    />
   )
 }

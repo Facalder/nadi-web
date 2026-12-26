@@ -4,46 +4,54 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowSquareOutIcon, CheckIcon, ClockCountdownIcon, InfoIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { ProposalBreakdown } from '@/features/approvals'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { WORKFLOW_ACTION_LABELS, WORKFLOW_TRIGGER_LABELS } from '@/shared/chat-schemas'
-import { AI_ACTION_TYPE_LABELS, AI_PROPOSAL_STATUS_LABELS, formatIdr } from '@/shared/format'
+import { AI_PROPOSAL_STATUS_LABELS, formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 import { useDecideChatProposalMutation, useWorkflowMutations } from '../hooks/use-chat'
 import type { ChatProposalCard, CreateWorkflowPayload } from '../types'
 
 export function ChatProposalAlert({
   proposal,
-  threadId,
   canApprove
 }: {
   proposal: ChatProposalCard
-  threadId: string | null
   canApprove: boolean
 }) {
   const routes = useDashboardRoutes()
-  const decide = useDecideChatProposalMutation(threadId)
+  const decide = useDecideChatProposalMutation()
   const isPending = proposal.status === 'pending_approval'
 
   return (
     <Alert variant={isPending ? 'info' : 'default'} role="status" className="chat-surface-enter">
       <InfoIcon weight="duotone" aria-hidden="true" />
-      <AlertTitle className="flex flex-wrap items-center gap-2">
-        <span>{proposal.title}</span>
-        <Badge variant="secondary">{AI_ACTION_TYPE_LABELS[proposal.actionType]}</Badge>
-      </AlertTitle>
+      <AlertTitle>{proposal.title}</AlertTitle>
       <AlertDescription className="space-y-1.5">
         <p>{proposal.rationaleSummary}</p>
-        {proposal.estimatedImpactIdr > 0 && (
-          <p className="text-xs font-medium text-foreground">
-            Perkiraan dampak: {formatIdr(proposal.estimatedImpactIdr)}
-          </p>
-        )}
+        <ProposalBreakdown item={{ ...proposal, customerName: null }} />
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          {proposal.estimatedImpactIdr > 0 && (
+            <span className="font-medium text-foreground">
+              Perkiraan dampak: {formatIdr(proposal.estimatedImpactIdr)}
+            </span>
+          )}
+          {isPending && (
+            <Link
+              href={routes.APPROVALS}
+              className="inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              <span>Ubah di Perlu Keputusan</span>
+              <ArrowSquareOutIcon weight="duotone" className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </AlertDescription>
       {isPending && canApprove ? (
-        <AlertAction className="flex-col items-stretch gap-2 px-3 py-2.5">
-          <div className="grid grid-cols-2 gap-2">
+        <AlertAction className="px-3 py-2.5">
+          <div className="grid w-full grid-cols-2 gap-2">
             <Button
               type="button"
               variant="outline"
@@ -64,16 +72,6 @@ export function ChatProposalAlert({
               <span>{decide.isPending ? 'Menjalankan…' : 'Setujui'}</span>
             </Button>
           </div>
-          <Link
-            href={routes.APPROVALS}
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-center gap-1.5 text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <span>Lihat rincian</span>
-            <ArrowSquareOutIcon weight="duotone" aria-hidden="true" />
-          </Link>
         </AlertAction>
       ) : (
         <AlertAction className="justify-between px-3 py-2.5">
@@ -82,7 +80,7 @@ export function ChatProposalAlert({
             href={routes.APPROVALS}
             className={cn(buttonVariants({ variant: 'outline' }), 'gap-1.5')}
           >
-            <span>Lihat rincian</span>
+            <span>Buka Perlu Keputusan</span>
             <ArrowSquareOutIcon weight="duotone" aria-hidden="true" />
           </Link>
         </AlertAction>

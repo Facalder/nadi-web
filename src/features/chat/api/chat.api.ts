@@ -1,3 +1,4 @@
+import type { AiActionType } from '@/shared/enums'
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse } from '@/shared/api-contract'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
@@ -81,10 +82,9 @@ export async function deleteChatWorkflowApi(id: string): Promise<{ deleted: true
 export async function decideChatProposalApi(payload: {
   proposalId: string
   decision: 'approve' | 'reject'
-}): Promise<{ id: string; status: string }> {
-  const response = await apiClient.post<ApiResponse<{ id: string; status: string }>>(
-    `${API_ROUTES.HITL}/proposals/${payload.proposalId}/decide`,
-    { decision: payload.decision }
-  )
+}): Promise<{ id: string; status: string; actionType: AiActionType }> {
+  const response = await apiClient.post<
+    ApiResponse<{ id: string; status: string; actionType: AiActionType }>
+  >(`${API_ROUTES.HITL}/proposals/${payload.proposalId}/decide`, { decision: payload.decision })
   return unwrapApiResponse(response)
 }

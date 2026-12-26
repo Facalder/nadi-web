@@ -74,7 +74,8 @@ export function buildChatLlmPrompt(params: {
         priceIdr: p.sellPriceIdr,
         costIdr: p.costPriceIdr,
         stockQty: p.stockQty,
-        unit: p.unit
+        unit: p.unit,
+        hasRecipe: p.hasRecipe
       })),
       suppliers: ctx.supplierNames.slice(0, PROMPT_SUPPLIER_LIMIT),
       roles: ctx.roleNames.slice(0, 15),
@@ -85,7 +86,8 @@ export function buildChatLlmPrompt(params: {
         .filter((p) => p.stockQty <= p.minStockThreshold)
         .slice(0, 8)
         .map((p) => ({ name: p.name, stockQty: p.stockQty, unit: p.unit })),
-      activePromos: ctx.activePromos.map((p) => p.name)
+      activePromos: ctx.activePromos.map((p) => p.name),
+      rejectedMenus: ctx.rejectedMenus
     },
     ...(webResults.length > 0 ? { webSearchResults: webResults } : {}),
     ...(parsedAttachments.csvFiles.length > 0

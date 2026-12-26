@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import {
   Accordion,
   AccordionContent,
@@ -27,10 +28,9 @@ import { WorkflowSelectField, type WorkflowFormValues } from './chat-workflow-fo
 
 const NONE_SECONDARY = '__none__'
 
-function clampNumber(raw: string, min: number, max: number, fallback: number): number {
-  const num = Number(raw)
-  if (!Number.isFinite(num)) return fallback
-  return Math.min(max, Math.max(min, num))
+function clampNumber(raw: number | null, min: number, max: number, fallback: number): number {
+  if (raw === null || !Number.isFinite(raw)) return fallback
+  return Math.min(max, Math.max(min, raw))
 }
 
 function WorkflowGuardrailFields({
@@ -42,76 +42,61 @@ function WorkflowGuardrailFields({
 }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <Field>
-          <FieldLabel htmlFor="wf-cooldown">Jeda (jam)</FieldLabel>
-          <Input
-            id="wf-cooldown"
-            name="cooldownHours"
-            type="number"
-            min={1}
-            max={168}
-            autoComplete="off"
-            placeholder="6…"
-            value={values.cooldownHours}
-            onChange={(e) => onFieldChange('cooldownHours', clampNumber(e.target.value, 1, 168, 6))}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="wf-buffer">Sensitivitas stok</FieldLabel>
-          <Input
-            id="wf-buffer"
-            name="stockBufferMultiplier"
-            type="number"
-            step={0.1}
-            min={1}
-            max={3}
-            autoComplete="off"
-            placeholder="1.0…"
-            value={values.stockBufferMultiplier}
-            onChange={(e) =>
-              onFieldChange('stockBufferMultiplier', clampNumber(e.target.value, 1, 3, 1))
-            }
-          />
-        </Field>
+      <div className="flex flex-col gap-3">
+        <NumberStepperField
+          id="wf-cooldown"
+          name="cooldownHours"
+          label="Jeda (jam)"
+          min={1}
+          max={168}
+          placeholder="6…"
+          value={values.cooldownHours}
+          onValueChange={(next) => onFieldChange('cooldownHours', clampNumber(next, 1, 168, 6))}
+        />
+        <NumberStepperField
+          id="wf-buffer"
+          name="stockBufferMultiplier"
+          label="Sensitivitas stok"
+          step={0.1}
+          min={1}
+          max={3}
+          format={{ maximumFractionDigits: 1 }}
+          placeholder="1,0…"
+          value={values.stockBufferMultiplier}
+          onValueChange={(next) =>
+            onFieldChange('stockBufferMultiplier', clampNumber(next, 1, 3, 1))
+          }
+        />
       </div>
       {values.actionType === 'promo_suggest' && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field>
-            <FieldLabel htmlFor="wf-disc">Maks diskon (%)</FieldLabel>
-            <Input
-              id="wf-disc"
-              name="maxDiscountPercent"
-              type="number"
-              min={1}
-              max={50}
-              autoComplete="off"
-              placeholder="10…"
-              value={values.maxDiscountPercent}
-              onChange={(e) =>
-                onFieldChange('maxDiscountPercent', clampNumber(e.target.value, 1, 50, 10))
-              }
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="wf-days">Durasi promo (hari)</FieldLabel>
-            <Input
-              id="wf-days"
-              name="promoDurationDays"
-              type="number"
-              min={1}
-              max={30}
-              autoComplete="off"
-              placeholder="7…"
-              value={values.promoDurationDays}
-              onChange={(e) =>
-                onFieldChange('promoDurationDays', clampNumber(e.target.value, 1, 30, 7))
-              }
-            />
-          </Field>
+        <div className="flex flex-col gap-3">
+          <NumberStepperField
+            id="wf-disc"
+            name="maxDiscountPercent"
+            label="Maks diskon (%)"
+            min={1}
+            max={50}
+            placeholder="10…"
+            value={values.maxDiscountPercent}
+            onValueChange={(next) =>
+              onFieldChange('maxDiscountPercent', clampNumber(next, 1, 50, 10))
+            }
+          />
+          <NumberStepperField
+            id="wf-days"
+            name="promoDurationDays"
+            label="Durasi promo (hari)"
+            min={1}
+            max={30}
+            placeholder="7…"
+            value={values.promoDurationDays}
+            onValueChange={(next) =>
+              onFieldChange('promoDurationDays', clampNumber(next, 1, 30, 7))
+            }
+          />
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-3">
         <Field>
           <FieldLabel htmlFor="wf-quiet-start">Jam tenang mulai</FieldLabel>
           <Input

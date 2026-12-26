@@ -74,7 +74,7 @@ function FollowupSuggestions({
             variant="outline"
             disabled={disabled}
             onClick={() => onPick(item)}
-            className="h-auto min-h-9 rounded-full px-3 py-1.5 text-left text-xs font-medium whitespace-normal active:scale-[0.98] active:duration-75"
+            className="h-auto min-h-9 max-w-full shrink justify-start rounded-full px-3 py-1.5 text-left text-xs font-medium whitespace-normal"
           >
             <ArrowBendDownRightIcon weight="duotone" aria-hidden="true" className="shrink-0" />
             <span>{item}</span>
@@ -87,7 +87,6 @@ function FollowupSuggestions({
 
 export function ChatMessageRow({
   msg,
-  threadId,
   canApprove,
   canManageWorkflows,
   sending,
@@ -98,7 +97,6 @@ export function ChatMessageRow({
   onWorkflowDismiss
 }: {
   msg: ChatMessage
-  threadId: string | null
   canApprove: boolean
   canManageWorkflows: boolean
   sending: boolean
@@ -113,7 +111,10 @@ export function ChatMessageRow({
   return (
     <MessageScrollerItem messageId={msg.id} scrollAnchor={isUser}>
       <div className="flex flex-col gap-2">
-        <Message align={isUser ? 'end' : 'start'} className="chat-surface-enter">
+        <Message
+          align={isUser ? 'end' : 'start'}
+          className={isUser ? undefined : 'chat-surface-enter'}
+        >
           {!isUser && (
             <MessageAvatar>
               <Avatar className="size-8">
@@ -166,11 +167,7 @@ export function ChatMessageRow({
         </Message>
         {!isUser && msg.proposal && (
           <div className="pl-10">
-            <ChatProposalAlert
-              proposal={msg.proposal}
-              threadId={threadId}
-              canApprove={canApprove}
-            />
+            <ChatProposalAlert proposal={msg.proposal} canApprove={canApprove} />
           </div>
         )}
         {!isUser && suggestedWorkflow && canManageWorkflows && (

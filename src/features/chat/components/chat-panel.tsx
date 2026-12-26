@@ -1,12 +1,17 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import { useChatPanelController } from '../hooks/use-chat-panel-controller'
+import { isStopRequest, useMenuAlternatives } from '../hooks/use-menu-alternatives'
 import { ChatComposer } from './chat-composer'
 import { ChatMessageList } from './chat-message-list'
 import { ChatPanelHeader } from './chat-panel-header'
 import { ChatWorkflowsTab } from './chat-workflows-tab'
+import type { ChatMessage } from '../types'
+
+const NO_MESSAGES: readonly ChatMessage[] = []
 
 function ChatModeTabs({
   tab,
@@ -51,6 +56,16 @@ export function ChatPanel({
 }) {
   const canReadWorkflows = hasPermission(permissions, 'ai:read')
   const ctrl = useChatPanelController(workspaceId, pinned, onClose)
+  const alternatives = useMenuAlternatives({
+    threadId: ctrl.activeThreadId,
+    messages: ctrl.messagesQuery.data ?? NO_MESSAGES,
+    sending: ctrl.sendMutation.isPending,
+    send: (text) => void ctrl.handleSend(text, { keepDraft: true })
+  })
+  const handleSubmit = (text: string) => {
+    alternatives.setStopped(isStopRequest(text))
+    void ctrl.handleSend(text)
+  }
   const handleRetry = () => {
     void ctrl.threadsQuery.refetch()
     if (ctrl.activeThreadId) void ctrl.messagesQuery.refetch()
@@ -77,7 +92,6 @@ export function ChatPanel({
       ) : (
         <>
           <ChatMessageList
-            threadId={ctrl.activeThreadId}
             messages={ctrl.messagesQuery.data ?? []}
             loading={
               ctrl.threadsQuery.isPending ||
@@ -89,11 +103,21 @@ export function ChatPanel({
             userName={userName}
             permissions={permissions}
             sending={ctrl.sendMutation.isPending}
-            onPickPrompt={(prompt) => void ctrl.handleSend(prompt)}
+            onPickPrompt={handleSubmit}
             onRetry={handleRetry}
             onWorkflowConfirmed={() => ctrl.setSuggestedWorkflow(null)}
             onWorkflowDismiss={() => ctrl.setSuggestedWorkflow(null)}
           />
+          {alternatives.canStop && (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2">
+              <span className="text-xs text-muted-foreground">
+                Kalau ditolak, asisten mencari menu lain.
+              </span>
+              <Button type="button" variant="outline" onClick={() => alternatives.setStopped(true)}>
+                Cukup
+              </Button>
+            </div>
+          )}
           <ChatComposer
             inputRef={ctrl.inputRef}
             draft={ctrl.draft}
@@ -106,7 +130,7 @@ export function ChatPanel({
               ctrl.setAttachments((prev) => prev.filter((item) => item.id !== id))
             }
             onAttachmentError={ctrl.setSendError}
-            onSubmit={() => void ctrl.handleSend(ctrl.draft)}
+            onSubmit={() => handleSubmit(ctrl.draft)}
             onDismissError={() => ctrl.setSendError(null)}
           />
         </>

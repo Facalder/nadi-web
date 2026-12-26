@@ -3,7 +3,8 @@ import { ConflictError, NotFoundError } from '@/server/api/errors'
 import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { buildChatActionArtifacts, askWithLocalData } from './chat-actions'
+import { parseJsonObjectSafe } from '@/server/modules/hitl/hitl-analyzer'
+import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
 import { loadChatStoreContext } from './chat-context'
 import {
   findOwnedChatThread,
@@ -39,6 +40,10 @@ function parseJsonArray<T>(raw: string): T[] {
   } catch {
     return []
   }
+}
+
+function parsePayload(raw: string | null | undefined): Record<string, unknown> {
+  return (raw ? parseJsonObjectSafe(raw) : null) ?? {}
 }
 
 function mapThread(row: {
@@ -89,7 +94,8 @@ export async function getThreadMessages(
             status: row.proposalStatus,
             title: row.proposalTitle,
             rationaleSummary: row.proposalRationale ?? '',
-            estimatedImpactIdr: row.proposalImpactIdr ?? 0
+            estimatedImpactIdr: row.proposalImpactIdr ?? 0,
+            proposedPayload: parsePayload(row.proposalPayloadJson)
           }
         : null,
     workflowId: row.workflowId,
@@ -120,7 +126,8 @@ function buildSendChatResult(params: {
         status: 'pending_approval' as const,
         title: params.artifacts.proposal.title,
         rationaleSummary: params.artifacts.proposal.rationaleSummary,
-        estimatedImpactIdr: params.artifacts.proposal.estimatedImpactIdr
+        estimatedImpactIdr: params.artifacts.proposal.estimatedImpactIdr,
+        proposedPayload: params.artifacts.proposal.proposedPayload as Record<string, unknown>
       }
     : null
   return {
@@ -154,6 +161,24 @@ function buildSendChatResult(params: {
     },
     suggestedWorkflow: params.artifacts.suggestedWorkflow ?? null
   }
+}
+
+async function reusePendingProposal(
+  db: ReturnType<typeof requireDb>,
+  workspaceId: string,
+  artifacts: ReturnType<typeof buildChatActionArtifacts>
+) {
+  if (!artifacts.proposal) return null
+  const pending = await findPendingProposalByDedupe(db, workspaceId, artifacts.proposal.dedupeKey)
+  if (!pending) return null
+  const { proposedPayloadJson, ...saved } = pending
+  artifacts.proposal = {
+    ...artifacts.proposal,
+    ...saved,
+    proposedPayload: parsePayload(proposedPayloadJson)
+  }
+  artifacts.extraNote = 'Saran yang sama masih menunggu persetujuanmu, jadi tidak saya buat ulang.'
+  return pending
 }
 
 export async function sendChatMessage(
@@ -202,25 +227,20 @@ export async function sendChatMessage(
     attachments.length > 0
       ? `${cleanMessage}\n\n[Lampiran: ${attachments.map((item) => item.name).join(', ')}]`
       : cleanMessage
-  const traces: ChatTraceStep[] = [{ title: `Memeriksa data ${ctx.workspaceName}`, status: 'done' }]
-  const { resolved, leadNote } = await askWithLocalData(
-    actor,
+  const resolved = await resolveAssistantReply(
+    cleanMessage,
     workspace.roleName,
     ctx,
     bindings,
-    { cleanMessage, recentConversation, attachments },
-    deps
+    deps,
+    recentConversation,
+    attachments
   )
-  traces.push(...resolved.traces)
+  const traces: ChatTraceStep[] = resolved.inScope
+    ? [{ title: `Memeriksa data ${ctx.workspaceName}`, status: 'done' }, ...resolved.traces]
+    : []
   const artifacts = buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
-  const pending = artifacts.proposal
-    ? await findPendingProposalByDedupe(db, workspace.workspaceId, artifacts.proposal.dedupeKey)
-    : null
-  if (pending && artifacts.proposal) {
-    artifacts.proposal = { ...artifacts.proposal, ...pending }
-    artifacts.extraNote =
-      'Saran yang sama masih menunggu persetujuanmu, jadi tidak saya buat ulang.'
-  }
+  const pending = await reusePendingProposal(db, workspace.workspaceId, artifacts)
   if (artifacts.proposal) {
     traces.push({ title: `Menyiapkan saran: ${artifacts.proposal.title}`, status: 'done' })
   }
@@ -231,8 +251,10 @@ export async function sendChatMessage(
     })
   }
   const approvalNote = artifacts.proposal && !pending ? AWAITING_APPROVAL_NOTE : null
-  const notes = [resolved.actionNote, leadNote, artifacts.extraNote, approvalNote]
-  const finalReply = [resolved.reply, ...notes].filter(Boolean).join('\n\n')
+  const notes = resolved.inScope ? [resolved.actionNote, artifacts.extraNote, approvalNote] : []
+  const finalReply = [artifacts.replyOverride ?? resolved.reply, ...notes]
+    .filter(Boolean)
+    .join('\n\n')
 
   const userMessageId = crypto.randomUUID()
   const assistantMessageId = crypto.randomUUID()

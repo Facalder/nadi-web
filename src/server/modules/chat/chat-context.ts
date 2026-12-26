@@ -7,7 +7,12 @@ import type { BusinessType } from '@/shared/enums'
 import { formatBusinessType, type PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
 
-import { loadModuleSummaries, loadRevenueTotals, loadTopSellerIds } from './chat-context-queries'
+import {
+  loadModuleSummaries,
+  loadRejectedMenus,
+  loadRevenueTotals,
+  loadTopSellerIds
+} from './chat-context-queries'
 
 export { buildDeterministicChatReply } from './chat-fallback'
 
@@ -43,9 +48,36 @@ export type ChatStoreContext = {
   upcomingEvents: Array<{ eventDate: string; title: string }>
   pendingProposals: Array<{ title: string; dedupeKey: string; actionType: string }>
   activePromos: Array<{ name: string; discountValue: number; promoType: string }>
+  rejectedMenus: string[]
   revenueTodayIdr: number | null
   revenue7dIdr: number | null
   hasOpenShift: boolean | null
+}
+
+async function loadSalesContext(
+  db: AppDatabase,
+  workspaceId: string,
+  timezone: string,
+  canSales: boolean,
+  now: Date
+) {
+  if (!canSales) return { revenueTodayIdr: null, revenue7dIdr: null, topSellerIds: [] }
+  const totals = await loadRevenueTotals(db, workspaceId, timezone, now)
+  const topSellerIds = await loadTopSellerIds(db, workspaceId, timezone, now)
+  return { ...totals, topSellerIds }
+}
+
+function loadWorkspaceProfile(db: AppDatabase, workspaceId: string) {
+  return db
+    .select({
+      name: workspaces.name,
+      businessType: workspaces.businessType,
+      businessTypeLabel: workspaces.businessTypeLabel,
+      timezone: workspaces.timezone
+    })
+    .from(workspaces)
+    .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)))
+    .limit(1)
 }
 
 export async function loadChatStoreContext(
@@ -63,16 +95,7 @@ export async function loadChatStoreContext(
 
   const [wsRows, productRows, supplierRows, promoRows, shiftRows, moduleSummaries] =
     await Promise.all([
-      db
-        .select({
-          name: workspaces.name,
-          businessType: workspaces.businessType,
-          businessTypeLabel: workspaces.businessTypeLabel,
-          timezone: workspaces.timezone
-        })
-        .from(workspaces)
-        .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)))
-        .limit(1),
+      loadWorkspaceProfile(db, workspaceId),
       canProducts
         ? db
             .select({
@@ -143,15 +166,18 @@ export async function loadChatStoreContext(
     ])
 
   const ws = wsRows[0]
-  const sales = canSales
-    ? await loadRevenueTotals(db, workspaceId, ws?.timezone ?? 'Asia/Jakarta', now)
-    : { revenueTodayIdr: null, revenue7dIdr: null }
-  const topSellerIds = canSales
-    ? await loadTopSellerIds(db, workspaceId, ws?.timezone ?? 'Asia/Jakarta', now)
-    : []
+  const sales = await loadSalesContext(
+    db,
+    workspaceId,
+    ws?.timezone ?? 'Asia/Jakarta',
+    canSales,
+    now
+  )
   const businessType = ws?.businessType ?? 'coffee_shop'
   const businessTypeLabel = ws?.businessTypeLabel ?? null
+  const rejectedMenus = await loadRejectedMenus(db, workspaceId, now)
   return {
+    rejectedMenus,
     workspaceName: ws?.name ?? 'Tokomu',
     businessType,
     businessTypeLabel,
@@ -159,7 +185,6 @@ export async function loadChatStoreContext(
     roleName,
     permissions,
     products: productRows,
-    topSellerIds,
     suppliers: supplierRows,
     supplierNames: supplierRows.map((row) => row.name),
     ...moduleSummaries,

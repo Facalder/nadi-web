@@ -23,11 +23,7 @@ export function ChatSheet({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="w-full gap-0 bg-background p-0 sm:max-w-md"
-      >
+      <SheetContent side="right" showCloseButton={false} className="gap-0 p-0">
         <SheetTitle className="sr-only">Asisten Toko</SheetTitle>
         <ChatPanel
           workspaceId={workspaceId}

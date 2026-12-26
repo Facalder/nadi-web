@@ -1,6 +1,15 @@
 'use client'
 
 import { Fragment, type ReactNode } from 'react'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table'
+import { parseMessageBlocks, type MessageBlock } from './message-blocks'
 
 function renderInlineBold(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g)
@@ -16,40 +25,58 @@ function renderInlineBold(text: string): ReactNode[] {
   })
 }
 
-export function FluidMessageText({ text }: { text: string }) {
-  const lines = text.split('\n')
-  const blocks: ReactNode[] = []
-  let listItems: string[] = []
+function MessageTable({ header, rows }: { header: string[]; rows: string[][] }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {header.map((cell, idx) => (
+            <TableHead key={idx} resizable={false} className="h-9 px-2.5 text-xs">
+              {renderInlineBold(cell)}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row, rowIndex) => (
+          <TableRow key={rowIndex}>
+            {header.map((_, cellIndex) => (
+              <TableCell key={cellIndex} className="px-2.5 py-2 text-xs whitespace-normal">
+                {renderInlineBold(row[cellIndex] ?? '')}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
 
-  const flushList = (key: string) => {
-    if (listItems.length === 0) return
-    blocks.push(
-      <ul key={key} className="list-disc space-y-1 pl-4">
-        {listItems.map((item, idx) => (
+function renderBlock(block: MessageBlock, key: number): ReactNode {
+  if (block.kind === 'table') {
+    return <MessageTable key={key} header={block.header} rows={block.rows} />
+  }
+  if (block.kind === 'list') {
+    const List = block.ordered ? 'ol' : 'ul'
+    return (
+      <List key={key} className={`space-y-1 pl-4 ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
+        {block.items.map((item, idx) => (
           <li key={idx}>{renderInlineBold(item)}</li>
         ))}
-      </ul>
+      </List>
     )
-    listItems = []
   }
+  return (
+    <p key={key} className="leading-relaxed">
+      {renderInlineBold(block.text)}
+    </p>
+  )
+}
 
-  lines.forEach((line, idx) => {
-    const bulletMatch = line.match(/^\s*[-•]\s+(.+)$/)
-    if (bulletMatch) {
-      listItems.push(bulletMatch[1])
-      return
-    }
-    flushList(`list-${idx}`)
-    if (line.trim().length === 0) {
-      return
-    }
-    blocks.push(
-      <p key={`p-${idx}`} className="leading-relaxed">
-        {renderInlineBold(line)}
-      </p>
-    )
-  })
-  flushList('list-end')
-
-  return <div className="space-y-1.5 break-words">{blocks}</div>
+export function FluidMessageText({ text }: { text: string }) {
+  return (
+    <div className="min-w-0 space-y-1.5 break-words">
+      {parseMessageBlocks(text).map(renderBlock)}
+    </div>
+  )
 }

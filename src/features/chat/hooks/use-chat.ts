@@ -1,7 +1,8 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { broadcastNotificationSync } from '@/lib/api-feedback'
+import { invalidateAfterDecision } from '@/lib/proposal-invalidation'
 import { toast } from '@/lib/toast'
 import {
   createChatWorkflowApi,
@@ -15,7 +16,7 @@ import {
   toggleChatWorkflowApi,
   updateChatWorkflowApi
 } from '../api/chat.api'
-import type { UpdateWorkflowPayload } from '../types'
+import type { ChatMessage, ChatThread, SendChatResponse, UpdateWorkflowPayload } from '../types'
 
 export const chatQueryKeys = {
   all: ['chat'] as const,
@@ -53,46 +54,44 @@ export function useChatWorkflowsQuery(enabled: boolean) {
   })
 }
 
+function writeChatTurn(queryClient: QueryClient, result: SendChatResponse): void {
+  queryClient.setQueryData<ChatThread[]>(chatQueryKeys.threads(), (previous) => [
+    result.thread,
+    ...(previous ?? []).filter((thread) => thread.id !== result.thread.id)
+  ])
+  const added = [result.userMessage, result.assistantMessage]
+  queryClient.setQueryData<ChatMessage[]>(chatQueryKeys.messages(result.thread.id), (previous) => [
+    ...(previous ?? []).filter((message) => !added.some((item) => item.id === message.id)),
+    ...added
+  ])
+}
+
 export function useSendChatMessageMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: sendChatMessageApi,
     meta: SUPPRESS,
-    onSuccess: async (result) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatQueryKeys.threads() }),
-        queryClient.invalidateQueries({ queryKey: chatQueryKeys.messages(result.thread.id) }),
-        queryClient.invalidateQueries({ queryKey: chatQueryKeys.workflows() }),
-        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
-        queryClient.invalidateQueries({ queryKey: ['overview'] })
-      ])
+    onSuccess: (result) => {
+      writeChatTurn(queryClient, result)
+      if (!result.assistantMessage.proposal) return
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+      void queryClient.invalidateQueries({ queryKey: ['overview'] })
     }
   })
 }
 
-export function useDecideChatProposalMutation(threadId: string | null) {
+export function useDecideChatProposalMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: decideChatProposalApi,
-    onSuccess: async (_data, vars) => {
+    onSuccess: (_data, vars) => {
       toast.success(
         vars.decision === 'approve' ? 'Saran disetujui dan dijalankan.' : 'Saran ditolak.'
       )
+    },
+    onSettled: (data) => {
       broadcastNotificationSync()
-      await Promise.all([
-        ...(threadId
-          ? [queryClient.invalidateQueries({ queryKey: chatQueryKeys.messages(threadId) })]
-          : []),
-        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-        queryClient.invalidateQueries({ queryKey: ['overview'] }),
-        queryClient.invalidateQueries({ queryKey: ['catalog'] }),
-        queryClient.invalidateQueries({ queryKey: ['pos'] }),
-        queryClient.invalidateQueries({ queryKey: ['customers'] }),
-        queryClient.invalidateQueries({ queryKey: ['finance'] }),
-        queryClient.invalidateQueries({ queryKey: ['team'] }),
-        queryClient.invalidateQueries({ queryKey: ['planning'] })
-      ])
+      return invalidateAfterDecision(queryClient, data?.actionType)
     }
   })
 }

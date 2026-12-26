@@ -133,7 +133,7 @@ export function ChatComposer({
     <form
       method="POST"
       noValidate
-      className="shrink-0 space-y-2 border-t border-border bg-background/80 p-3"
+      className="shrink-0 space-y-2 border-t border-border bg-background/80 p-3 inset-shadow-ui-surface"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()

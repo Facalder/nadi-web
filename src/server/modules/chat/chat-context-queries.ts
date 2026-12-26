@@ -13,6 +13,8 @@ import {
 import { addDaysToDateKey } from '@/shared/calendar-dates'
 import { hasPermission, type Permission } from '@/shared/permissions'
 
+const REJECTED_MENU_WINDOW_MS = 7 * 86_400_000
+
 export async function loadRevenueTotals(
   db: AppDatabase,
   workspaceId: string,
@@ -151,4 +153,25 @@ export async function loadTopSellerIds(
     .orderBy(desc(sum(dailySalesRollups.unitsSold)))
     .limit(10)
   return rows.map((row) => row.productId)
+}
+
+export async function loadRejectedMenus(
+  db: AppDatabase,
+  workspaceId: string,
+  now: Date
+): Promise<string[]> {
+  const rows = await db
+    .select({ title: aiActionProposals.title })
+    .from(aiActionProposals)
+    .where(
+      and(
+        eq(aiActionProposals.workspaceId, workspaceId),
+        eq(aiActionProposals.status, 'rejected'),
+        eq(aiActionProposals.actionType, 'starter_data_seed'),
+        gte(aiActionProposals.decidedAt, new Date(now.getTime() - REJECTED_MENU_WINDOW_MS))
+      )
+    )
+    .orderBy(desc(aiActionProposals.decidedAt))
+    .limit(10)
+  return rows.map((row) => row.title).filter((title) => !title.startsWith('Lengkapi resep:'))
 }
