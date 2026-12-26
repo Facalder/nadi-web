@@ -1,4 +1,3 @@
-import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -42,13 +41,13 @@ export function OnboardingShell({
 }: OnboardingShellProps) {
   const percent = Math.round((step / totalSteps) * 100)
   const exitClassName =
-    'inline-flex size-10 items-center justify-center rounded-lg text-foreground transition-[color,background-color,transform,opacity] duration-150 hover:bg-accent active:duration-75 active:scale-[0.95] active:opacity-75'
+    'inline-flex size-10 items-center justify-center rounded-lg text-foreground transition-[color,background-color,box-shadow,transform,opacity] duration-150 hover:bg-accent hover:inset-shadow-btn-surface active:duration-75 active:scale-[0.95] active:inset-shadow-btn-surface-active active:opacity-75'
 
   return (
     <div className="flex min-h-dvh w-full flex-col bg-background">
       <header
         data-slot="app-header"
-        className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/85 px-5 backdrop-blur-xl sm:px-8"
+        className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/85 px-5 inset-shadow-ui-surface backdrop-blur-xl sm:px-8"
       >
         {onExitRequest ? (
           <Button
@@ -56,7 +55,7 @@ export function OnboardingShell({
             type="button"
             onClick={onExitRequest}
             aria-label="Kembali ke beranda"
-            className="h-auto px-0 hover:bg-transparent inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
+            className="px-1"
           >
             <NadiLogo />
           </Button>
@@ -82,10 +81,10 @@ export function OnboardingShell({
         {onExitRequest ? (
           <Button
             variant="ghost"
+            size="icon"
             type="button"
             onClick={onExitRequest}
             aria-label="Keluar dari penyiapan"
-            className={cn('h-auto px-0 hover:bg-transparent', exitClassName)}
           >
             <CloseIcon />
           </Button>
@@ -115,7 +114,7 @@ export function OnboardingShell({
       {footer && (
         <div
           data-slot="app-footer"
-          className="sticky bottom-0 z-20 border-t border-border bg-background/85 backdrop-blur-xl"
+          className="sticky bottom-0 z-20 border-t border-border bg-background/85 inset-shadow-ui-surface backdrop-blur-xl"
         >
           <div className="mx-auto w-full max-w-2xl px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-0">
             {footer}

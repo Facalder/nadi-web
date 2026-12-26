@@ -18,11 +18,11 @@ const InputOTPStyleContext = React.createContext<InputOTPStyleContextValue>({
 })
 
 const otpSlotVariants = cva(
-  'relative flex items-center justify-center bg-[var(--control-bg)] font-mono font-semibold text-foreground tabular-nums lining-nums transition-[color,box-shadow,border-color,background-color] duration-150 ease-[var(--ease-spring)] outline-none select-none data-[filled=true]:border-foreground/25 group-data-[invalid=true]/field:border-destructive/75 group-data-[invalid=true]/otp:border-destructive/75 aria-invalid:border-destructive data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 group-data-[invalid=true]/field:data-[active=true]:border-destructive group-data-[invalid=true]/field:data-[active=true]:ring-destructive/20 group-data-[invalid=true]/otp:data-[active=true]:border-destructive group-data-[invalid=true]/otp:data-[active=true]:ring-destructive/20 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:group-data-[invalid=true]/field:data-[active=true]:ring-destructive/40 dark:group-data-[invalid=true]/otp:data-[active=true]:ring-destructive/40 dark:data-[active=true]:aria-invalid:ring-destructive/40',
+  'relative flex items-center justify-center bg-[var(--control-bg)] font-mono font-semibold text-foreground tabular-nums lining-nums inset-shadow-ui-input transition-[color,box-shadow,border-color,background-color] duration-150 ease-[var(--ease-spring)] outline-none select-none data-[filled=true]:border-foreground/25 group-data-[invalid=true]/field:border-destructive/75 group-data-[invalid=true]/otp:border-destructive/75 aria-invalid:border-destructive data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 group-data-[invalid=true]/field:data-[active=true]:border-destructive group-data-[invalid=true]/field:data-[active=true]:ring-destructive/20 group-data-[invalid=true]/otp:data-[active=true]:border-destructive group-data-[invalid=true]/otp:data-[active=true]:ring-destructive/20 data-[active=true]:aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:group-data-[invalid=true]/field:data-[active=true]:ring-destructive/40 dark:group-data-[invalid=true]/otp:data-[active=true]:ring-destructive/40 dark:data-[active=true]:aria-invalid:ring-destructive/40',
   {
     variants: {
       variant: {
-        separated: 'rounded-lg border border-input shadow-[0_1px_2px_rgb(0_0_0/0.03)]',
+        separated: 'rounded-lg border border-input',
         attached:
           'border-y border-r border-input first:rounded-l-lg first:border-l last:rounded-r-lg'
       },

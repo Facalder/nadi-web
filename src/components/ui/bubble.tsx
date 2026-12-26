@@ -20,19 +20,19 @@ const bubbleVariants = cva(
     variants: {
       variant: {
         default:
-          '*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80',
+          '*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground *:data-[slot=bubble-content]:inset-shadow-btn-default [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80',
         secondary:
-          '*:data-[slot=bubble-content]:bg-secondary *:data-[slot=bubble-content]:text-secondary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
+          '*:data-[slot=bubble-content]:bg-secondary *:data-[slot=bubble-content]:text-secondary-foreground *:data-[slot=bubble-content]:inset-shadow-ui-surface [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
         muted:
-          '*:data-[slot=bubble-content]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)]',
+          '*:data-[slot=bubble-content]:bg-muted *:data-[slot=bubble-content]:inset-shadow-ui-surface [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)]',
         tinted:
-          '*:data-[slot=bubble-content]:bg-primary/[0.08] *:data-[slot=bubble-content]:text-foreground dark:*:data-[slot=bubble-content]:bg-primary/20 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/[0.12] dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/28',
+          '*:data-[slot=bubble-content]:bg-primary/[0.08] *:data-[slot=bubble-content]:text-foreground *:data-[slot=bubble-content]:inset-shadow-ui-surface dark:*:data-[slot=bubble-content]:bg-primary/20 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/[0.12] dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/28',
         outline:
-          '*:data-[slot=bubble-content]:border-border *:data-[slot=bubble-content]:bg-popover *:data-[slot=bubble-content]:shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:*:data-[slot=bubble-content]:shadow-none [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground',
+          '*:data-[slot=bubble-content]:border-border *:data-[slot=bubble-content]:bg-popover *:data-[slot=bubble-content]:inset-shadow-ui-surface [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground',
         ghost:
           'border-none *:data-[slot=bubble-content]:rounded-none *:data-[slot=bubble-content]:bg-transparent *:data-[slot=bubble-content]:p-0 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted/50',
         destructive:
-          '*:data-[slot=bubble-content]:bg-destructive/10 *:data-[slot=bubble-content]:text-destructive dark:*:data-[slot=bubble-content]:bg-destructive/20 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/20 dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/30'
+          '*:data-[slot=bubble-content]:bg-destructive/10 *:data-[slot=bubble-content]:text-destructive *:data-[slot=bubble-content]:inset-shadow-btn-destructive dark:*:data-[slot=bubble-content]:bg-destructive/20 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/20 dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/30'
       }
     },
     defaultVariants: {
@@ -81,7 +81,7 @@ function BubbleContent({ className, render, ...props }: useRender.ComponentProps
 }
 
 const bubbleReactionsVariants = cva(
-  'absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-sm ring-2 ring-background has-[button]:p-0',
+  'absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-sm inset-shadow-btn-surface ring-2 ring-background has-[button]:p-0',
   {
     variants: {
       side: {

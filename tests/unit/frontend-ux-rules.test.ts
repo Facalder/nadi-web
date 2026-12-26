@@ -68,6 +68,12 @@ describe('shadcn component rules', () => {
     expect(shadcnRules('<div className="border border-border bg-card" />')).toEqual([
       'ui-use-shadcn-surface'
     ])
+    expect(shadcnRules('<li className="rounded-xl border border-border bg-popover" />')).toEqual([
+      'ui-use-shadcn-surface'
+    ])
+    expect(
+      shadcnRules('<div className="rounded-xl border border-dashed border-border bg-card" />')
+    ).toEqual(['ui-use-shadcn-surface'])
   })
 
   it('accepts shadcn components and exempts primitives and email templates', () => {

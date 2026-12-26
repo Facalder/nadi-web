@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 @import './color.css';
 @import './typography.css';
+@import './table-sticky.css';
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -40,6 +41,15 @@
   }
   100% {
     background-color: transparent;
+  }
+}
+
+@keyframes table-sticky-flash {
+  0% {
+    background-color: color-mix(in oklab, var(--primary) 10%, var(--popover));
+  }
+  100% {
+    background-color: var(--popover);
   }
 }
 
@@ -310,7 +320,8 @@
     scale: none !important;
   }
 
-  [data-slot='table-body'][data-animate='true'] > [data-slot='table-row'] {
+  [data-slot='table-body'][data-animate='true'] > [data-slot='table-row'],
+  [data-slot='table-body'][data-animate='true'] > [data-slot='table-row'][data-flash='true'] {
     animation: none;
   }
 
@@ -388,9 +399,13 @@
 }
 
 [data-slot='table-body'][data-animate='true'] > [data-slot='table-row'] {
+  animation: table-row-enter 280ms var(--ease-fluid) backwards;
+}
+
+[data-slot='table-body'][data-animate='true'] > [data-slot='table-row'][data-flash='true'] {
   animation:
-    table-row-enter 280ms var(--ease-fluid) both,
-    table-row-flash 700ms var(--ease-spring) both;
+    table-row-enter 280ms var(--ease-fluid) backwards,
+    table-row-flash 700ms var(--ease-spring);
 }
 
 [data-slot='table-body'][data-animate='true'] > [data-slot='table-row']:nth-child(2) {
@@ -442,6 +457,10 @@
 
 .route-enter {
   animation: route-enter var(--duration-normal) var(--ease-fluid);
+}
+
+.loading-appear {
+  animation: route-enter var(--duration-fast) var(--ease-fluid) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

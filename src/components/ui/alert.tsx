@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 
 const alertVariants = cva(
-  "group/alert relative grid w-full grid-cols-[1fr] overflow-hidden rounded-xl border text-left text-sm text-foreground has-[>svg]:grid-cols-[auto_1fr] *:[svg]:col-start-1 *:[svg]:row-span-2 *:[svg]:row-start-1 *:[svg]:mt-4 *:[svg]:ml-4 *:[svg]:self-start *:[svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border text-left text-sm text-foreground inset-shadow-ui-surface has-[>svg]:grid-cols-[auto_minmax(0,1fr)] *:[svg]:col-start-1 *:[svg]:row-span-2 *:[svg]:row-start-1 *:[svg]:mt-4 *:[svg]:ml-4 *:[svg]:self-start *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -14,7 +14,7 @@ const alertVariants = cva(
         warning:
           'border-amber-500/30 bg-amber-500/[0.06] *:data-[slot=alert-title]:text-amber-800 *:[svg]:text-amber-600 dark:border-amber-400/25 dark:bg-amber-400/10 dark:*:data-[slot=alert-title]:text-amber-300 dark:*:[svg]:text-amber-400',
         destructive:
-          'border-destructive/25 bg-destructive/[0.05] *:data-[slot=alert-title]:text-destructive *:[svg]:text-destructive dark:border-destructive/30 dark:bg-destructive/10 dark:*:data-[slot=alert-title]:text-destructive dark:*:[svg]:text-destructive'
+          'border-destructive/25 bg-destructive/[0.05] inset-shadow-btn-destructive *:data-[slot=alert-title]:text-destructive *:[svg]:text-destructive dark:border-destructive/30 dark:bg-destructive/10 dark:*:data-[slot=alert-title]:text-destructive dark:*:[svg]:text-destructive'
       }
     },
     defaultVariants: {
@@ -70,7 +70,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-action"
       className={cn(
-        'col-span-full flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-background/65 px-4 py-2.5 group-data-[variant=destructive]/alert:border-destructive/15 group-data-[variant=info]/alert:border-primary/15 group-data-[variant=success]/alert:border-emerald-500/20 group-data-[variant=warning]/alert:border-amber-500/20 dark:bg-black/15',
+        'col-span-full flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-background/65 px-4 py-2.5 inset-shadow-ui-surface group-data-[variant=destructive]/alert:border-destructive/15 group-data-[variant=info]/alert:border-primary/15 group-data-[variant=success]/alert:border-emerald-500/20 group-data-[variant=warning]/alert:border-amber-500/20 dark:bg-black/15',
         className
       )}
       {...props}

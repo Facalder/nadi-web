@@ -11,7 +11,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border bg-card bg-clip-padding pt-(--card-spacing) pb-(--card-spacing) text-sm text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.02)] [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3.5)] dark:shadow-none [&>form]:flex [&>form]:flex-col [&>form]:gap-(--card-spacing) *:[img:first-child]:rounded-t-[calc(var(--radius-xl)-1px)] *:[img:last-child]:rounded-b-[calc(var(--radius-xl)-1px)]',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl border border-border bg-card bg-clip-padding pt-(--card-spacing) pb-(--card-spacing) text-sm text-card-foreground inset-shadow-ui-surface [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3.5)] [&>form]:flex [&>form]:flex-col [&>form]:gap-(--card-spacing) *:[img:first-child]:rounded-t-[calc(var(--radius-xl)-1px)] *:[img:last-child]:rounded-b-[calc(var(--radius-xl)-1px)]',
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-footer"
       className={cn(
-        'flex items-center rounded-b-[calc(var(--radius-xl)-1px)] border-t border-border bg-[var(--surface-footer)] px-(--card-spacing) py-3',
+        'flex items-center rounded-b-[calc(var(--radius-xl)-1px)] border-t border-border bg-[var(--surface-footer)] px-(--card-spacing) py-3 inset-shadow-ui-surface',
         className
       )}
       {...props}

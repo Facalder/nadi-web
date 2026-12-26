@@ -50,7 +50,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 scroll-pb-32 flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover/90 bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-white/50 ring-inset transition-[opacity,scale,transform] duration-300 ease-[var(--ease-fluid)] outline-none supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] sm:max-w-md dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:ring-white/10',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 scroll-pb-32 flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-sm text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-300 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] sm:max-w-md dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:ring-1 dark:ring-white/10 dark:ring-inset dark:supports-backdrop-filter:backdrop-blur-xl dark:supports-backdrop-filter:backdrop-saturate-150',
           className
         )}
         {...props}
@@ -94,7 +94,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        'sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-popover bg-linear-to-b from-[var(--surface-footer)] to-[var(--surface-footer)] px-5 py-3.5 sm:flex-row sm:justify-end',
+        'sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-popover bg-linear-to-b from-[var(--surface-footer)] to-[var(--surface-footer)] px-5 py-3.5 inset-shadow-ui-surface sm:flex-row sm:justify-end',
         className
       )}
       {...props}

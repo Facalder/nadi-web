@@ -54,7 +54,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: 'cn-toast'
+          toast: 'cn-toast inset-shadow-ui-overlay'
         }
       }}
       {...props}

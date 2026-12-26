@@ -91,8 +91,8 @@ export function FormSheetFrame({
 
   return (
     <Sheet open={open} onOpenChange={requestOpenChange}>
-      <SheetContent side="right" className={size === 'lg' ? 'sm:max-w-lg' : 'sm:max-w-md'}>
-        <SheetHeader className="border-b border-border">
+      <SheetContent side="right" size={size}>
+        <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>

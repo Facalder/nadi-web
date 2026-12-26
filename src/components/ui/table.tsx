@@ -3,11 +3,18 @@
 import * as React from 'react'
 import { cn } from 'cn'
 
+const RowFlashContext = React.createContext(false)
+
+const TableRowSelectionContext = React.createContext<{
+  leadingCell: React.ReactNode
+  selected?: boolean
+} | null>(null)
+
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover"
+      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface"
     >
       <table
         data-slot="table"
@@ -43,7 +50,7 @@ function TableBody({
       data-refreshing={isRefreshing ? 'true' : undefined}
       data-animate={animateRows ? 'true' : undefined}
       className={cn(
-        'transition-opacity duration-220 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 [&_tr:last-child]:border-0',
+        'transition-opacity duration-220 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 data-[refreshing=true]:delay-300 [&_tr:last-child]:border-0',
         className
       )}
       {...props}
@@ -56,7 +63,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        'border-t border-border bg-[var(--surface-footer)] font-medium [&>tr]:last:border-b-0',
+        'border-t border-border bg-[var(--surface-footer)] font-medium inset-shadow-ui-surface [&>tr]:last:border-b-0',
         className
       )}
       {...props}
@@ -64,16 +71,23 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   )
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
+function TableRow({ className, children, ...props }: React.ComponentProps<'tr'>) {
+  const flash = React.useContext(RowFlashContext)
+  const rowSelection = React.useContext(TableRowSelectionContext)
   return (
     <tr
+      data-flash={flash ? 'true' : undefined}
+      data-selected={rowSelection?.selected ? 'true' : undefined}
       data-slot="table-row"
       className={cn(
         'border-b border-border transition-colors duration-150 hover:bg-black/[0.02] has-aria-expanded:bg-black/[0.03] data-[selected=true]:bg-primary/[0.05] dark:hover:bg-white/[0.035] dark:has-aria-expanded:bg-white/[0.05]',
         className
       )}
       {...props}
-    />
+    >
+      {rowSelection?.leadingCell}
+      {children}
+    </tr>
   )
 }
 
@@ -179,7 +193,18 @@ function TableCaption({ className, ...props }: React.ComponentProps<'caption'>) 
   )
 }
 
-export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption }
+export {
+  RowFlashContext,
+  TableRowSelectionContext,
+  Table,
+  TableHeader,
+  TableBody,
+  TableFooter,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableCaption
+}
 export {
   TableToolbar,
   type TableSortOption,

@@ -14,7 +14,7 @@ const SHADCN_REPLACEMENTS: Record<string, string> = {
   progress: 'Progress'
 }
 
-const CARD_SURFACE = 'border border-border bg-card'
+const SURFACE_TAGS = new Set(['div', 'section', 'article', 'aside', 'li', 'ul', 'form'])
 const PLAIN_MONEY_TAGS = new Set([
   'Input',
   'InputGroupInput',
@@ -44,6 +44,20 @@ function isPlainMoneyField(
   )
 }
 
+function isCustomCardSurface(
+  tag: string,
+  attrs: ts.JsxAttributes,
+  sourceFile: ts.SourceFile
+): boolean {
+  if (!SURFACE_TAGS.has(tag)) return false
+  const text = attrs.getText(sourceFile)
+  return (
+    /(?:^|[\s'"`])border(?=[\s'"`])/.test(text) &&
+    /\bborder-border\b/.test(text) &&
+    /\bbg-(card|popover)\b/.test(text)
+  )
+}
+
 export function checkShadcnUsage(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
   const isExempt =
     !file.endsWith('.tsx') ||
@@ -67,7 +81,7 @@ export function checkShadcnUsage(file: string, sourceFile: ts.SourceFile): RuleV
       }
       if (replacement) {
         report(node, 'ui-use-shadcn', `Dilarang <${tag}>; gunakan ${replacement}`)
-      } else if (/^[a-z]/.test(tag) && node.attributes.getText(sourceFile).includes(CARD_SURFACE)) {
+      } else if (isCustomCardSurface(tag, node.attributes, sourceFile)) {
         report(
           node,
           'ui-use-shadcn-surface',

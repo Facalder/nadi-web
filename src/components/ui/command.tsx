@@ -11,15 +11,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
-import { MagnifyingGlassIcon, CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        'flex size-full flex-col overflow-hidden rounded-2xl bg-popover p-1.5 text-popover-foreground in-data-[slot=dialog-content]:rounded-none',
+        'flex size-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground inset-shadow-ui-surface in-data-[slot=dialog-content]:rounded-none in-data-[slot=dialog-content]:inset-shadow-none',
         className
       )}
       {...props}
@@ -43,14 +42,17 @@ function CommandDialog({
 }) {
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
-        className={cn('top-1/3 translate-y-0 overflow-hidden rounded-2xl! p-0', className)}
+        className={cn(
+          'top-[14vh] translate-y-0 overflow-hidden rounded-2xl! p-0 sm:max-w-xl',
+          className
+        )}
         showCloseButton={showCloseButton}
       >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
         {children}
       </DialogContent>
     </Dialog>
@@ -62,20 +64,23 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-9 rounded-lg border-border bg-[var(--control-bg)]">
-        <CommandPrimitive.Input
-          data-slot="command-input"
-          className={cn(
-            'w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
-            className
-          )}
-          {...props}
-        />
-        <InputGroupAddon>
-          <MagnifyingGlassIcon className="size-4 shrink-0 opacity-50" />
-        </InputGroupAddon>
-      </InputGroup>
+    <div
+      data-slot="command-input-wrapper"
+      className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-3.5 inset-shadow-ui-input"
+    >
+      <MagnifyingGlassIcon
+        weight="duotone"
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <CommandPrimitive.Input
+        data-slot="command-input"
+        className={cn(
+          'h-10 w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
+          className
+        )}
+        {...props}
+      />
     </div>
   )
 }
@@ -85,7 +90,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        'no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none',
+        'max-h-[min(24rem,56dvh)] scroll-py-2 overflow-x-hidden overflow-y-auto overscroll-contain p-2 outline-none',
         className
       )}
       {...props}
@@ -100,7 +105,7 @@ function CommandEmpty({
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className={cn('py-6 text-center text-sm', className)}
+      className={cn('px-4 py-8 text-center text-sm text-muted-foreground', className)}
       {...props}
     />
   )
@@ -114,7 +119,7 @@ function CommandGroup({
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        'overflow-hidden p-1 text-foreground **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground',
+        'overflow-hidden text-foreground not-first:mt-1.5 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:pt-1.5 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground',
         className
       )}
       {...props}
@@ -129,7 +134,7 @@ function CommandSeparator({
   return (
     <CommandPrimitive.Separator
       data-slot="command-separator"
-      className={cn('my-1 h-px bg-border/50', className)}
+      className={cn('my-1.5 h-px bg-border', className)}
       {...props}
     />
   )
@@ -144,13 +149,16 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-accent-foreground",
+        "group/command-item relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden transition-[color,background-color,box-shadow] duration-150 select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground data-selected:inset-shadow-btn-surface [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
       {children}
-      <CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
+      <CheckIcon
+        aria-hidden="true"
+        className="ml-auto hidden size-4 shrink-0 group-data-[checked=true]/command-item:inline-block"
+      />
     </CommandPrimitive.Item>
   )
 }
@@ -160,7 +168,7 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<'span'>) 
     <span
       data-slot="command-shortcut"
       className={cn(
-        'ml-auto text-xs tracking-widest text-muted-foreground group-data-selected/command-item:text-foreground',
+        'ml-auto shrink-0 text-xs font-normal tracking-normal text-muted-foreground group-data-selected/command-item:text-foreground',
         className
       )}
       {...props}

@@ -1,5 +1,44 @@
 import { formatDateId } from './format'
 
+const TWO_DIGIT_AREA_CODES = new Set(['21', '22', '24', '31', '61'])
+
+function groupLocalIndonesian(digits: string): string {
+  const isTwoDigitArea = digits.startsWith('0') && TWO_DIGIT_AREA_CODES.has(digits.slice(1, 3))
+  const firstLen = isTwoDigitArea ? 3 : 4
+  if (!digits.startsWith('0')) return digits.slice(0, 15)
+  const parts = [
+    digits.slice(0, firstLen),
+    digits.slice(firstLen, firstLen + 4),
+    digits.slice(firstLen + 4, 15)
+  ]
+  return parts.filter(Boolean).join('-')
+}
+
+function groupNationalAfter62(rest: string): string {
+  const isTwoDigitArea = !rest.startsWith('8') && TWO_DIGIT_AREA_CODES.has(rest.slice(0, 2))
+  const firstLen = isTwoDigitArea ? 2 : 3
+  const parts = [
+    rest.slice(0, firstLen),
+    rest.slice(firstLen, firstLen + 4),
+    rest.slice(firstLen + 4, 13)
+  ]
+  return parts.filter(Boolean).join('-')
+}
+
+export function formatPhoneInput(raw: string | null | undefined): string {
+  if (!raw) return ''
+  const hasPlus = raw.trimStart().startsWith('+')
+  const digits = raw.replace(/\D/g, '').slice(0, 15)
+  if (digits.length === 0) return hasPlus ? '+' : ''
+  if (digits.startsWith('62')) {
+    const prefix = hasPlus ? '+62' : '62'
+    const rest = digits.slice(2)
+    return rest ? `${prefix} ${groupNationalAfter62(rest)}` : prefix
+  }
+  if (hasPlus) return `+${digits}`
+  return groupLocalIndonesian(digits)
+}
+
 export function normalizePhoneNumber(raw: string | null | undefined): string | null {
   if (!raw) return null
   const digits = raw.replace(/\D/g, '')

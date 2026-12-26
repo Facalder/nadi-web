@@ -20,7 +20,8 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: 'gap-0.5 border border-border/70 bg-black/[0.03] dark:bg-white/[0.04]',
+        default:
+          'gap-0.5 border border-border/70 bg-black/[0.03] inset-shadow-ui-input dark:bg-white/[0.04]',
         line: 'gap-4 bg-transparent'
       }
     },
@@ -53,7 +54,7 @@ function TabsList({
           'pointer-events-none absolute top-0 left-0 z-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) transition-[translate,transform,width,height] duration-300 ease-[var(--ease-fluid)]',
           variant === 'line'
             ? 'top-auto bottom-0 h-0.5 translate-y-0 bg-primary'
-            : 'rounded-md border border-border/80 bg-background shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:border-white/[0.08] dark:bg-white/[0.09] dark:shadow-none'
+            : 'rounded-md border border-border/80 bg-background inset-shadow-btn-surface dark:border-white/[0.08] dark:bg-white/[0.09]'
         )}
       />
       {children}

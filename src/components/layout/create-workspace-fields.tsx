@@ -153,7 +153,7 @@ export function WorkspaceStarterOption({
   return (
     <Label
       htmlFor="create-ws-starter"
-      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3 transition-colors duration-150 hover:border-foreground/20 font-normal leading-snug"
+      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3 font-normal leading-snug inset-shadow-ui-surface transition-colors duration-150 hover:border-foreground/20"
     >
       <Checkbox
         id="create-ws-starter"

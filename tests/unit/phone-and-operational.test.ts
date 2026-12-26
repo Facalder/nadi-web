@@ -11,6 +11,7 @@ import {
   quickCustomerFormSchema
 } from '@/shared/catalog-schemas'
 import {
+  formatPhoneInput,
   formatQueueNumber,
   formatRelativeVisitId,
   isValidPhoneNumber,
@@ -24,6 +25,20 @@ import {
 } from '@/shared/routes'
 
 describe('phone normalization & customer disambiguation helpers', () => {
+  it('formats Indonesian phone numbers automatically while typing', () => {
+    expect(formatPhoneInput('')).toBe('')
+    expect(formatPhoneInput('+')).toBe('+')
+    expect(formatPhoneInput('081234567890')).toBe('0812-3456-7890')
+    expect(formatPhoneInput('08123')).toBe('0812-3')
+    expect(formatPhoneInput('+6281234567890')).toBe('+62 812-3456-7890')
+    expect(formatPhoneInput('6281234567890')).toBe('62 812-3456-7890')
+    expect(formatPhoneInput('0215551234')).toBe('021-5551-234')
+    expect(formatPhoneInput('+62215551234')).toBe('+62 21-5551-234')
+    expect(formatPhoneInput('0274551234')).toBe('0274-5512-34')
+    expect(formatPhoneInput('abc0812x3456')).toBe('0812-3456')
+    expect(normalizePhoneNumber(formatPhoneInput('+6281234567890'))).toBe('081234567890')
+  })
+
   it('normalizes Indonesian phone formats into a single canonical format', () => {
     expect(normalizePhoneNumber('+62 812-3456-7890')).toBe('081234567890')
     expect(normalizePhoneNumber('6281234567890')).toBe('081234567890')

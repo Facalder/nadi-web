@@ -1,16 +1,21 @@
 'use client'
 
-import type { ChangeEvent, ComponentProps } from 'react'
+import type { ChangeEvent, ComponentProps, KeyboardEvent } from 'react'
 import { useState } from 'react'
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
   InputGroupText
 } from '@/components/ui/input-group'
 import { caretAfterFormat, formatRupiahDigits, parseRupiahText } from '@/shared/rupiah-input'
+
+const DEFAULT_STEP_IDR = 1000
+const MAX_IDR = 999_999_999_999
 
 export type RupiahInputProps = Omit<
   ComponentProps<typeof InputGroupInput>,
@@ -22,6 +27,14 @@ export type RupiahInputProps = Omit<
   onValueChange: (next: number | null) => void
   autoComplete?: string
   groupSize?: 'sm' | 'default' | 'lg'
+  step?: number
+  min?: number
+  max?: number
+  showStepper?: boolean
+}
+
+function clampRupiah(next: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(next)))
 }
 
 export function RupiahInput({
@@ -31,11 +44,19 @@ export function RupiahInput({
   onValueChange,
   autoComplete = 'off',
   groupSize = 'default',
+  step = DEFAULT_STEP_IDR,
+  min = 0,
+  max = MAX_IDR,
+  showStepper = true,
+  disabled,
   className,
+  onKeyDown,
   ...props
 }: RupiahInputProps) {
   const [cleared, setCleared] = useState(false)
   const display = cleared && !value ? '' : formatRupiahDigits(value)
+  const canDecrement = !disabled && value !== null && value > min
+  const canIncrement = !disabled && (value === null || value < max)
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target
@@ -48,9 +69,28 @@ export function RupiahInput({
     onValueChange(parsed)
   }
 
+  function applyStep(delta: number) {
+    const base = value ?? min
+    const next = clampRupiah(base + delta, min, max)
+    setCleared(false)
+    onValueChange(next)
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    onKeyDown?.(event)
+    if (event.defaultPrevented || disabled || !showStepper) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const amount = event.shiftKey ? step * 10 : step
+    applyStep(event.key === 'ArrowUp' ? amount : -amount)
+  }
+
   return (
-    <InputGroup size={groupSize}>
-      <InputGroupAddon>
+    <InputGroup
+      size={groupSize}
+      className="has-[>[data-align=inline-start]]:[&>input]:pl-1 has-[>[data-align=inline-end]]:[&>input]:pr-1"
+    >
+      <InputGroupAddon className="pl-2.5 pr-0">
         <InputGroupText>Rp</InputGroupText>
       </InputGroupAddon>
       <InputGroupInput
@@ -60,10 +100,38 @@ export function RupiahInput({
         name={name}
         autoComplete={autoComplete}
         placeholder={placeholder}
+        disabled={disabled}
         value={display}
         onChange={handleChange}
+        onKeyDown={handleKeyDown}
         className={cn('type-numeric', className)}
       />
+      {showStepper && (
+        <InputGroupAddon align="inline-end" className="gap-0 pr-0.5 has-[>button]:pr-0.5">
+          <InputGroupButton
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!canDecrement}
+            aria-label="Kurangi nominal"
+            onClick={() => applyStep(-step)}
+            className="text-muted-foreground"
+          >
+            <MinusIcon className="size-3.5 text-current" aria-hidden="true" />
+          </InputGroupButton>
+          <InputGroupButton
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!canIncrement}
+            aria-label="Tambah nominal"
+            onClick={() => applyStep(step)}
+            className="text-muted-foreground"
+          >
+            <PlusIcon className="size-3.5 text-current" aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
+      )}
     </InputGroup>
   )
 }

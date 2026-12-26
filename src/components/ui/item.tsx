@@ -37,8 +37,8 @@ const itemVariants = cva(
     variants: {
       variant: {
         default: 'border-transparent',
-        outline: 'border-border bg-popover shadow-[0_1px_2px_rgb(0_0_0/0.03)] dark:shadow-none',
-        muted: 'border-transparent bg-muted/60'
+        outline: 'border-border bg-popover inset-shadow-ui-surface',
+        muted: 'border-transparent bg-muted/60 inset-shadow-ui-surface'
       },
       size: {
         default: 'gap-2.5 px-3 py-2.5',

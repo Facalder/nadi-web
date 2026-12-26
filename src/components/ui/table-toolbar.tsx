@@ -228,7 +228,7 @@ function TableToolbar({
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
           className={cn(
-            'h-9 rounded-lg border-border pl-9 shadow-[0_1px_2px_rgb(0_0_0/0.03)] dark:shadow-none [&::-webkit-search-cancel-button]:hidden',
+            'h-9 rounded-lg border-border pl-9 [&::-webkit-search-cancel-button]:hidden',
             searchValue.length > 0 ? 'pr-8' : 'pr-3'
           )}
         />

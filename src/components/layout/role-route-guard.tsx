@@ -76,7 +76,7 @@ export function RoleRouteGuard({ children }: { children: ReactNode }) {
   }, [parsed.subpath, redirectBase, router, searchParams])
 
   if (meQuery.isPending || redirectBase) {
-    return <LoadingGate label="Membuka dasbor sesuai jabatan…" />
+    return <LoadingGate variant="content" />
   }
   return children
 }

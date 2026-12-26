@@ -107,7 +107,7 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
           data-swipe-axis={swipeAxis}
           data-snap-points={hasSnapPoints ? '' : undefined}
           className={cn(
-            'group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] flex-col rounded-3xl border border-border bg-popover/90 bg-clip-padding text-sm text-popover-foreground shadow-[var(--shadow-modal)] transition-[transform,height,opacity,filter] duration-300 ease-[var(--ease-fluid)] will-change-transform outline-none select-none [--drawer-bleed-background:transparent] [--drawer-inset:--spacing(2)] [interpolate-size:allow-keywords] supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)]',
+            'group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] flex-col rounded-3xl border border-border bg-popover bg-clip-padding text-sm text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-modal)] transition-[transform,height,opacity,filter] duration-300 ease-[var(--ease-fluid)] will-change-transform outline-none select-none [--drawer-bleed-background:transparent] [--drawer-inset:--spacing(2)] [interpolate-size:allow-keywords] dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:supports-backdrop-filter:backdrop-blur-xl dark:supports-backdrop-filter:backdrop-saturate-150',
             'data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95',
             'after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-popover)) data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed) data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed) data-[swipe-direction=down]:after:top-full data-[swipe-direction=left]:after:right-full data-[swipe-direction=right]:after:left-full data-[swipe-direction=up]:after:bottom-full',
             '[--drawer-content-height:var(--drawer-height,auto)] data-[swipe-axis=x]:[--drawer-content-width:75%] data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-6rem)] data-[swipe-axis=y]:data-snap-points:[--drawer-content-height:100dvh] data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]',
@@ -156,7 +156,7 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="drawer-footer"
       className={cn(
-        'mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-[var(--surface-footer)] px-4 py-3',
+        'mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-[var(--surface-footer)] px-4 py-3 inset-shadow-ui-surface',
         className
       )}
       {...props}

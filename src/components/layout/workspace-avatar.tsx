@@ -25,7 +25,7 @@ export function WorkspaceAvatar({
     <span
       data-slot="workspace-avatar"
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-primary/10 font-semibold text-primary',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-primary/10 font-semibold text-primary inset-shadow-btn-surface',
         sizeClass,
         className
       )}
