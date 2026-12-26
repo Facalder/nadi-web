@@ -55,7 +55,7 @@ export function AuthNoticeAlert({
             <Alert
               variant={renderedNotice.variant}
               role={role}
-              className={onDismiss ? 'pr-10' : undefined}
+              className={onDismiss ? 'pr-12' : undefined}
             >
               <NoticeIcon variant={renderedNotice.variant} />
               <AlertTitle>{renderedNotice.title}</AlertTitle>
@@ -67,10 +67,10 @@ export function AuthNoticeAlert({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-xs"
+                  size="icon"
                   aria-label="Tutup pesan"
                   onClick={onDismiss}
-                  className="absolute top-3 right-3"
+                  className="absolute top-1.5 right-1.5"
                 >
                   <XIcon aria-hidden="true" />
                 </Button>

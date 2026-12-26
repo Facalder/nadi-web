@@ -1,5 +1,7 @@
 'use client'
 
+import { Input } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
 import { useRef } from 'react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { ProductImage } from '@/components/layout/product-image'
@@ -31,7 +33,7 @@ export function WorkspaceLogoRow({
 
   return (
     <SettingsRow title="Logo" description="Tampil di struk kasir. JPG, PNG, atau WebP, maks 2 MB.">
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5">
+      <Card className="flex flex-wrap items-center gap-4 p-5 flex-row">
         <ProductImage
           src={profile.logoUrl}
           alt={`Logo ${profile.name}`}
@@ -41,14 +43,14 @@ export function WorkspaceLogoRow({
         />
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               ref={inputRef}
               type="file"
               name="workspace-logo"
               autoComplete="off"
               placeholder="Pilih logo…"
               accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
+              className="hidden"
               tabIndex={-1}
               aria-hidden="true"
               onChange={(event) => {
@@ -81,7 +83,7 @@ export function WorkspaceLogoRow({
             {profile.logoUrl ? 'Logo toko saat ini.' : 'Toko ini belum memakai logo.'}
           </p>
         )}
-      </div>
+      </Card>
     </SettingsRow>
   )
 }

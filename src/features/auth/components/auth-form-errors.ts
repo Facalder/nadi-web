@@ -1,6 +1,7 @@
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { ApiClientError, normalizeOperationalError } from '@/shared/api-error'
 import { resolveSafeNextPath } from '@/shared/auth-schemas'
+import { ROUTES } from '@/shared/routes'
 import type { AuthNoticeState } from '@/features/auth/components/auth-notice-alert'
 
 export { focusFirstInvalidField, getFirstFieldError }
@@ -64,13 +65,13 @@ export function resolvePostAuthDestination(params: {
   nextPath?: string
 }): string {
   if (params.mustChangePassword) {
-    return '/change-password'
+    return ROUTES.CHANGE_PASSWORD
   }
   if (!params.hasWorkspace && params.role !== 'super_admin' && !params.provisionedBy) {
-    return '/onboarding'
+    return ROUTES.ONBOARDING
   }
   if (params.nextPath) {
-    return resolveSafeNextPath(params.nextPath, '/dashboard')
+    return resolveSafeNextPath(params.nextPath, ROUTES.DASHBOARD)
   }
-  return '/dashboard'
+  return ROUTES.DASHBOARD
 }

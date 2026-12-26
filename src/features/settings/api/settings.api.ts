@@ -5,8 +5,11 @@ import { API_ROUTES } from '@/shared/routes'
 import type {
   AccountSessionItem,
   AuditLogItem,
+  DeletedWorkspace,
+  DeletionCodeResult,
   GovernancePolicy,
   GovernancePolicyPayload,
+  TrashDetail,
   TrashEntry,
   WorkspaceProfile,
   WorkspaceProfilePayload
@@ -30,8 +33,31 @@ export async function updateCurrentWorkspace(
   return unwrapApiResponse(response)
 }
 
-export async function deleteCurrentWorkspace(): Promise<void> {
-  await apiClient.delete(`${API_ROUTES.WORKSPACES}/current`)
+export async function requestWorkspaceDeletionCode(): Promise<DeletionCodeResult> {
+  const response = await apiClient.post<ApiResponse<DeletionCodeResult>>(
+    `${API_ROUTES.WORKSPACES}/current/deletion-code`,
+    {}
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function deleteCurrentWorkspace(payload: {
+  workspaceName: string
+  code: string
+}): Promise<void> {
+  await apiClient.delete(`${API_ROUTES.WORKSPACES}/current`, { data: payload })
+}
+
+export async function fetchDeletedWorkspaces(signal?: AbortSignal): Promise<DeletedWorkspace[]> {
+  const response = await apiClient.get<ApiResponse<DeletedWorkspace[]>>(
+    `${API_ROUTES.WORKSPACES}/deleted`,
+    { signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function restoreDeletedWorkspace(workspaceId: string): Promise<void> {
+  await apiClient.post(`${API_ROUTES.WORKSPACES}/${workspaceId}/restore`, {})
 }
 
 export async function fetchGovernancePolicy(signal?: AbortSignal): Promise<GovernancePolicy> {
@@ -82,6 +108,16 @@ export async function fetchTrashItems(
   return unwrapApiResponse(response)
 }
 
+export async function fetchTrashDetail(
+  trashId: string,
+  signal?: AbortSignal
+): Promise<TrashDetail> {
+  const response = await apiClient.get<ApiResponse<TrashDetail>>(`${API_ROUTES.TRASH}/${trashId}`, {
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
 export async function restoreTrashItem(trashId: string): Promise<void> {
   await apiClient.post(`${API_ROUTES.TRASH}/${trashId}/restore`, {})
 }
@@ -111,16 +147,17 @@ export async function changeAccountPassword(payload: {
 }
 
 export async function fetchAccountSessions(signal?: AbortSignal): Promise<AccountSessionItem[]> {
-  const response = await apiClient.get<AccountSessionItem[]>(`${API_ROUTES.AUTH}/list-sessions`, {
-    signal
-  })
-  return Array.isArray(response.data) ? response.data : []
+  const response = await apiClient.get<ApiResponse<AccountSessionItem[]>>(
+    `${API_ROUTES.AUTH}/sessions`,
+    { signal }
+  )
+  return unwrapApiResponse(response)
 }
 
-export async function revokeAccountSession(token: string): Promise<void> {
-  await apiClient.post(`${API_ROUTES.AUTH}/revoke-session`, { token })
+export async function revokeAccountSession(sessionId: string): Promise<void> {
+  await apiClient.delete(`${API_ROUTES.AUTH}/sessions/${sessionId}`)
 }
 
 export async function revokeOtherAccountSessions(): Promise<void> {
-  await apiClient.post(`${API_ROUTES.AUTH}/revoke-other-sessions`, {})
+  await apiClient.post(`${API_ROUTES.AUTH}/sessions/revoke-others`, {})
 }

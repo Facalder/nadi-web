@@ -1,5 +1,7 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
+import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   Sheet,
@@ -38,7 +40,7 @@ export function AuditDetailSheet({
         </SheetHeader>
         {log && (
           <div className="flex flex-col gap-4 px-4 pb-6 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4">
+            <Card className="grid grid-cols-2 gap-3 p-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs text-muted-foreground">Kategori</span>
                 <div>
@@ -60,7 +62,7 @@ export function AuditDetailSheet({
                 <span className="text-muted-foreground">{log.actorRole ?? 'Sistem'}</span>
               </div>
               <div className="col-span-2 flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Entitas</span>
+                <span className="text-xs text-muted-foreground">Data terkait</span>
                 <span className="type-mono text-xs break-all text-foreground">
                   {log.entityType} · {log.entityId}
                 </span>
@@ -73,21 +75,29 @@ export function AuditDetailSheet({
                   </span>
                 </div>
               )}
-            </div>
+            </Card>
             {log.humanDiff !== null && log.humanDiff !== undefined && (
               <div className="flex flex-col gap-1.5">
                 <span className="type-label">Ringkasan perubahan</span>
-                <pre className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground">
+                <Item
+                  variant="outline"
+                  render={<pre />}
+                  className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground block gap-0"
+                >
                   {formatJsonBlock(log.humanDiff)}
-                </pre>
+                </Item>
               </div>
             )}
             {log.initialDraft !== null && log.initialDraft !== undefined && (
               <div className="flex flex-col gap-1.5">
                 <span className="type-label">Draf awal</span>
-                <pre className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground">
+                <Item
+                  variant="outline"
+                  render={<pre />}
+                  className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground block gap-0"
+                >
                   {formatJsonBlock(log.initialDraft)}
-                </pre>
+                </Item>
               </div>
             )}
           </div>

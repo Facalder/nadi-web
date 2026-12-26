@@ -1,7 +1,8 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import { CopyIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Button } from '@/components/ui/button'
 import { useAuthMeQuery } from '@/features/auth'
@@ -27,7 +28,11 @@ function WorkspaceMetaRow({ profile }: { profile: WorkspaceProfile }) {
       title="Data Tetap"
       description="Ditetapkan saat toko dibuat dan tidak bisa diubah."
     >
-      <dl className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-5 text-sm @lg/settings:grid-cols-3">
+      <Item
+        variant="outline"
+        render={<dl />}
+        className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-5 text-sm @lg/settings:grid-cols-3"
+      >
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-muted-foreground">Kode toko</dt>
           <dd className="flex min-w-0 items-center gap-1.5">
@@ -37,7 +42,7 @@ function WorkspaceMetaRow({ profile }: { profile: WorkspaceProfile }) {
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
+              size="icon"
               aria-label="Salin kode toko"
               onClick={() => void handleCopySlug()}
             >
@@ -53,7 +58,7 @@ function WorkspaceMetaRow({ profile }: { profile: WorkspaceProfile }) {
           <dt className="text-muted-foreground">Terdaftar sejak</dt>
           <dd className="font-medium text-foreground">{formatDateId(profile.createdAt)}</dd>
         </div>
-      </dl>
+      </Item>
     </SettingsRow>
   )
 }

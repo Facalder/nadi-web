@@ -1,8 +1,10 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import { useRef, useState } from 'react'
+import { CheckIcon, PlusIcon } from '@phosphor-icons/react'
 import { useForm } from '@tanstack/react-form'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
@@ -31,7 +33,7 @@ function notifyProductRemoved(
   nextList: QuickProductItem[],
   onChange: (patch: Partial<OnboardingDraft>) => void
 ) {
-  toast('Barang dihapus', {
+  toast('Menu dihapus', {
     description: removed.name,
     action: {
       label: 'Urungkan',
@@ -56,7 +58,7 @@ function useManualQuickForm(
 
   const form = useForm({
     defaultValues: DEFAULT_QUICK_VALUES,
-    validators: { onBlur: quickProductSchema, onSubmit: quickProductSchema },
+    validators: { onChange: quickProductSchema, onSubmit: quickProductSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'quick-name', errors: formApi.getFieldMeta('name')?.errors ?? [] },
@@ -66,7 +68,7 @@ function useManualQuickForm(
     },
     onSubmit: ({ value }) => {
       if (!editingId && draft.quickProducts.length >= MAX_QUICK_PRODUCTS) {
-        setLimitError(`Maksimal ${MAX_QUICK_PRODUCTS} barang dulu, sisanya di dashboard.`)
+        setLimitError(`Maksimal ${MAX_QUICK_PRODUCTS} menu dulu, sisanya di dashboard.`)
         return
       }
       const nextItem: QuickProductItem = {
@@ -142,13 +144,13 @@ export function ManualQuickPanel({
     getFirstFieldError(meta.errors, meta.isBlurred || quick.form.state.submissionAttempts > 0)
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+    <Card className="flex flex-col gap-3 rounded-2xl p-4">
       <div className="flex items-center justify-between gap-2 text-[13px]">
         <span className="font-medium text-foreground">
-          {quick.editingId ? 'Ubah data barang' : 'Tambahkan barang pertama'}
+          {quick.editingId ? 'Ubah data menu' : 'Tambahkan menu pertama'}
         </span>
         <span className="type-numeric text-muted-foreground">
-          {draft.quickProducts.length}/{MAX_QUICK_PRODUCTS} barang
+          {draft.quickProducts.length}/{MAX_QUICK_PRODUCTS} menu
         </span>
       </div>
       <form
@@ -216,7 +218,12 @@ export function ManualQuickPanel({
               </Button>
             )}
             <Button type="submit" variant="outline" size="default">
-              {quick.editingId ? 'Simpan perubahan' : 'Tambah barang'}
+              {quick.editingId ? (
+                <CheckIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <PlusIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+              )}
+              <span>{quick.editingId ? 'Simpan perubahan' : 'Tambah menu'}</span>
             </Button>
           </div>
         </div>
@@ -227,6 +234,6 @@ export function ManualQuickPanel({
         onEdit={quick.handleEdit}
         onRemove={quick.handleRemove}
       />
-    </div>
+    </Card>
   )
 }

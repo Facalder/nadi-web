@@ -1,14 +1,38 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse } from '@/shared/api-contract'
 import { API_ROUTES } from '@/shared/routes'
-import type { NotificationListResult, NotificationPreferences } from '../types'
+import type {
+  NotificationListFilters,
+  NotificationListResult,
+  NotificationPreferences
+} from '../types'
 
 const PREFERENCES_PATH = `${API_ROUTES.NOTIFICATIONS}/preferences`
 
-export async function fetchNotifications(signal?: AbortSignal): Promise<NotificationListResult> {
+export const NOTIFICATIONS_STREAM_PATH = `/api/v1${API_ROUTES.NOTIFICATIONS}/stream`
+
+export function normalizeNotificationFilters(
+  filters?: NotificationListFilters
+): Record<string, string | number> {
+  const params: Record<string, string | number> = {
+    limit: filters?.limit ?? 20
+  }
+  if (filters?.unreadOnly) params.unreadOnly = 'true'
+  if (filters?.category) params.category = filters.category
+  if (filters?.severity) params.severity = filters.severity
+  const q = filters?.q?.trim()
+  if (q) params.q = q
+  if (filters?.cursor) params.cursor = filters.cursor
+  return params
+}
+
+export async function fetchNotifications(
+  filters?: NotificationListFilters,
+  signal?: AbortSignal
+): Promise<NotificationListResult> {
   const response = await apiClient.get<ApiResponse<NotificationListResult>>(
     API_ROUTES.NOTIFICATIONS,
-    { params: { limit: 20 }, signal }
+    { params: normalizeNotificationFilters(filters), signal }
   )
   return unwrapApiResponse(response)
 }

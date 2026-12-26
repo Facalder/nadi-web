@@ -18,15 +18,15 @@ import type { DataSetupMode, OnboardingDraft } from '@/features/onboarding/types
 const DATA_OPTIONS: readonly { value: Exclude<DataSetupMode, 'skip'>; description: string }[] = [
   {
     value: 'starter_pack',
-    description: 'Langsung terisi contoh barang sesuai jenis usaha. Pilih mana yang ingin dipakai.'
+    description: 'Langsung terisi contoh menu sesuai jenis usaha. Pilih mana yang ingin dipakai.'
   },
   {
     value: 'manual_quick',
-    description: 'Ketik 1 sampai 5 barang pertama lengkap dengan harga jual, stok, dan satuan.'
+    description: 'Ketik 1 sampai 5 menu pertama lengkap dengan harga jual, stok, dan satuan.'
   },
   {
     value: 'import_csv',
-    description: 'Unduh contoh berkas Excel/CSV lalu pilih berkas daftar barang dari perangkatmu.'
+    description: 'Unduh contoh berkas Excel/CSV lalu pilih berkas daftar menu dari perangkatmu.'
   }
 ]
 
@@ -49,9 +49,7 @@ export function DataSetupStep({
     <div className="flex flex-col gap-5">
       <Questionnaire onSubmit={(event) => event.preventDefault()}>
         <QuestionnaireItem name="dataSetup">
-          <QuestionnaireTitle className="sr-only">
-            Pilih cara mengisi barang awal
-          </QuestionnaireTitle>
+          <QuestionnaireTitle className="sr-only">Pilih cara mengisi menu awal</QuestionnaireTitle>
           <QuestionnaireDescription className="sr-only">
             Pilihan ini bisa diubah kapan saja dari pengaturan toko.
           </QuestionnaireDescription>

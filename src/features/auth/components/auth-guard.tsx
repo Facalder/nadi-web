@@ -1,13 +1,16 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
+import { useOnlineStatus } from '@/hooks/use-online-status'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import {
   LoadingGate,
   renderBlockedOrErrorGate,
   renderWorkspaceGate
 } from '@/features/auth/components/auth-guard-views'
 import {
+  authQueryKeys,
   useAuthMeQuery,
   useSignOutMutation,
   useSwitchWorkspaceMutation
@@ -18,15 +21,6 @@ import { resolveSafeNextPath } from '@/shared/auth-schemas'
 import { ROUTES } from '@/shared/routes'
 
 type AuthGuardMode = 'require-onboarding' | 'require-workspace' | 'require-password-change'
-
-function subscribeOnlineStatus(callback: () => void): () => void {
-  window.addEventListener('online', callback)
-  window.addEventListener('offline', callback)
-  return () => {
-    window.removeEventListener('online', callback)
-    window.removeEventListener('offline', callback)
-  }
-}
 
 export function resolveGuardRedirect(params: {
   mode: AuthGuardMode
@@ -63,6 +57,18 @@ export function resolveGuardRedirect(params: {
   return null
 }
 
+export function resolveGuardError(params: {
+  isError: boolean
+  status?: number
+  code?: string
+  hasData: boolean
+}): 'unauthorized' | 'banned' | 'recoverable' | null {
+  if (!params.isError) return null
+  if (params.status === 401) return 'unauthorized'
+  if (params.code === 'USER_BANNED') return 'banned'
+  return params.hasData ? null : 'recoverable'
+}
+
 function useAuthGuardEffects(params: {
   redirectTo: string | null
   isUnauthorized: boolean
@@ -75,6 +81,7 @@ function useAuthGuardEffects(params: {
   switchPending: boolean
 }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const autoSwitchedRef = useRef<string | null>(null)
   const { redirectTo, isUnauthorized, pathname, isRecoverableError, refetch } = params
   const { needsAutoSwitch, targetWorkspaceId, switchPending, switchWorkspace } = params
@@ -82,12 +89,15 @@ function useAuthGuardEffects(params: {
   useEffect(() => {
     if (!redirectTo) return
     if (isUnauthorized) {
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== authQueryKeys.all[0]
+      })
       const safeNext = resolveSafeNextPath(`${pathname}${window.location.search}`, ROUTES.DASHBOARD)
-      router.replace(`${ROUTES.LOGIN}?${new URLSearchParams({ next: safeNext }).toString()}`)
+      router.replace(`${ROUTES.LOGIN}?${new URLSearchParams({ tujuan: safeNext }).toString()}`)
       return
     }
     router.replace(redirectTo)
-  }, [isUnauthorized, pathname, redirectTo, router])
+  }, [isUnauthorized, pathname, queryClient, redirectTo, router])
 
   useEffect(() => {
     if (!isRecoverableError) return
@@ -111,19 +121,21 @@ function useAuthGuardEffects(params: {
 export function AuthGuard({ mode, children }: { mode: AuthGuardMode; children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
-  const isOnline = useSyncExternalStore(
-    subscribeOnlineStatus,
-    () => navigator.onLine,
-    () => true
-  )
-  const meQuery = useAuthMeQuery(true)
+  const isOnline = useOnlineStatus()
+  const meQuery = useAuthMeQuery(true, { watch: true })
   const switchMutation = useSwitchWorkspaceMutation()
   const signOutMutation = useSignOutMutation()
   const me = meQuery.data
   const errorObj = meQuery.error instanceof ApiClientError ? meQuery.error : null
-  const isUnauthorized = meQuery.isError && errorObj?.status === 401
-  const isBanned = meQuery.isError && errorObj?.code === 'USER_BANNED'
-  const isRecoverableError = meQuery.isError && !isUnauthorized && !isBanned
+  const guardError = resolveGuardError({
+    isError: meQuery.isError,
+    status: errorObj?.status,
+    code: errorObj?.code,
+    hasData: Boolean(me)
+  })
+  const isUnauthorized = guardError === 'unauthorized'
+  const isBanned = guardError === 'banned'
+  const isRecoverableError = guardError === 'recoverable'
   const hasWorkspace = Boolean(me?.activeWorkspace) || (me?.workspaces.length ?? 0) > 0
   const isProvisionedWithoutWorkspace = Boolean(
     me && !me.user.emailVerified && me.user.provisionedBy && !hasWorkspace

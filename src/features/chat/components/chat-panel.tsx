@@ -1,0 +1,116 @@
+'use client'
+
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { hasPermission, type Permission } from '@/shared/permissions'
+import { useChatPanelController } from '../hooks/use-chat-panel-controller'
+import { ChatComposer } from './chat-composer'
+import { ChatMessageList } from './chat-message-list'
+import { ChatPanelHeader } from './chat-panel-header'
+import { ChatWorkflowsTab } from './chat-workflows-tab'
+
+function ChatModeTabs({
+  tab,
+  onChange
+}: {
+  tab: 'chat' | 'workflows'
+  onChange: (next: 'chat' | 'workflows') => void
+}) {
+  return (
+    <div className="shrink-0 border-b border-border px-4 py-2">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => onChange(value === 'workflows' ? 'workflows' : 'chat')}
+      >
+        <TabsList className="w-full" aria-label="Mode asisten">
+          <TabsTrigger value="chat" className="flex-1">
+            Obrolan
+          </TabsTrigger>
+          <TabsTrigger value="workflows" className="flex-1">
+            Otomatis
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </div>
+  )
+}
+
+export function ChatPanel({
+  workspaceId,
+  userName,
+  permissions,
+  pinned,
+  onTogglePin,
+  onClose
+}: {
+  workspaceId?: string
+  userName: string
+  permissions: readonly Permission[]
+  pinned?: boolean
+  onTogglePin?: () => void
+  onClose: () => void
+}) {
+  const canReadWorkflows = hasPermission(permissions, 'ai:read')
+  const ctrl = useChatPanelController(workspaceId, pinned, onClose)
+  const handleRetry = () => {
+    void ctrl.threadsQuery.refetch()
+    if (ctrl.activeThreadId) void ctrl.messagesQuery.refetch()
+  }
+
+  return (
+    <aside
+      aria-label="Panel asisten toko"
+      className="flex h-full min-h-0 flex-col bg-background text-foreground"
+    >
+      <ChatPanelHeader
+        mode={ctrl.tab}
+        threads={ctrl.threadsQuery.data ?? []}
+        activeThreadId={ctrl.activeThreadId}
+        pinned={pinned}
+        onTogglePin={onTogglePin}
+        onSelectThread={(threadId) => ctrl.resetChatContext(threadId, false)}
+        onNewThread={() => ctrl.resetChatContext(null, true)}
+        onClose={onClose}
+      />
+      {canReadWorkflows && <ChatModeTabs tab={ctrl.tab} onChange={ctrl.setTab} />}
+      {ctrl.tab === 'workflows' && canReadWorkflows ? (
+        <ChatWorkflowsTab workspaceId={workspaceId} permissions={permissions} />
+      ) : (
+        <>
+          <ChatMessageList
+            threadId={ctrl.activeThreadId}
+            messages={ctrl.messagesQuery.data ?? []}
+            loading={
+              ctrl.threadsQuery.isPending ||
+              (Boolean(ctrl.activeThreadId) && ctrl.messagesQuery.isPending)
+            }
+            error={ctrl.threadsQuery.isError || ctrl.messagesQuery.isError}
+            pendingUserText={ctrl.pendingUserText}
+            suggestedWorkflow={ctrl.suggestedWorkflow}
+            userName={userName}
+            permissions={permissions}
+            sending={ctrl.sendMutation.isPending}
+            onPickPrompt={(prompt) => void ctrl.handleSend(prompt)}
+            onRetry={handleRetry}
+            onWorkflowConfirmed={() => ctrl.setSuggestedWorkflow(null)}
+            onWorkflowDismiss={() => ctrl.setSuggestedWorkflow(null)}
+          />
+          <ChatComposer
+            inputRef={ctrl.inputRef}
+            draft={ctrl.draft}
+            attachments={ctrl.attachments}
+            pending={ctrl.sendMutation.isPending}
+            errorMessage={ctrl.sendError}
+            onChange={ctrl.setDraft}
+            onAddAttachments={(items) => ctrl.setAttachments((prev) => [...prev, ...items])}
+            onRemoveAttachment={(id) =>
+              ctrl.setAttachments((prev) => prev.filter((item) => item.id !== id))
+            }
+            onAttachmentError={ctrl.setSendError}
+            onSubmit={() => void ctrl.handleSend(ctrl.draft)}
+            onDismissError={() => ctrl.setSendError(null)}
+          />
+        </>
+      )}
+    </aside>
+  )
+}

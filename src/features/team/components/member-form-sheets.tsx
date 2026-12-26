@@ -30,7 +30,7 @@ function useAddMemberForm(
       employeeCode: '',
       jobTitle: ''
     },
-    validators: { onBlur: provisionMemberFormSchema, onSubmit: provisionMemberFormSchema },
+    validators: { onChange: provisionMemberFormSchema, onSubmit: provisionMemberFormSchema },
     onSubmit: async ({ value, formApi }) => {
       const created = await onAdd({
         name: value.name.trim(),
@@ -180,7 +180,14 @@ function AddMemberFields({
           return (
             <Field data-invalid={Boolean(err)}>
               <FieldLabel>Jabatan</FieldLabel>
-              <Select value={field.state.value} onValueChange={(v) => v && field.handleChange(v)}>
+              <Select
+                value={field.state.value}
+                onValueChange={(v) => {
+                  if (!v) return
+                  field.handleChange(v)
+                  field.handleBlur()
+                }}
+              >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pilih jabatan…" />
                 </SelectTrigger>
@@ -232,7 +239,7 @@ export function AddMemberSheet({
       submitLabel="Buat Akun"
       pendingLabel="Membuat…"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <AddMemberFields form={form} roles={roles} />
     </FormSheetFrame>

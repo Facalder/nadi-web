@@ -1,7 +1,9 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   CheckCircleIcon,
   DownloadSimpleIcon,
@@ -49,7 +51,7 @@ function ImportPreviewCard({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon"
             aria-label="Hapus berkas pilihan"
             onClick={onClear}
           >
@@ -132,14 +134,14 @@ function ImportDropzone({
           ? 'Lepaskan berkas di sini untuk memproses.'
           : 'Terima format Excel (.xlsx) atau CSV hingga 5 MB.'}
       </p>
-      <input
+      <Input
         ref={fileInputRef}
         name="importFile"
         type="file"
         autoComplete="off"
         placeholder="Pilih berkas…"
         accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        className="sr-only"
+        className="hidden"
         onChange={(event) => void handleFileChange(event)}
       />
       <Button
@@ -188,12 +190,12 @@ export function ImportPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+    <Card className="flex flex-col gap-3 rounded-2xl p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-xl border border-border bg-popover p-3.5">
           <span className="text-[13px] font-semibold text-foreground">1. Unduh contoh berkas</span>
           <p className="text-[13px] text-muted-foreground">
-            Kolomnya sudah sesuai format sistem (sku, nama, kategori, harga_jual, stok).
+            Kolomnya sudah sesuai format (kode, nama, kategori, harga_jual, stok).
           </p>
           <Button
             type="button"
@@ -218,18 +220,18 @@ export function ImportPanel({
       {!preview && uploadedImportId && (
         <Alert variant="success" role="status">
           <CheckCircleIcon aria-hidden="true" />
-          <AlertTitle>Berkas sudah tersimpan di server</AlertTitle>
+          <AlertTitle>Berkas sudah tersimpan</AlertTitle>
           <AlertDescription>
             {reuploadFileName
               ? `Berkas ${reuploadFileName} sudah berhasil diunggah dan siap dimasukkan ke katalog.`
-              : 'Berkas daftar barang sudah diunggah dan siap dimasukkan ke katalog.'}
+              : 'Berkas daftar menu sudah diunggah dan siap dimasukkan ke katalog.'}
           </AlertDescription>
         </Alert>
       )}
       {!preview && !uploadedImportId && needsReupload && (
         <Alert variant="warning" role="status">
           <WarningIcon aria-hidden="true" />
-          <AlertTitle>Pilih ulang berkas daftar barang</AlertTitle>
+          <AlertTitle>Pilih ulang berkas daftar menu</AlertTitle>
           <AlertDescription>
             {reuploadFileName
               ? `Halaman dimuat ulang sehingga ${reuploadFileName} perlu dipilih lagi sebelum dikirim.`
@@ -257,6 +259,6 @@ export function ImportPanel({
           </AlertDescription>
         </Alert>
       )}
-    </div>
+    </Card>
   )
 }

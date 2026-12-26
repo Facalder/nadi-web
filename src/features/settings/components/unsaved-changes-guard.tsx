@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { useUnloadWarning } from '@/hooks/use-unload-warning'
 
 function resolveInternalHref(event: MouseEvent): string | null {
   if (event.defaultPrevented || event.button !== 0) return null
@@ -19,6 +20,8 @@ export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
   const router = useRouter()
   const [pendingHref, setPendingHref] = useState<string | null>(null)
 
+  useUnloadWarning(dirty)
+
   useEffect(() => {
     if (!dirty) return
     function handleClick(event: MouseEvent) {
@@ -28,14 +31,9 @@ export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
       event.stopPropagation()
       setPendingHref(href)
     }
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault()
-    }
     document.addEventListener('click', handleClick, { capture: true })
-    window.addEventListener('beforeunload', handleBeforeUnload)
     return () => {
       document.removeEventListener('click', handleClick, { capture: true })
-      window.removeEventListener('beforeunload', handleBeforeUnload)
     }
   }, [dirty])
 

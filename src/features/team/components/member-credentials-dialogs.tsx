@@ -1,8 +1,9 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import { useForm } from '@tanstack/react-form'
 import { CopyIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -51,7 +52,7 @@ export function CredentialSummaryDialog({
           </DialogDescription>
         </DialogHeader>
         {credentials && (
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+          <Card className="flex flex-col gap-3 p-4 text-sm">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">ID Masuk / Email</span>
               <span className="type-mono font-medium break-all text-foreground">
@@ -64,7 +65,7 @@ export function CredentialSummaryDialog({
                 {credentials.temporaryPassword}
               </span>
             </div>
-          </div>
+          </Card>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => void handleCopy()}>
@@ -95,7 +96,10 @@ export function ResetMemberPasswordDialog({
 }) {
   const form = useForm({
     defaultValues: { temporaryPassword: '' },
-    validators: { onBlur: resetMemberPasswordFormSchema, onSubmit: resetMemberPasswordFormSchema },
+    validators: {
+      onChange: resetMemberPasswordFormSchema,
+      onSubmit: resetMemberPasswordFormSchema
+    },
     onSubmit: async ({ value }) => {
       await onReset(value.temporaryPassword)
       form.reset()

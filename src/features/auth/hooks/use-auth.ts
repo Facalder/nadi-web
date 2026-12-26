@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { clearAllUserDrafts } from '@/lib/draft-storage'
 import { safeStorage } from '@/lib/safe-storage'
 import {
   changeFirstPassword,
@@ -22,12 +23,16 @@ export const authQueryKeys = {
 
 const SUPPRESS_TOAST_META = { suppressGlobalErrorToast: true } as const
 
-export function useAuthMeQuery(enabled = true) {
+const SESSION_CHECK_INTERVAL_MS = 15_000
+
+export function useAuthMeQuery(enabled = true, options: { watch?: boolean } = {}) {
   return useQuery({
     queryKey: authQueryKeys.me(),
     queryFn: ({ signal }) => fetchAuthMe(signal),
     enabled,
     retry: false,
+    refetchInterval: options.watch ? SESSION_CHECK_INTERVAL_MS : false,
+    refetchOnWindowFocus: options.watch ? 'always' : false,
     meta: SUPPRESS_TOAST_META
   })
 }
@@ -62,6 +67,7 @@ export function useSignOutMutation() {
       safeStorage.removeByPrefix('onboarding_draft', 'local')
       safeStorage.removeByPrefix('otp_cooldown:', 'session')
       safeStorage.remove('pending_verify_email', 'session')
+      clearAllUserDrafts()
       queryClient.clear()
     }
   })

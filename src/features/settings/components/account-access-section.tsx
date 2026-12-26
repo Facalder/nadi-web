@@ -1,5 +1,6 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import { DataEmptyState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { useAuthMeQuery } from '@/features/auth'
@@ -26,9 +27,9 @@ export function AccountAccessSection() {
       actions={<Badge variant={isOwner ? 'default' : 'secondary'}>{workspace.roleName}</Badge>}
     >
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 @lg/settings:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-3 p-4 @lg/settings:grid-cols-2">
           <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-muted-foreground">Batas nominal PO</span>
+            <span className="text-xs text-muted-foreground">Batas belanja stok</span>
             <span className="type-numeric text-sm font-semibold text-foreground">
               {isOwner
                 ? 'Plafon pemilik toko'
@@ -47,20 +48,20 @@ export function AccountAccessSection() {
                   : 'Ikuti aturan toko'}
             </span>
           </div>
-        </div>
+        </Card>
         <div className="grid grid-cols-1 gap-3 @lg/settings:grid-cols-2">
           {PERMISSION_GROUPS.map((group) => {
             const granted = group.permissions.filter((p) => activePerms.has(p))
             if (granted.length === 0) return null
             return (
-              <div key={group.id} className="rounded-xl border border-border bg-card p-3">
+              <Card key={group.id} className="p-3 block gap-0">
                 <p className="text-xs font-semibold text-muted-foreground">{group.label}</p>
                 <ul className="mt-2 flex flex-col gap-1 text-sm text-foreground">
                   {granted.map((perm) => (
                     <li key={perm}>{PERMISSION_LABELS[perm]}</li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             )
           })}
         </div>

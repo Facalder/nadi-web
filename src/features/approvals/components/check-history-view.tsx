@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, InfoIcon, WarningCircleIcon, WarningOctagonIcon } from '@phosphor-icons/react'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -9,9 +9,11 @@ import {
 } from '@/components/layout/owner-data-table'
 import { TableStatusBadge, type TableStatusTone } from '@/components/layout/owner-table-cells'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+import type { AiAgentTriggerType } from '@/shared/enums'
 import { formatDateTimeId } from '@/shared/format'
 import {
   useAcknowledgeInsightMutation,
@@ -20,6 +22,7 @@ import {
 } from '../hooks/use-approvals'
 import type { AgentRunItem } from '../types'
 import { ApprovalsPageHeader } from './approvals-page-header'
+import { DecidedList } from './decided-list'
 
 const RUN_STATUS_META: Record<string, { label: string; tone: TableStatusTone }> = {
   completed: { label: 'Selesai', tone: 'active' },
@@ -27,6 +30,17 @@ const RUN_STATUS_META: Record<string, { label: string; tone: TableStatusTone }> 
   skipped_no_changes: { label: 'Tidak ada perubahan', tone: 'muted' },
   failed: { label: 'Gagal', tone: 'danger' },
   running: { label: 'Berjalan', tone: 'info' }
+}
+
+const TRIGGER_LABELS: Record<AiAgentTriggerType, string> = {
+  proactive_scan: 'Data toko berubah',
+  scheduled_daily: 'Jadwal harian',
+  scheduled_weekly: 'Jadwal mingguan',
+  scheduled_monthly: 'Jadwal bulanan',
+  scheduled_yearly: 'Jadwal tahunan',
+  post_import: 'Setelah impor',
+  low_stock_event: 'Stok menipis',
+  manual: 'Kamu yang meminta'
 }
 
 const RUN_FILTERS: readonly OwnerTableFilterDef<AgentRunItem>[] = [
@@ -46,7 +60,7 @@ const RUN_SORTS: readonly OwnerTableSortDef<AgentRunItem>[] = [
   {
     value: 'triggerType',
     label: 'Pemicu',
-    compare: (a, b) => a.triggerType.localeCompare(b.triggerType)
+    compare: (a, b) => TRIGGER_LABELS[a.triggerType].localeCompare(TRIGGER_LABELS[b.triggerType])
   },
   { value: 'status', label: 'Status', compare: (a, b) => a.status.localeCompare(b.status) }
 ]
@@ -57,7 +71,7 @@ const RUN_COLUMNS: readonly OwnerTableColumnDef[] = [
 ]
 
 const matchesRunSearch = (row: AgentRunItem, q: string) =>
-  row.triggerType.replaceAll('_', ' ').toLowerCase().includes(q) ||
+  TRIGGER_LABELS[row.triggerType].toLowerCase().includes(q) ||
   (RUN_STATUS_META[row.status]?.label ?? row.status).toLowerCase().includes(q)
 
 function AgentRunsSection({ runsQuery }: { runsQuery: ReturnType<typeof useAgentRunsQuery> }) {
@@ -97,9 +111,7 @@ function AgentRunsSection({ runsQuery }: { runsQuery: ReturnType<typeof useAgent
           return (
             <TableRow>
               <TableCell className="whitespace-nowrap">{formatDateTimeId(run.startedAt)}</TableCell>
-              {visibleCols.triggerType && (
-                <TableCell>{run.triggerType.replaceAll('_', ' ')}</TableCell>
-              )}
+              {visibleCols.triggerType && <TableCell>{TRIGGER_LABELS[run.triggerType]}</TableCell>}
               {visibleCols.status && (
                 <TableCell>
                   <TableStatusBadge tone={meta.tone} label={meta.label} />
@@ -138,50 +150,56 @@ export function CheckHistoryView() {
         ) : (
           <div className="flex flex-col gap-3">
             {insightsQuery.data?.items.map((item) => (
-              <div
+              <Alert
                 key={item.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border bg-popover p-4 sm:p-5"
+                variant={
+                  item.severity === 'critical'
+                    ? 'destructive'
+                    : item.severity === 'warning'
+                      ? 'warning'
+                      : 'info'
+                }
+                role={item.severity === 'critical' ? 'alert' : 'status'}
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={item.severity === 'critical' ? 'destructive' : 'secondary'}>
-                      {item.severity === 'critical'
-                        ? 'Penting'
-                        : item.severity === 'warning'
-                          ? 'Perhatian'
-                          : 'Info'}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTimeId(item.createdAt)}
-                    </span>
-                  </div>
-                  <p className="font-heading text-base font-semibold text-foreground">
-                    {item.title}
-                  </p>
-                  <p className="text-[15px] leading-relaxed text-muted-foreground">
-                    {item.summaryText}
-                  </p>
-                </div>
-                {item.acknowledgedAt ? (
-                  <Badge variant="outline" className="gap-1">
-                    <CheckIcon aria-hidden="true" />
-                    <span>Sudah dibaca</span>
-                  </Badge>
+                {item.severity === 'critical' ? (
+                  <WarningOctagonIcon weight="duotone" aria-hidden="true" />
+                ) : item.severity === 'warning' ? (
+                  <WarningCircleIcon weight="duotone" aria-hidden="true" />
                 ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={ackMutation.isPending}
-                    onClick={() => ackMutation.mutate(item.id)}
-                  >
-                    Tandai dibaca
-                  </Button>
+                  <InfoIcon weight="duotone" aria-hidden="true" />
                 )}
-              </div>
+                <AlertTitle className="flex flex-wrap items-center gap-2">
+                  <span>{item.title}</span>
+                  <span className="font-sans text-xs font-normal text-muted-foreground">
+                    {formatDateTimeId(item.createdAt)}
+                  </span>
+                </AlertTitle>
+                <AlertDescription>{item.summaryText}</AlertDescription>
+                <AlertAction>
+                  {item.acknowledgedAt ? (
+                    <Badge variant="outline" className="gap-1">
+                      <CheckIcon aria-hidden="true" />
+                      <span>Sudah dibaca</span>
+                    </Badge>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={ackMutation.isPending}
+                      onClick={() => ackMutation.mutate(item.id)}
+                    >
+                      Tandai dibaca
+                    </Button>
+                  )}
+                </AlertAction>
+              </Alert>
             ))}
           </div>
         )}
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="type-title text-foreground">Keputusan sebelumnya</h2>
+        <DecidedList />
       </section>
       <AgentRunsSection runsQuery={runsQuery} />
     </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import { useForm, useStore } from '@tanstack/react-form'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -92,13 +93,13 @@ function PasswordFormFields({ form }: { form: ReturnType<typeof useAccountPasswo
       ))}
       <form.Field name="revokeOtherSessions">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={field.state.value}
               onCheckedChange={(next) => field.handleChange(Boolean(next))}
             />
             <span>Keluar otomatis dari semua perangkat lain setelah sandi diganti</span>
-          </label>
+          </Label>
         )}
       </form.Field>
     </CardContent>

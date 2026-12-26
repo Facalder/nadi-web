@@ -1,5 +1,6 @@
 'use client'
 
+import { Panel } from '@/components/ui/panel'
 import { useState } from 'react'
 import {
   OwnerDataTable,
@@ -76,9 +77,10 @@ const matchesWorkspaceSearch = (row: AdminWorkspaceItem, q: string) =>
 
 function AdminSummaryBand({ summary }: { summary: AdminPlatformSummary }) {
   return (
-    <section
+    <Panel
+      variant="muted"
       aria-label="Ringkasan platform"
-      className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+      className="grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
     >
       <div className="flex flex-col gap-1 p-5">
         <span className="text-sm font-medium text-muted-foreground">Toko aktif</span>
@@ -116,7 +118,7 @@ function AdminSummaryBand({ summary }: { summary: AdminPlatformSummary }) {
           {formatNumberId(summary.operations.activeProductsCount)} produk aktif
         </span>
       </div>
-    </section>
+    </Panel>
   )
 }
 
@@ -142,7 +144,9 @@ function AdminWorkspaceRow({
       </TableCell>
       {visibleCols.businessType && (
         <TableCell>
-          <Badge variant="secondary">{formatBusinessType(item.businessType)}</Badge>
+          <Badge variant="secondary">
+            {formatBusinessType(item.businessType, item.businessTypeLabel)}
+          </Badge>
         </TableCell>
       )}
       {visibleCols.ownerEmail && (

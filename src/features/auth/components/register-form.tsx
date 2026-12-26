@@ -36,7 +36,7 @@ function RegisterFieldsForm({
 }) {
   const form = useForm({
     defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
-    validators: { onBlur: registerFormSchema, onSubmit: registerFormSchema },
+    validators: { onChange: registerFormSchema, onSubmit: registerFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'register-name', errors: formApi.getFieldMeta('name')?.errors ?? [] },
@@ -153,7 +153,7 @@ export function RegisterForm() {
         name: value.name,
         email: trimmedEmail,
         password: value.password,
-        callbackURL: `${window.location.origin}${ROUTES.LOGIN}?verified=1`
+        callbackURL: `${window.location.origin}${ROUTES.LOGIN}?terverifikasi=1`
       })
     } catch (error) {
       const parsed = extractServerErrorNotice(error, { title: 'Pendaftaran belum berhasil' })

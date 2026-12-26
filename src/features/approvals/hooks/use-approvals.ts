@@ -1,16 +1,16 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import { broadcastNotificationSync } from '@/lib/api-feedback'
 import {
   acknowledgeInsight,
   decideProposal,
-  dismissProposal,
   fetchAgentRuns,
   fetchInsights,
   fetchProposals,
   fetchSimulations,
-  promoteProposal,
+  openSimulation,
   triggerManualScan
 } from '../api/approvals.api'
 
@@ -27,7 +27,10 @@ export const approvalsQueryKeys = {
 function invalidateApprovalViews(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: approvalsQueryKeys.all }),
-    queryClient.invalidateQueries({ queryKey: ['overview'] })
+    queryClient.invalidateQueries({ queryKey: ['overview'] }),
+    queryClient.invalidateQueries({ queryKey: ['catalog'] }),
+    queryClient.invalidateQueries({ queryKey: ['pos'] }),
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
   ])
 }
 
@@ -74,25 +77,11 @@ export function useSimulationsQuery(cursor?: string) {
   })
 }
 
-export function usePromoteProposalMutation() {
+export function useOpenMessageMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: promoteProposal,
-    onSuccess: async () => {
-      toast.success('Saran dipindahkan ke halaman Perlu Izin.')
-      await invalidateApprovalViews(queryClient)
-    }
-  })
-}
-
-export function useDismissProposalMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: dismissProposal,
-    onSuccess: async () => {
-      toast.success('Saran dilewati.')
-      await invalidateApprovalViews(queryClient)
-    }
+    mutationFn: openSimulation,
+    onSuccess: () => invalidateApprovalViews(queryClient)
   })
 }
 
@@ -103,8 +92,8 @@ export function useDecideProposalMutation() {
     onSuccess: async (_data, vars) => {
       toast.success(
         vars.decision === 'approve'
-          ? 'Persetujuan diterima dan dijalankan.'
-          : 'Saran ditolak dan tidak dijalankan.'
+          ? 'Disetujui dan dijalankan.'
+          : 'Ditolak. Saran yang sama tidak muncul lagi selama 7 hari.'
       )
       await invalidateApprovalViews(queryClient)
     }
@@ -117,27 +106,38 @@ export function useAcknowledgeInsightMutation() {
     mutationFn: acknowledgeInsight,
     onSuccess: async () => {
       toast.success('Catatan ditandai sudah dibaca.')
+      broadcastNotificationSync()
       await invalidateApprovalViews(queryClient)
     }
   })
 }
 
-export function useTriggerScanMutation() {
+export function useTriggerScanMutation(options?: {
+  onCompleted?: (result: Awaited<ReturnType<typeof triggerManualScan>>) => void
+}) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: triggerManualScan,
     onSuccess: async (result) => {
       if (result.autoSnoozed) {
-        toast.info('Pemeriksaan dijeda sementara karena saran sebelumnya belum ditinjau.')
+        toast.info('Pemeriksaan dijeda karena keputusan sebelumnya belum dibuka.')
+      } else if (options?.onCompleted) {
+        options.onCompleted(result)
       } else {
+        const ordered = result.proposalsCreated - result.approvalsCreated
         toast.success(
-          `Pemeriksaan selesai: ${result.insightsCreated} catatan, ${result.proposalsCreated} saran baru.`
+          [
+            'Pemeriksaan selesai.',
+            ordered > 0 ? `${ordered} belanja stok dibuat.` : '',
+            result.approvalsCreated > 0
+              ? `${result.approvalsCreated} keputusan menunggu kamu.`
+              : 'Tidak ada keputusan baru.'
+          ]
+            .filter(Boolean)
+            .join(' ')
         )
       }
-      await Promise.all([
-        invalidateApprovalViews(queryClient),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      ])
+      await invalidateApprovalViews(queryClient)
     }
   })
 }

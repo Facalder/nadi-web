@@ -57,21 +57,10 @@ export async function fetchSimulations(
   return unwrapApiResponse(response)
 }
 
-export async function promoteProposal(proposalId: string): Promise<ProposalItem> {
-  const response = await apiClient.post<ApiResponse<ProposalItem>>(
-    `${BASE}/proposals/${proposalId}/promote`,
+export async function openSimulation(simulationId: string): Promise<MessageSimulationItem> {
+  const response = await apiClient.post<ApiResponse<MessageSimulationItem>>(
+    `${BASE}/simulations/${simulationId}/open`,
     {}
-  )
-  return unwrapApiResponse(response)
-}
-
-export async function dismissProposal(payload: {
-  proposalId: string
-  decisionNote?: string
-}): Promise<ProposalItem> {
-  const response = await apiClient.post<ApiResponse<ProposalItem>>(
-    `${BASE}/proposals/${payload.proposalId}/dismiss`,
-    payload.decisionNote ? { decisionNote: payload.decisionNote } : {}
   )
   return unwrapApiResponse(response)
 }
@@ -81,7 +70,8 @@ export async function decideProposal(payload: DecideProposalPayload): Promise<Pr
     `${BASE}/proposals/${payload.proposalId}/decide`,
     {
       decision: payload.decision,
-      ...(payload.decisionNote ? { decisionNote: payload.decisionNote } : {})
+      ...(payload.decisionNote ? { decisionNote: payload.decisionNote } : {}),
+      ...(payload.modifiedPayload ? { modifiedPayload: payload.modifiedPayload } : {})
     }
   )
   return unwrapApiResponse(response)
@@ -98,6 +88,14 @@ export async function acknowledgeInsight(insightId: string): Promise<InsightItem
 export async function triggerManualScan(): Promise<ScanSummaryResult> {
   const response = await apiClient.post<ApiResponse<ScanSummaryResult>>(`${BASE}/scan`, {
     triggerType: 'manual'
+  })
+  return unwrapApiResponse(response)
+}
+
+export async function triggerInitialScan(): Promise<ScanSummaryResult> {
+  const response = await apiClient.post<ApiResponse<ScanSummaryResult>>(`${BASE}/scan`, {
+    triggerType: 'scheduled_daily',
+    force: false
   })
   return unwrapApiResponse(response)
 }

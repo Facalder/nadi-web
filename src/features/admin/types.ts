@@ -35,6 +35,7 @@ export type AdminWorkspaceItem = {
   ownerId: string
   ownerEmail: string
   businessType: BusinessType
+  businessTypeLabel: string | null
   status: WorkspaceStatus
   suspendedReason: string | null
   productsCount: number

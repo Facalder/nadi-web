@@ -5,11 +5,13 @@ import { PlusIcon } from '@phosphor-icons/react'
 import { CreateWorkspaceDialog } from '@/components/layout/create-workspace-dialog'
 import { DataEmptyState, DataLoadingState } from '@/components/layout/state-views'
 import { useSelectWorkspace } from '@/components/layout/use-select-workspace'
+import { WorkspaceAvatar } from '@/components/layout/workspace-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuthMeQuery } from '@/features/auth'
 import { formatBusinessType } from '@/shared/format'
+import { DeletedWorkspacesCard } from './deleted-workspaces-card'
 import { SettingsRow } from './settings-row'
 
 export function AccountWorkspacesSection() {
@@ -49,13 +51,21 @@ export function AccountWorkspacesSection() {
                     key={workspace.workspaceId}
                     className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                   >
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-sm font-medium break-words text-foreground">
-                        {workspace.name}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {formatBusinessType(workspace.businessType)} · {workspace.roleName}
-                      </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <WorkspaceAvatar
+                        name={workspace.name}
+                        logoUrl={workspace.logoUrl}
+                        size="md"
+                      />
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium break-words text-foreground">
+                          {workspace.name}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {formatBusinessType(workspace.businessType, workspace.businessTypeLabel)}{' '}
+                          · {workspace.roleName}
+                        </span>
+                      </div>
                     </div>
                     {active ? (
                       <Badge>Sedang dibuka</Badge>
@@ -79,6 +89,7 @@ export function AccountWorkspacesSection() {
           </CardContent>
         </Card>
       )}
+      <DeletedWorkspacesCard />
       <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
     </SettingsRow>
   )

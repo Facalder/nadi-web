@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { triggerInitialScan } from '@/features/approvals'
 import {
   useCommitProductImportMutation,
   useCreateQuickProductMutation,
@@ -62,7 +63,7 @@ async function runOnboardingDataSetup(params: {
   if (draft.dataSetup === 'manual_quick') {
     const inserted = new Set(checkpoint.insertedQuickIds)
     const pending = draft.quickProducts.filter((item) => !inserted.has(item.id))
-    if (pending.length > 0) onStatus(`Menambahkan ${pending.length} barang pertama…`)
+    if (pending.length > 0) onStatus(`Menambahkan ${pending.length} menu pertama…`)
     for (const item of pending) {
       await runners.createQuickProduct(item)
       inserted.add(item.id)
@@ -75,19 +76,19 @@ async function runOnboardingDataSetup(params: {
     if (!importId) {
       if (!draft.importFile) {
         return {
-          title: 'Pilih ulang berkas daftar barang',
+          title: 'Pilih ulang berkas daftar menu',
           message:
             'Halaman sebelumnya dimuat ulang. Pilih kembali berkas Excel/CSV atau ubah pilihan ke contoh menu.',
           workspaceCreated: true
         }
       }
-      onStatus('Mengunggah dan memeriksa berkas daftar barang…')
+      onStatus('Mengunggah dan memeriksa berkas daftar menu…')
       const uploaded = await runners.uploadImport(draft.importFile, checkpoint.importIdempotencyKey)
       if (uploaded.status === 'failed') {
         return {
           title: 'Sebagian baris berkas perlu diperbaiki',
           message:
-            'Toko sudah berhasil dibuat, namun berkas daftar barang belum dapat dimasukkan otomatis.',
+            'Toko sudah berhasil dibuat, namun berkas daftar menu belum dapat dimasukkan otomatis.',
           rowErrors: uploaded.errors,
           workspaceCreated: true
         }
@@ -99,7 +100,7 @@ async function runOnboardingDataSetup(params: {
         needsImportReupload: false
       })
     }
-    onStatus('Memasukkan daftar barang ke katalog toko…')
+    onStatus('Memasukkan daftar menu ke katalog toko…')
     await runners.commitImport(importId)
   }
   return null
@@ -140,6 +141,8 @@ export function useOnboardingSubmit(params: {
           payload: {
             name: draft.workspaceName.trim(),
             businessType: draft.businessType,
+            businessTypeLabel:
+              draft.businessType === 'other_fnb' ? draft.businessTypeLabel.trim() : undefined,
             timezone: draft.timezone
           },
           idempotencyKey: checkpoint.workspaceIdempotencyKey
@@ -165,6 +168,8 @@ export function useOnboardingSubmit(params: {
         setSubmitIssue(dataIssue)
         return
       }
+      setStatusText('Asisten sedang membaca kondisi awal tokomu…')
+      await triggerInitialScan().catch(() => undefined)
       params.onCompleteClear()
       setStatusText(null)
       router.replace(destination)
@@ -173,7 +178,7 @@ export function useOnboardingSubmit(params: {
       const normalized = normalizeOperationalError(error)
       setStatusText(null)
       setSubmitIssue({
-        title: workspaceId ? 'Toko sudah dibuat, barang awal tertunda' : 'Gagal membuat toko',
+        title: workspaceId ? 'Toko sudah dibuat, menu awal tertunda' : 'Gagal membuat toko',
         message: normalized.message,
         workspaceCreated: Boolean(workspaceId)
       })

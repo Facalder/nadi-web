@@ -27,6 +27,7 @@ export type ImportFilePreview = {
 export type OnboardingDraft = {
   workspaceName: string
   businessType: BusinessType
+  businessTypeLabel: string
   timezone: string
   dataSetup: DataSetupMode
   excludedStarterSkus: string[]
@@ -49,6 +50,7 @@ export type OnboardingCheckpoint = {
 export type CreateWorkspacePayload = {
   name: string
   businessType: BusinessType
+  businessTypeLabel?: string
   timezone: string
 }
 

@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import {
+  BusinessTypeLabelField,
   WORKSPACE_BUSINESS_OPTIONS,
   WORKSPACE_TIMEZONES,
   WorkspaceSelectField
@@ -16,18 +17,31 @@ import { SettingsFormActions } from './settings-form-actions'
 import { SettingsRow } from './settings-row'
 import { SettingsTextField } from './settings-text-field'
 
+const formatRate = (bps: number) => String(bps / 100).replace('.', ',')
+
 function toFormValues(profile: WorkspaceProfile): WorkspaceProfileFormValues {
   return {
     name: profile.name,
     businessType: profile.businessType,
+    businessTypeLabel: profile.businessTypeLabel ?? '',
     timezone: profile.timezone,
     address: profile.address ?? '',
     phone: profile.phone ?? '',
-    receiptFooter: profile.receiptFooter ?? ''
+    receiptFooter: profile.receiptFooter ?? '',
+    taxRateBps: formatRate(profile.taxRateBps),
+    serviceRateBps: formatRate(profile.serviceRateBps)
   }
 }
 
-const TEXT_FIELD_NAMES = ['name', 'address', 'phone', 'receiptFooter'] as const
+const TEXT_FIELD_NAMES = [
+  'name',
+  'businessTypeLabel',
+  'address',
+  'phone',
+  'receiptFooter',
+  'taxRateBps',
+  'serviceRateBps'
+] as const
 
 function useWorkspaceForm(profile: WorkspaceProfile) {
   const { saveWorkspace } = useSettingsMutations()
@@ -80,6 +94,18 @@ const TEXT_FIELDS = {
     placeholder: 'Contoh: Barang yang sudah dibeli tidak dapat ditukar…',
     description: 'Maksimal 200 karakter. Kosongkan jika tidak perlu.',
     multiline: true
+  },
+  taxRateBps: {
+    label: 'Pajak (%)',
+    placeholder: '10…',
+    description: 'Isi 0 jika tidak memungut. Cek tarif resminya ke pemda setempat.',
+    inputMode: 'decimal'
+  },
+  serviceRateBps: {
+    label: 'Biaya layanan (%)',
+    placeholder: '5…',
+    description: 'Hanya untuk pesanan makan di tempat.',
+    inputMode: 'decimal'
   }
 } as const
 
@@ -157,6 +183,27 @@ function WorkspaceIdentityFields({
           }}
         </form.Field>
       </div>
+      <form.Subscribe selector={(state) => state.values.businessType === 'other_fnb'}>
+        {(isOther) =>
+          isOther && (
+            <form.Field name="businessTypeLabel">
+              {(field) => (
+                <BusinessTypeLabelField
+                  id="ws-businessTypeLabel"
+                  value={field.state.value}
+                  error={getFirstFieldError(
+                    field.state.meta.errors,
+                    field.state.meta.isBlurred || form.state.submissionAttempts > 0
+                  )}
+                  disabled={disabled}
+                  onBlur={field.handleBlur}
+                  onChange={field.handleChange}
+                />
+              )}
+            </form.Field>
+          )
+        }
+      </form.Subscribe>
     </>
   )
 }
@@ -196,6 +243,10 @@ export function WorkspaceProfileForm({
             <WorkspaceTextField form={form} name="address" disabled={!canManage} />
             <WorkspaceTextField form={form} name="phone" disabled={!canManage} />
             <WorkspaceTextField form={form} name="receiptFooter" disabled={!canManage} />
+            <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
+              <WorkspaceTextField form={form} name="taxRateBps" disabled={!canManage} />
+              <WorkspaceTextField form={form} name="serviceRateBps" disabled={!canManage} />
+            </div>
           </CardContent>
           {canManage && (
             <SettingsFormActions

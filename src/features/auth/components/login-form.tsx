@@ -50,7 +50,7 @@ function LoginFieldsForm({
 }) {
   const form = useForm({
     defaultValues: { email: initialEmail ?? '', password: '' },
-    validators: { onBlur: loginFormSchema, onSubmit: loginFormSchema },
+    validators: { onChange: loginFormSchema, onSubmit: loginFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'login-email', errors: formApi.getFieldMeta('email')?.errors ?? [] },

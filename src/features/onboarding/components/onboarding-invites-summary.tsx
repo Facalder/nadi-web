@@ -1,11 +1,11 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import Link from 'next/link'
 import { InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
-  BUSINESS_TYPE_LABELS,
   formatFileSize,
   formatTimezoneLabel,
   STARTER_PRODUCT_TEMPLATES
@@ -13,7 +13,7 @@ import {
 import type { OnboardingSubmitIssue } from '@/features/onboarding/hooks/use-onboarding-submit'
 import type { OnboardingDraft } from '@/features/onboarding/types'
 import { ROUTES } from '@/shared/routes'
-import { formatIdr } from '@/shared/format'
+import { formatBusinessType, formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 
 function describeDataSetup(
@@ -25,12 +25,13 @@ function describeDataSetup(
     const samples = STARTER_PRODUCT_TEMPLATES[draft.businessType]
     const excluded = new Set(draft.excludedStarterSkus)
     const count = samples.filter((item) => !excluded.has(item.sku)).length
-    return `${count} dari ${samples.length} contoh menu ${BUSINESS_TYPE_LABELS[draft.businessType]}`
+    const typeName = formatBusinessType(draft.businessType, draft.businessTypeLabel)
+    return `${count} dari ${samples.length} contoh menu ${typeName}`
   }
   if (draft.dataSetup === 'manual_quick') {
     return draft.quickProducts.length > 0
-      ? `${draft.quickProducts.length} barang siap dimasukkan`
-      : 'Belum ada barang (bisa ditambah di dashboard)'
+      ? `${draft.quickProducts.length} menu siap dimasukkan`
+      : 'Belum ada menu (bisa ditambah di dashboard)'
   }
   if (draft.dataSetup === 'import_csv') {
     if (uploadedImportId) {
@@ -84,7 +85,7 @@ function SummaryRow({
       >
         <span>{value}</span>
         {onEdit && (
-          <Button type="button" variant="ghost" size="xs" aria-label={editLabel} onClick={onEdit}>
+          <Button type="button" variant="ghost" aria-label={editLabel} onClick={onEdit}>
             Ubah
           </Button>
         )}
@@ -150,7 +151,7 @@ export function SummaryStep({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <Card className="overflow-hidden rounded-2xl block gap-0 py-0">
         <dl className="grid gap-3 p-5 text-sm">
           <SummaryRow
             label="Nama toko"
@@ -162,7 +163,7 @@ export function SummaryStep({
           />
           <SummaryRow
             label="Jenis usaha"
-            value={BUSINESS_TYPE_LABELS[draft.businessType]}
+            value={formatBusinessType(draft.businessType, draft.businessTypeLabel)}
             editLabel="Ubah jenis usaha"
             withBorder
             onEdit={editIdentity}
@@ -175,9 +176,9 @@ export function SummaryStep({
             onEdit={editIdentity}
           />
           <SummaryRow
-            label="Isi barang awal"
+            label="Isi menu awal"
             value={describeDataSetup(draft, uploadedImportId, importFileName)}
-            editLabel="Ubah isi barang awal"
+            editLabel="Ubah isi menu awal"
             alignRight
             onEdit={editData}
           />
@@ -195,7 +196,7 @@ export function SummaryStep({
             ))}
           </ul>
         )}
-      </div>
+      </Card>
 
       {statusText && !issue && (
         <Alert variant="info" role="status">

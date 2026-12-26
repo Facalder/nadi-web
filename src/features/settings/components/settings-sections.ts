@@ -16,9 +16,14 @@ import {
   WarningOctagonIcon
 } from '@phosphor-icons/react'
 import { hasPermission, type Permission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardPath, DASHBOARD_SUBPATHS } from '@/shared/routes'
+import {
+  normalizeSettingsContext,
+  normalizeSettingsSection,
+  type SettingsContextSlug
+} from '@/shared/url-hygiene'
 
-export type SettingsContext = 'account' | 'workspace'
+export type SettingsContext = SettingsContextSlug
 
 export type SettingsSection = {
   context: SettingsContext
@@ -33,65 +38,65 @@ export type SettingsSection = {
 }
 
 export const SETTINGS_SECTIONS = [
-  { context: 'account', id: 'profile', label: 'Profil', icon: UserCircleIcon },
-  { context: 'account', id: 'appearance', label: 'Tampilan', icon: PaletteIcon },
-  { context: 'account', id: 'security', label: 'Kata Sandi', icon: KeyIcon },
-  { context: 'account', id: 'sessions', label: 'Perangkat Aktif', icon: DevicesIcon },
-  { context: 'account', id: 'notifications', label: 'Notifikasi', icon: BellIcon },
-  { context: 'account', id: 'workspaces', label: 'Daftar Toko', icon: StorefrontIcon },
-  { context: 'account', id: 'access', label: 'Hak Akses', icon: ShieldCheckIcon },
+  { context: 'akun', id: 'profil', label: 'Profil', icon: UserCircleIcon },
+  { context: 'akun', id: 'tampilan', label: 'Tampilan', icon: PaletteIcon },
+  { context: 'akun', id: 'kata-sandi', label: 'Kata Sandi', icon: KeyIcon },
+  { context: 'akun', id: 'perangkat', label: 'Perangkat Aktif', icon: DevicesIcon },
+  { context: 'akun', id: 'notifikasi', label: 'Notifikasi', icon: BellIcon },
+  { context: 'akun', id: 'daftar-toko', label: 'Daftar Toko', icon: StorefrontIcon },
+  { context: 'akun', id: 'hak-akses', label: 'Hak Akses', icon: ShieldCheckIcon },
   {
-    context: 'workspace',
-    id: 'profile',
+    context: 'toko',
+    id: 'profil',
     label: 'Profil Toko',
     icon: StorefrontIcon,
     permission: 'workspace:read'
   },
   {
-    context: 'workspace',
-    id: 'members',
+    context: 'toko',
+    id: 'karyawan',
     label: 'Karyawan',
     icon: UsersThreeIcon,
     permission: 'members:read'
   },
   {
-    context: 'workspace',
-    id: 'roles',
+    context: 'toko',
+    id: 'jabatan',
     label: 'Jabatan & Izin',
     icon: IdentificationBadgeIcon,
     permission: 'roles:read'
   },
   {
-    context: 'workspace',
-    id: 'assistant',
+    context: 'toko',
+    id: 'asisten',
     label: 'Aturan Asisten',
     icon: SlidersHorizontalIcon,
     permission: 'ai:read'
   },
   {
-    context: 'workspace',
-    id: 'audit',
+    context: 'toko',
+    id: 'aktivitas',
     label: 'Catatan Aktivitas',
     icon: ClockCounterClockwiseIcon,
     permission: 'audit:read'
   },
   {
-    context: 'workspace',
+    context: 'toko',
     id: 'media',
     label: 'Galeri Media',
     icon: ImagesIcon,
     permission: 'media:read'
   },
   {
-    context: 'workspace',
-    id: 'trash',
+    context: 'toko',
+    id: 'sampah',
     label: 'Tempat Sampah',
     icon: TrashIcon,
     permission: 'trash:manage'
   },
   {
-    context: 'workspace',
-    id: 'danger',
+    context: 'toko',
+    id: 'hapus-toko',
     label: 'Hapus Toko',
     icon: WarningOctagonIcon,
     permission: 'workspace:manage'
@@ -123,22 +128,31 @@ export function listSettingsSections(
   )
 }
 
-export function buildSettingsHref(section: Pick<SettingsSection, 'context' | 'id'>): string {
-  return `${ROUTES.SETTINGS}?context=${section.context}&section=${section.id}`
+export function buildSettingsHref(
+  section: Pick<SettingsSection, 'context' | 'id'>,
+  roleSlug?: string | null
+): string {
+  const base = roleSlug
+    ? buildDashboardPath(roleSlug, DASHBOARD_SUBPATHS.SETTINGS)
+    : DASHBOARD_SUBPATHS.SETTINGS
+  return `${base}?konteks=${section.context}&bagian=${section.id}`
 }
 
 export function resolveSettingsLocation(
   params: { context: string | null; section: string | null },
   permissions: readonly Permission[]
 ): SettingsLocation {
-  const hasContext = params.context === 'account' || params.context === 'workspace'
-  const context: SettingsContext = hasContext
-    ? (params.context as SettingsContext)
+  const normalizedContext = normalizeSettingsContext(params.context)
+  const normalizedSection = normalizeSettingsSection(params.section)
+  const context: SettingsContext = normalizedContext
+    ? normalizedContext
     : hasPermission(permissions, 'workspace:read')
-      ? 'workspace'
-      : 'account'
+      ? 'toko'
+      : 'akun'
   const inContext: SettingsSection[] = SETTINGS_SECTIONS.filter((item) => item.context === context)
-  const requested = hasContext ? inContext.find((item) => item.id === params.section) : undefined
+  const requested = normalizedContext
+    ? inContext.find((item) => item.id === normalizedSection)
+    : undefined
   const section = requested ?? listSettingsSections(context, permissions)[0] ?? inContext[0]
   return {
     context,

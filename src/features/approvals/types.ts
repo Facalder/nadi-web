@@ -34,7 +34,10 @@ export type ProposalItem = {
   maskedEvidenceRefs: string[]
   estimatedImpactIdr: number
   proposedPayload: Record<string, unknown>
+  customerName: string | null
   decisionNote: string | null
+  decidedBy: string | null
+  decidedAt: string | null
   expiresAt: string | null
   executedAt: string | null
   createdAt: string
@@ -52,6 +55,8 @@ export type AgentRunItem = {
 export type MessageSimulationItem = {
   id: string
   proposalId: string
+  customerName: string | null
+  whatsappUrl: string | null
   channel: MessageSimulationChannel
   renderedMessage: string
   status: MessageSimulationStatus
@@ -62,11 +67,14 @@ export type DecideProposalPayload = {
   proposalId: string
   decision: 'approve' | 'reject'
   decisionNote?: string
+  modifiedPayload?: Record<string, unknown>
 }
 
 export type ScanSummaryResult = {
   run: AgentRunItem
   insightsCreated: number
   proposalsCreated: number
+  approvalsCreated: number
   autoSnoozed: boolean
+  latestInsight: InsightItem | null
 }

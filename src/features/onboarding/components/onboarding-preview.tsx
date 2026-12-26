@@ -1,5 +1,5 @@
 import type { DataSetupMode } from '@/features/onboarding/types'
-import type { BusinessType, ProductUnit } from '@/shared/enums'
+import type { ProductUnit } from '@/shared/enums'
 import { formatIdr } from '@/shared/format'
 import {
   PRODUCTS_CSV_TEMPLATE,
@@ -8,14 +8,6 @@ import {
 } from '@/shared/starter-templates'
 
 export { PRODUCTS_CSV_TEMPLATE, STARTER_PRODUCT_TEMPLATES }
-
-export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
-  coffee_shop: 'Kedai kopi',
-  fashion: 'Busana & ritel pakaian',
-  catering: 'Katering',
-  retail: 'Toko ritel',
-  culinary: 'Kuliner & restoran'
-}
 
 export const TIMEZONE_OPTIONS = [
   { value: 'Asia/Jakarta', short: 'WIB', city: 'Jakarta' },
@@ -27,8 +19,8 @@ export const QUICK_UNIT_OPTIONS: readonly ProductUnit[] = ['pcs', 'porsi', 'kg',
 
 export const DATA_SETUP_LABELS: Record<DataSetupMode, string> = {
   starter_pack: 'Pakai contoh menu siap jual (Direkomendasikan)',
-  manual_quick: 'Tambah 1 sampai 5 barang sendiri',
-  import_csv: 'Masukkan daftar barang dari Excel',
+  manual_quick: 'Tambah 1 sampai 5 menu sendiri',
+  import_csv: 'Masukkan daftar menu dari Excel',
   skip: 'Lewati dulu, isi nanti dari dashboard'
 }
 

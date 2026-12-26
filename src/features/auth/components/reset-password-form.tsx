@@ -32,7 +32,7 @@ function ResetPasswordFields({
 }) {
   const form = useForm({
     defaultValues: { password: '', confirmPassword: '' },
-    validators: { onBlur: resetPasswordFormSchema, onSubmit: resetPasswordFormSchema },
+    validators: { onChange: resetPasswordFormSchema, onSubmit: resetPasswordFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'reset-password', errors: formApi.getFieldMeta('password')?.errors ?? [] },
@@ -150,7 +150,7 @@ export function ResetPasswordForm({
             setNotice(null)
             try {
               await resetMutation.mutateAsync({ token, newPassword })
-              router.replace(`${ROUTES.LOGIN}?reset=1`)
+              router.replace(`${ROUTES.LOGIN}?diatur-ulang=1`)
             } catch (error) {
               setNotice(
                 extractServerErrorNotice(error, { title: 'Gagal memperbarui kata sandi' }).notice

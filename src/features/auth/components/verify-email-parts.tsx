@@ -1,5 +1,6 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import Link from 'next/link'
 import { useEffect, type RefObject } from 'react'
 import { useForm } from '@tanstack/react-form'
@@ -29,14 +30,15 @@ export function VerifyHeader({
           <>
             Masukkan 6 angka yang dikirim ke{' '}
             <span className="font-semibold text-foreground">{email}</span>.{' '}
-            <button
+            <Button
+              variant="ghost"
               ref={editButtonRef}
               type="button"
               onClick={onEditEmail}
-              className="inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+              className="h-auto gap-0 hover:bg-transparent inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
             >
               Ganti email
-            </button>
+            </Button>
           </>
         ) : (
           'Masukkan email kamu lalu ketik kode verifikasi 6 angka.'
@@ -63,7 +65,7 @@ export function EmailChangeDrawer({
 }) {
   const form = useForm({
     defaultValues: { email: value },
-    validators: { onBlur: emailOnlyFormSchema, onSubmit: emailOnlyFormSchema },
+    validators: { onChange: emailOnlyFormSchema, onSubmit: emailOnlyFormSchema },
     onSubmitInvalid: () => {
       inputRef.current?.focus()
     },
@@ -86,14 +88,19 @@ export function EmailChangeDrawer({
       className="group grid transition-[grid-template-rows,opacity,margin-top] duration-280 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
     >
       <div className="min-h-0 overflow-hidden">
-        <form
-          method="POST"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void form.handleSubmit()
-          }}
+        <Item
+          variant="outline"
+          render={
+            <form
+              method="POST"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                void form.handleSubmit()
+              }}
+            />
+          }
           className="motion-safe-shift flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-transform duration-280 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
         >
           <form.Field name="email">
@@ -149,7 +156,7 @@ export function EmailChangeDrawer({
               {saving ? 'Mengirim…' : 'Kirim kode'}
             </Button>
           </div>
-        </form>
+        </Item>
       </div>
     </div>
   )
@@ -172,7 +179,7 @@ export function OtpCodeField({
     <Field data-invalid={error ? 'true' : undefined}>
       <div className="flex items-center justify-between gap-2">
         <FieldLabel htmlFor="verify-otp">Kode 6 angka</FieldLabel>
-        <Button type="button" variant="ghost" size="xs" onClick={onPasteClick}>
+        <Button type="button" variant="ghost" onClick={onPasteClick}>
           Tempel kode
         </Button>
       </div>
@@ -184,6 +191,7 @@ export function OtpCodeField({
         pattern={REGEXP_ONLY_DIGITS}
         inputMode="numeric"
         autoComplete="one-time-code"
+        fullWidth
         containerClassName="justify-center"
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? 'verify-otp-error' : undefined}
@@ -192,21 +200,13 @@ export function OtpCodeField({
       >
         <InputOTPGroup>
           {[0, 1, 2].map((index) => (
-            <InputOTPSlot
-              key={index}
-              index={index}
-              className="size-10 text-base font-semibold sm:size-12 sm:text-lg"
-            />
+            <InputOTPSlot key={index} index={index} />
           ))}
         </InputOTPGroup>
         <InputOTPSeparator />
         <InputOTPGroup>
           {[3, 4, 5].map((index) => (
-            <InputOTPSlot
-              key={index}
-              index={index}
-              className="size-10 text-base font-semibold sm:size-12 sm:text-lg"
-            />
+            <InputOTPSlot key={index} index={index} />
           ))}
         </InputOTPGroup>
       </InputOTP>

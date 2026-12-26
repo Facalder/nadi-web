@@ -14,6 +14,7 @@ import {
   DataLoadingState
 } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions } from '@/components/ui/table-row-actions'
 import { useAuthMeQuery } from '@/features/auth'
@@ -23,6 +24,7 @@ import { formatDateId, TRASH_ENTITY_LABELS } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import { useSettingsMutations, useTrashQuery } from '../hooks/use-settings'
 import type { TrashEntry } from '../types'
+import { TrashPreviewSheet } from './trash-preview-sheet'
 
 const TRASH_FILTERS: readonly OwnerTableFilterDef<TrashEntry>[] = [
   {
@@ -65,17 +67,29 @@ const matchesTrashSearch = (row: TrashEntry, q: string) => {
 function TrashTableRow({
   entry,
   visibleCols,
+  onPreview,
   onRestore,
   onPurge
 }: {
   entry: TrashEntry
   visibleCols: Record<string, boolean>
+  onPreview: () => void
   onRestore: () => void
   onPurge: () => void
 }) {
   return (
     <TableRow>
-      <TableCell className="font-medium text-foreground">{entry.displayName}</TableCell>
+      <TableCell className="font-medium text-foreground">
+        <Button
+          type="button"
+          variant="link"
+          className="px-0 text-left whitespace-normal"
+          aria-label={`Lihat isi ${entry.displayName}`}
+          onClick={onPreview}
+        >
+          {entry.displayName}
+        </Button>
+      </TableCell>
       {visibleCols.entityType && (
         <TableCell>
           <Badge variant="secondary">
@@ -97,7 +111,10 @@ function TrashTableRow({
         <TableRowActions
           rowLabel={entry.displayName}
           onDelete={onPurge}
-          moreActions={[{ label: 'Kembalikan', onSelect: onRestore }]}
+          moreActions={[
+            { label: 'Lihat isi', onSelect: onPreview },
+            { label: 'Kembalikan', onSelect: onRestore }
+          ]}
         />
       </TableCell>
     </TableRow>
@@ -146,12 +163,35 @@ function TrashConfirmDialogs(props: {
   )
 }
 
+function TrashHeader({
+  pending,
+  onPurgeExpired
+}: {
+  pending: boolean
+  onPurgeExpired: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-base font-semibold tracking-tight">Tempat Sampah</h2>
+        <p className="text-sm text-muted-foreground">
+          Yang dihapus disimpan 30 hari. Tekan namanya untuk melihat isinya sebelum dikembalikan.
+        </p>
+      </div>
+      <PageHeaderButton variant="outline" disabled={pending} onClick={onPurgeExpired}>
+        {pending ? 'Membersihkan…' : 'Bersihkan Kedaluwarsa'}
+      </PageHeaderButton>
+    </div>
+  )
+}
+
 export function TrashView() {
   const meQuery = useAuthMeQuery(true)
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canManage = hasPermission(permissions, 'trash:manage')
   const cursor = useCursorStack()
   const [purgeTarget, setPurgeTarget] = useState<TrashEntry | null>(null)
+  const [previewTarget, setPreviewTarget] = useState<TrashEntry | null>(null)
   const [confirmExpired, setConfirmExpired] = useState(false)
   const query = useTrashQuery({ cursor: cursor.currentCursor, limit: 50 }, canManage)
   const mutations = useSettingsMutations()
@@ -162,21 +202,10 @@ export function TrashView() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold tracking-tight">Tempat Sampah</h2>
-          <p className="text-sm text-muted-foreground">
-            Data yang dihapus disimpan sementara selama 30 hari dan bisa dikembalikan satu klik.
-          </p>
-        </div>
-        <PageHeaderButton
-          variant="outline"
-          disabled={mutations.purgeExpired.isPending}
-          onClick={() => setConfirmExpired(true)}
-        >
-          {mutations.purgeExpired.isPending ? 'Membersihkan…' : 'Bersihkan Kedaluwarsa'}
-        </PageHeaderButton>
-      </div>
+      <TrashHeader
+        pending={mutations.purgeExpired.isPending}
+        onPurgeExpired={() => setConfirmExpired(true)}
+      />
 
       <OwnerDataTable
         rows={items}
@@ -219,10 +248,24 @@ export function TrashView() {
           <TrashTableRow
             entry={entry}
             visibleCols={visibleCols}
+            onPreview={() => setPreviewTarget(entry)}
             onRestore={() => mutations.restoreTrash.mutate(entry.id)}
             onPurge={() => setPurgeTarget(entry)}
           />
         )}
+      />
+
+      <TrashPreviewSheet
+        entry={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        onRestore={(entry) => {
+          setPreviewTarget(null)
+          mutations.restoreTrash.mutate(entry.id)
+        }}
+        onPurge={(entry) => {
+          setPreviewTarget(null)
+          setPurgeTarget(entry)
+        }}
       />
 
       <TrashConfirmDialogs

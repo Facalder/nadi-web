@@ -1,5 +1,6 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import { useState } from 'react'
 import { DesktopIcon, SignOutIcon } from '@phosphor-icons/react'
 import {
@@ -10,7 +11,6 @@ import {
 } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useAuthMeQuery } from '@/features/auth'
 import { formatDateTimeId } from '@/shared/format'
 import { useAccountMutations, useAccountSessionsQuery } from '../hooks/use-settings'
 import type { AccountSessionItem } from '../types'
@@ -40,13 +40,18 @@ function formatUserAgent(raw: string | null | undefined): string {
   return browser ?? system ?? 'Perangkat tidak dikenal'
 }
 
+function formatActivity(device: AccountSessionItem): string {
+  if (device.isActiveNow) return 'Aktif sekarang'
+  if (!device.lastActiveAt) return 'Belum ada aktivitas tercatat'
+  return `Terakhir aktif ${formatDateTimeId(device.lastActiveAt)}`
+}
+
 export function AccountSessionsSection() {
-  const currentSessionId = useAuthMeQuery(true).data?.session.id
-  const sessionsQuery = useAccountSessionsQuery(Boolean(currentSessionId))
+  const sessionsQuery = useAccountSessionsQuery()
   const { revokeSession, revokeOtherSessions } = useAccountMutations()
   const [revokeTarget, setRevokeTarget] = useState<AccountSessionItem | 'others' | null>(null)
   const items = sessionsQuery.data ?? []
-  const hasOthers = items.some((session) => session.id !== currentSessionId)
+  const hasOthers = items.some((session) => !session.isCurrent)
 
   return (
     <SettingsRow
@@ -68,7 +73,7 @@ export function AccountSessionsSection() {
     >
       {sessionsQuery.isPending ? (
         <DataLoadingState rows={2} />
-      ) : sessionsQuery.isError ? (
+      ) : sessionsQuery.isError && !sessionsQuery.data ? (
         <DataErrorState onRetry={() => void sessionsQuery.refetch()} />
       ) : items.length === 0 ? (
         <DataEmptyState
@@ -76,9 +81,13 @@ export function AccountSessionsSection() {
           description="Sesi perangkat yang sedang masuk akan tampil di sini."
         />
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+        <Item
+          variant="outline"
+          render={<ul />}
+          className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+        >
           {items.map((sess) => {
-            const isCurrent = sess.id === currentSessionId
+            const isCurrent = sess.isCurrent
             return (
               <li key={sess.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5">
                 <div className="flex min-w-0 items-start gap-3">
@@ -94,6 +103,9 @@ export function AccountSessionsSection() {
                       </span>
                       {isCurrent && <Badge variant="default">Perangkat ini</Badge>}
                     </div>
+                    <span className="text-xs font-medium text-foreground">
+                      {formatActivity(sess)}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {sess.ipAddress ? `IP ${sess.ipAddress} · ` : ''}
                       Masuk {formatDateTimeId(sess.createdAt)} · Berlaku hingga{' '}
@@ -105,18 +117,18 @@ export function AccountSessionsSection() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     disabled={revokeSession.isPending}
                     aria-label={`Keluarkan ${formatUserAgent(sess.userAgent)}`}
                     onClick={() => setRevokeTarget(sess)}
                   >
-                    Keluarkan
+                    <SignOutIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+                    <span>Keluarkan</span>
                   </Button>
                 )}
               </li>
             )
           })}
-        </ul>
+        </Item>
       )}
       <ConfirmActionDialog
         open={revokeTarget !== null}
@@ -131,7 +143,7 @@ export function AccountSessionsSection() {
         destructive
         onConfirm={() => {
           if (revokeTarget === 'others') revokeOtherSessions.mutate()
-          else if (revokeTarget) revokeSession.mutate(revokeTarget.token)
+          else if (revokeTarget) revokeSession.mutate(revokeTarget.id)
           setRevokeTarget(null)
         }}
       />

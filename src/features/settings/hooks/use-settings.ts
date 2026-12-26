@@ -1,16 +1,16 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { authQueryKeys } from '@/features/auth'
 import {
   activateKillSwitch,
   changeAccountPassword,
-  deleteCurrentWorkspace,
   fetchAccountSessions,
   fetchAuditLogs,
   fetchCurrentWorkspace,
   fetchGovernancePolicy,
+  fetchTrashDetail,
   fetchTrashItems,
   purgeExpiredTrash,
   purgeTrashItem,
@@ -57,6 +57,8 @@ export function useAccountSessionsQuery(enabled = true) {
     queryKey: settingsQueryKeys.sessions(),
     queryFn: ({ signal }) => fetchAccountSessions(signal),
     enabled,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: 'always',
     meta: SUPPRESS_TOAST
   })
 }
@@ -70,6 +72,15 @@ export function useAuditLogsQuery(
     queryFn: ({ signal }) => fetchAuditLogs(params, signal),
     placeholderData: keepPreviousData,
     enabled,
+    meta: SUPPRESS_TOAST
+  })
+}
+
+export function useTrashDetailQuery(trashId: string | null) {
+  return useQuery({
+    queryKey: [...settingsQueryKeys.all, 'trash-detail', trashId] as const,
+    queryFn: ({ signal }) => fetchTrashDetail(trashId ?? '', signal),
+    enabled: Boolean(trashId),
     meta: SUPPRESS_TOAST
   })
 }
@@ -181,14 +192,6 @@ export function useSettingsMutations() {
             : 'Tidak ada data kedaluwarsa yang perlu dibersihkan.'
         )
         await queryClient.invalidateQueries({ queryKey: settingsQueryKeys.all })
-      }
-    }),
-    deleteWorkspace: useMutation({
-      mutationFn: deleteCurrentWorkspace,
-      onSuccess: async () => {
-        toast.success('Toko berhasil dihapus.')
-        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
-        await queryClient.invalidateQueries({ queryKey: authQueryKeys.all })
       }
     })
   }

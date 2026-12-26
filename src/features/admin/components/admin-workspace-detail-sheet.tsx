@@ -1,5 +1,7 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
+import { Card } from '@/components/ui/card'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -25,7 +27,7 @@ import type { AdminWorkspaceDetail } from '../types'
 function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card p-3.5 text-center">
+      <Card className="grid grid-cols-3 gap-2 rounded-2xl p-3.5 text-center">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">Anggota</span>
           <span className="type-title type-numeric text-foreground">
@@ -44,9 +46,9 @@ function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
             {formatNumberId(detail.transactionsCount)}
           </span>
         </div>
-      </div>
+      </Card>
 
-      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm">
+      <Card className="flex flex-col gap-2 rounded-2xl p-4 text-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">Status</span>
           <Badge variant={detail.status === 'suspended' ? 'destructive' : 'default'}>
@@ -72,10 +74,10 @@ function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
             <AlertDescription>{detail.suspendedReason}</AlertDescription>
           </Alert>
         )}
-      </div>
+      </Card>
 
       {detail.aiPolicy && (
-        <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-4 text-sm">
+        <Card className="flex flex-col gap-1.5 rounded-2xl p-4 text-sm">
           <span className="font-medium text-foreground">Kebijakan Asisten</span>
           <span className="text-xs text-muted-foreground">
             Kill-switch: {detail.aiPolicy.killSwitchActive ? 'Aktif' : 'Mati'} · Interval cek:{' '}
@@ -84,7 +86,7 @@ function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
           <span className="text-xs text-muted-foreground">
             Cek terakhir: {formatDateTimeId(detail.aiPolicy.lastProactiveScanAt)}
           </span>
-        </div>
+        </Card>
       )}
 
       {detail.productNamesSample.length > 0 && (
@@ -105,15 +107,17 @@ function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
           <span className="text-sm font-medium text-foreground">Pemeriksaan terakhir</span>
           <ul className="flex flex-col gap-1.5">
             {detail.recentAiRuns.slice(0, 5).map((run) => (
-              <li
+              <Item
+                variant="outline"
+                render={<li />}
                 key={run.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs flex-nowrap"
               >
                 <span className="text-muted-foreground">{formatDateTimeId(run.createdAt)}</span>
                 <Badge variant={run.status === 'failed' ? 'destructive' : 'secondary'}>
                   {run.status}
                 </Badge>
-              </li>
+              </Item>
             ))}
           </ul>
         </div>
@@ -144,7 +148,7 @@ export function AdminWorkspaceDetailSheet({
           <SheetTitle>{detail?.name ?? 'Detail toko'}</SheetTitle>
           <SheetDescription>
             {detail
-              ? `${formatBusinessType(detail.businessType)} · ${detail.slug}`
+              ? `${formatBusinessType(detail.businessType, detail.businessTypeLabel)} · ${detail.slug}`
               : 'Memuat data operasional toko…'}
           </SheetDescription>
         </SheetHeader>

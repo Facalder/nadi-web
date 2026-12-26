@@ -1,9 +1,9 @@
 'use client'
 
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeader, PageHeaderLink } from '@/components/layout/page-header'
 import { useAuthMeQuery } from '@/features/auth'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 
 export function ApprovalsPageHeader({
   title,
@@ -13,6 +13,7 @@ export function ApprovalsPageHeader({
   description: string
 }) {
   const permissions = useAuthMeQuery(true).data?.activeWorkspace?.effectivePermissions ?? []
+  const routes = useDashboardRoutes()
 
   return (
     <PageHeader
@@ -20,7 +21,7 @@ export function ApprovalsPageHeader({
       description={description}
       actions={
         hasPermission(permissions, 'ai:read') && (
-          <PageHeaderLink href={ROUTES.SETTINGS_ASSISTANT} variant="outline">
+          <PageHeaderLink href={routes.SETTINGS_ASSISTANT} variant="outline">
             Aturan Asisten
           </PageHeaderLink>
         )

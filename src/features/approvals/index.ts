@@ -1,1 +1,5 @@
+export { triggerInitialScan } from './api/approvals.api'
+export { LatestInsightAlert } from './components/latest-insight-alert'
+export { ScanResultDialog } from './components/scan-result-dialog'
 export { useTriggerScanMutation } from './hooks/use-approvals'
+export type { ScanSummaryResult } from './types'

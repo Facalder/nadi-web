@@ -1,0 +1,90 @@
+import { apiClient, unwrapApiResponse } from '@/lib/axios'
+import type { ApiResponse } from '@/shared/api-contract'
+import type { ChatAttachmentInput } from '@/shared/chat-schemas'
+import { API_ROUTES } from '@/shared/routes'
+import type {
+  ChatMessage,
+  ChatThread,
+  ChatWorkflow,
+  CreateWorkflowPayload,
+  SendChatResponse,
+  UpdateWorkflowPayload,
+  WorkflowRunResult
+} from '../types'
+
+const BASE = API_ROUTES.CHAT
+
+export async function fetchChatThreads(signal?: AbortSignal): Promise<ChatThread[]> {
+  const response = await apiClient.get<ApiResponse<ChatThread[]>>(`${BASE}/threads`, { signal })
+  return unwrapApiResponse(response)
+}
+
+export async function fetchThreadMessages(
+  threadId: string,
+  signal?: AbortSignal
+): Promise<ChatMessage[]> {
+  const response = await apiClient.get<ApiResponse<ChatMessage[]>>(
+    `${BASE}/threads/${threadId}/messages`,
+    { signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function sendChatMessageApi(payload: {
+  message: string
+  threadId?: string
+  attachments?: ChatAttachmentInput[]
+}): Promise<SendChatResponse> {
+  const response = await apiClient.post<ApiResponse<SendChatResponse>>(`${BASE}/messages`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function fetchChatWorkflows(signal?: AbortSignal): Promise<ChatWorkflow[]> {
+  const response = await apiClient.get<ApiResponse<ChatWorkflow[]>>(`${BASE}/workflows`, { signal })
+  return unwrapApiResponse(response)
+}
+
+export async function createChatWorkflowApi(payload: CreateWorkflowPayload): Promise<ChatWorkflow> {
+  const response = await apiClient.post<ApiResponse<ChatWorkflow>>(`${BASE}/workflows`, payload)
+  return unwrapApiResponse(response)
+}
+
+export async function updateChatWorkflowApi(
+  id: string,
+  payload: UpdateWorkflowPayload
+): Promise<ChatWorkflow> {
+  const response = await apiClient.patch<ApiResponse<ChatWorkflow>>(
+    `${BASE}/workflows/${id}`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function toggleChatWorkflowApi(id: string, isActive: boolean): Promise<ChatWorkflow> {
+  return updateChatWorkflowApi(id, { isActive })
+}
+
+export async function runChatWorkflowApi(id: string): Promise<WorkflowRunResult> {
+  const response = await apiClient.post<ApiResponse<WorkflowRunResult>>(
+    `${BASE}/workflows/${id}/run`
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function deleteChatWorkflowApi(id: string): Promise<{ deleted: true; id: string }> {
+  const response = await apiClient.delete<ApiResponse<{ deleted: true; id: string }>>(
+    `${BASE}/workflows/${id}`
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function decideChatProposalApi(payload: {
+  proposalId: string
+  decision: 'approve' | 'reject'
+}): Promise<{ id: string; status: string }> {
+  const response = await apiClient.post<ApiResponse<{ id: string; status: string }>>(
+    `${API_ROUTES.HITL}/proposals/${payload.proposalId}/decide`,
+    { decision: payload.decision }
+  )
+  return unwrapApiResponse(response)
+}

@@ -28,7 +28,10 @@ function ChangePasswordFields({
 }) {
   const form = useForm({
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
-    validators: { onBlur: changeFirstPasswordFormSchema, onSubmit: changeFirstPasswordFormSchema },
+    validators: {
+      onChange: changeFirstPasswordFormSchema,
+      onSubmit: changeFirstPasswordFormSchema
+    },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         {

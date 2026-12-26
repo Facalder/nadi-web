@@ -54,6 +54,7 @@ export type UpdateMemberPayload = {
 
 export type RoleSavePayload = {
   name: string
+  slug?: string
   description?: string | null
   permissions: Permission[]
   maxPoAmountIdr?: number | null

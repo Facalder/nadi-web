@@ -74,7 +74,7 @@ export async function readImportFile(
   }
   const parsed = parseCsvPreview(await file.text())
   if (parsed.rowCount === 0) {
-    return { error: 'Tidak ditemukan baris barang. Pastikan isi berada di bawah baris judul.' }
+    return { error: 'Tidak ditemukan baris menu. Pastikan isi berada di bawah baris judul.' }
   }
   return {
     preview: { fileName: file.name, sizeBytes: file.size, kind: 'csv', ...parsed }
@@ -86,7 +86,7 @@ export function downloadImportTemplate() {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = 'contoh-daftar-barang-nadi.csv'
+  anchor.download = 'contoh-daftar-menu-nadi.csv'
   anchor.click()
   URL.revokeObjectURL(url)
 }

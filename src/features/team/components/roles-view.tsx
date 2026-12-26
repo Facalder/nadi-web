@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { PageHeaderButton } from '@/components/layout/page-header'
 import {
   AccessDeniedState,
@@ -22,6 +23,7 @@ import {
 import { useAuthMeQuery } from '@/features/auth'
 import { formatIdr } from '@/shared/format'
 import { hasPermission, isSubsetPermissions, type Permission } from '@/shared/permissions'
+import { buildDashboardPath } from '@/shared/routes'
 import { useRolesQuery, useTeamMutations } from '../hooks/use-team'
 import type { RoleItem } from '../types'
 import { RoleFormSheet } from './role-form-sheet'
@@ -65,11 +67,14 @@ function RolesGrid({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-1 text-sm text-muted-foreground">
+              <p className="truncate font-mono text-xs text-muted-foreground">
+                URL: {buildDashboardPath(role.slug)}
+              </p>
               <p>
                 Dipakai oleh {role.memberCount} karyawan · {role.permissions.length} izin aktif
               </p>
               <p className="type-numeric">
-                Batas PO:{' '}
+                Batas Belanja Stok:{' '}
                 {role.systemKey === 'owner'
                   ? 'Plafon pemilik toko'
                   : role.maxPoAmountIdr !== null
@@ -86,13 +91,15 @@ function RolesGrid({
               </p>
             </CardContent>
             {canEditThisRole && (
-              <CardFooter className="justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => onEdit(role)}>
-                  Ubah Izin
+              <CardFooter className="flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => onEdit(role)}>
+                  <PencilSimpleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+                  <span>Ubah Izin</span>
                 </Button>
                 {!role.isSystem && role.memberCount === 0 && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => onDelete(role)}>
-                    Hapus
+                  <Button type="button" variant="ghost" onClick={() => onDelete(role)}>
+                    <TrashIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+                    <span>Hapus</span>
                   </Button>
                 )}
               </CardFooter>

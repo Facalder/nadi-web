@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeaderLink } from '@/components/layout/page-header'
 import {
   AccessDeniedState,
@@ -12,7 +13,6 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import { useAuthMeQuery } from '@/features/auth'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useGovernancePolicyQuery, useSettingsMutations } from '../hooks/use-settings'
 import { HaltAssistantDialog } from './halt-assistant-dialog'
 import { PolicyFormCard } from './policy-form-card'
@@ -20,6 +20,7 @@ import { SettingsRow } from './settings-row'
 
 export function AssistantSettingsView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canRead = hasPermission(permissions, 'ai:read')
   const canGovern = hasPermission(permissions, 'ai:governance')
@@ -34,10 +35,10 @@ export function AssistantSettingsView() {
   return (
     <SettingsRow
       title="Aturan Asisten"
-      description="Jadwal pemeriksaan otomatis dan batas nominal yang boleh diajukan asisten."
+      description="Kapan asisten memeriksa toko dan belanja apa yang boleh dibuat sendiri."
       actions={
-        <PageHeaderLink href={ROUTES.APPROVALS} variant="outline">
-          Lihat Perlu Izin
+        <PageHeaderLink href={routes.APPROVALS} variant="outline">
+          Lihat Perlu Keputusan
         </PageHeaderLink>
       }
     >
@@ -52,7 +53,7 @@ export function AssistantSettingsView() {
             <AlertTitle>
               {halted
                 ? 'Asisten sedang dihentikan sementara'
-                : 'Asisten berjalan aman dengan izinmu'}
+                : 'Asisten aktif. Perubahan penting tetap menunggu izinmu.'}
             </AlertTitle>
             <AlertDescription>
               {halted

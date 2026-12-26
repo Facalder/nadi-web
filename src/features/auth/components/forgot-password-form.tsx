@@ -22,7 +22,7 @@ export function ForgotPasswordForm() {
 
   const form = useForm({
     defaultValues: { email: '' },
-    validators: { onBlur: forgotPasswordFormSchema, onSubmit: forgotPasswordFormSchema },
+    validators: { onChange: forgotPasswordFormSchema, onSubmit: forgotPasswordFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'forgot-email', errors: formApi.getFieldMeta('email')?.errors ?? [] }
