@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -109,9 +110,10 @@ function AdminDetailBody({ detail }: { detail: AdminWorkspaceDetail }) {
             {detail.recentAiRuns.slice(0, 5).map((run) => (
               <Item
                 variant="outline"
+                size="sm"
                 render={<li />}
                 key={run.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs flex-nowrap"
+                className="flex-nowrap justify-between text-xs"
               >
                 <span className="text-muted-foreground">{formatDateTimeId(run.createdAt)}</span>
                 <Badge variant={run.status === 'failed' ? 'destructive' : 'secondary'}>
@@ -143,7 +145,7 @@ export function AdminWorkspaceDetailSheet({
         if (!next) onClose()
       }}
     >
-      <SheetContent className="flex flex-col sm:max-w-lg">
+      <SheetContent size="lg">
         <SheetHeader>
           <SheetTitle>{detail?.name ?? 'Detail toko'}</SheetTitle>
           <SheetDescription>
@@ -152,7 +154,7 @@ export function AdminWorkspaceDetailSheet({
               : 'Memuat data operasional toko…'}
           </SheetDescription>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-4 pb-4 scroll-contain">
+        <SheetBody>
           {query.isPending ? (
             <DataLoadingState rows={4} />
           ) : query.isError || !detail ? (
@@ -160,7 +162,7 @@ export function AdminWorkspaceDetailSheet({
           ) : (
             <AdminDetailBody detail={detail} />
           )}
-        </div>
+        </SheetBody>
         <SheetFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             Tutup

@@ -276,6 +276,7 @@ export const API_ROUTES = {
   FORECAST: '/forecast',
   HITL: '/hitl',
   CHAT: '/chat',
+  SEARCH: '/search',
   ADMIN: '/admin',
   INTERNAL: '/internal'
 } as const

@@ -28,6 +28,7 @@ import { createMembersController } from '@/server/modules/members/members.contro
 import { createNotificationsController } from '@/server/modules/notifications/notifications.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
+import { createSearchController } from '@/server/modules/search/search.controller'
 import { createTrashController } from '@/server/modules/trash/trash.controller'
 import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
 import { APP_CONSTANTS } from '@/shared/constants'
@@ -100,6 +101,7 @@ export function createApiApp() {
     .route(API_ROUTES.FORECAST, createForecastController())
     .route(API_ROUTES.HITL, createHitlController())
     .route(API_ROUTES.CHAT, createChatController())
+    .route(API_ROUTES.SEARCH, createSearchController())
     .route(API_ROUTES.ADMIN, createAdminController())
     .route(API_ROUTES.INTERNAL, createCronController())
 }

@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions } from '@/components/ui/table-row-actions'
 import { useAuthMeQuery } from '@/features/auth'
-import { useCursorStack } from '@/hooks/use-table-state'
+import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/use-table-state'
 import { BUSINESS_TYPES, WORKSPACE_STATUSES, type WorkspaceStatus } from '@/shared/enums'
 import {
   BUSINESS_TYPE_LABELS,
@@ -76,48 +76,43 @@ const matchesWorkspaceSearch = (row: AdminWorkspaceItem, q: string) =>
   row.ownerEmail.toLowerCase().includes(q)
 
 function AdminSummaryBand({ summary }: { summary: AdminPlatformSummary }) {
+  const cells = [
+    {
+      label: 'Toko aktif',
+      value: summary.workspaces.totalActiveCount,
+      hint: `${formatNumberId(summary.workspaces.suspendedCount)} nonaktif`
+    },
+    {
+      label: 'Pengguna aktif',
+      value: summary.users.activeCount,
+      hint: `${formatNumberId(summary.users.deletedCount)} terhapus`
+    },
+    {
+      label: 'Transaksi POS',
+      value: summary.operations.posTransactionsCount,
+      hint: `${formatNumberId(summary.operations.posVoidedCount)} dibatalkan`
+    },
+    {
+      label: 'Pemeriksaan asisten',
+      value: summary.ai.totalRunsCount,
+      hint: `${formatNumberId(summary.operations.activeProductsCount)} produk aktif`
+    }
+  ]
   return (
     <Panel
       variant="muted"
       aria-label="Ringkasan platform"
-      className="grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+      className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4"
     >
-      <div className="flex flex-col gap-1 p-5">
-        <span className="text-sm font-medium text-muted-foreground">Toko aktif</span>
-        <span className="type-heading type-numeric text-foreground">
-          {formatNumberId(summary.workspaces.totalActiveCount)}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {formatNumberId(summary.workspaces.suspendedCount)} nonaktif
-        </span>
-      </div>
-      <div className="flex flex-col gap-1 p-5">
-        <span className="text-sm font-medium text-muted-foreground">Pengguna aktif</span>
-        <span className="type-heading type-numeric text-foreground">
-          {formatNumberId(summary.users.activeCount)}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {formatNumberId(summary.users.deletedCount)} terhapus
-        </span>
-      </div>
-      <div className="flex flex-col gap-1 p-5">
-        <span className="text-sm font-medium text-muted-foreground">Transaksi POS</span>
-        <span className="type-heading type-numeric text-foreground">
-          {formatNumberId(summary.operations.posTransactionsCount)}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {formatNumberId(summary.operations.posVoidedCount)} dibatalkan
-        </span>
-      </div>
-      <div className="flex flex-col gap-1 p-5">
-        <span className="text-sm font-medium text-muted-foreground">Pemeriksaan asisten</span>
-        <span className="type-heading type-numeric text-foreground">
-          {formatNumberId(summary.ai.totalRunsCount)}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {formatNumberId(summary.operations.activeProductsCount)} produk aktif
-        </span>
-      </div>
+      {cells.map((cell) => (
+        <div key={cell.label} className="flex min-w-0 flex-col gap-1 bg-card p-5">
+          <span className="text-sm font-medium text-muted-foreground">{cell.label}</span>
+          <span className="type-heading type-numeric text-foreground">
+            {formatNumberId(cell.value)}
+          </span>
+          <span className="text-sm text-muted-foreground">{cell.hint}</span>
+        </div>
+      ))}
     </Panel>
   )
 }
@@ -190,9 +185,11 @@ export function AdminView() {
   const meQuery = useAuthMeQuery(true)
   const isSuperAdmin = meQuery.data?.user.role === 'super_admin'
   const cursor = useCursorStack()
+  const [search, setSearch] = useUrlSearchValue()
+  const debouncedSearch = useDebouncedValue(search, 250)
   const summaryQuery = useAdminSummaryQuery(isSuperAdmin)
   const workspacesQuery = useAdminWorkspacesQuery(
-    { cursor: cursor.currentCursor, limit: 50 },
+    { q: debouncedSearch.trim() || undefined, cursor: cursor.currentCursor, limit: 50 },
     isSuperAdmin
   )
   const statusMutation = useAdminStatusMutation()
@@ -201,7 +198,6 @@ export function AdminView() {
     workspace: AdminWorkspaceItem
     nextStatus: WorkspaceStatus
   } | null>(null)
-
   if (meQuery.isPending) return <DataLoadingState rows={4} />
   if (!isSuperAdmin) {
     return (
@@ -232,6 +228,11 @@ export function AdminView() {
         getRowId={(item) => item.id}
         searchName="admin-workspace-search"
         searchPlaceholder="Cari nama toko, slug, atau email pemilik…"
+        searchValue={search}
+        onSearchValueChange={(next) => {
+          setSearch(next)
+          cursor.reset()
+        }}
         matchesSearch={matchesWorkspaceSearch}
         filters={ADMIN_FILTERS}
         sortOptions={ADMIN_SORTS}

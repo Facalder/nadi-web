@@ -27,7 +27,7 @@ export function useAdminSummaryQuery(enabled: boolean) {
 }
 
 export function useAdminWorkspacesQuery(
-  params: { cursor?: string; limit?: number },
+  params: { q?: string; cursor?: string; limit?: number },
   enabled: boolean
 ) {
   return useQuery({

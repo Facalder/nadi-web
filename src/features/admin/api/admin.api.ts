@@ -19,7 +19,7 @@ export async function fetchAdminSummary(signal?: AbortSignal): Promise<AdminPlat
 }
 
 export async function fetchAdminWorkspaces(
-  params: { status?: string; businessType?: string; cursor?: string; limit?: number },
+  params: { q?: string; status?: string; businessType?: string; cursor?: string; limit?: number },
   signal?: AbortSignal
 ): Promise<CursorPage<AdminWorkspaceItem>> {
   const response = await apiClient.get<ApiResponse<CursorPage<AdminWorkspaceItem>>>(

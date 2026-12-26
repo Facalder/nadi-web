@@ -13,6 +13,8 @@ import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { BUSINESS_TYPES, WORKSPACE_STATUSES } from '@/shared/enums'
+import { globalSearchQuerySchema } from '@/shared/search-query'
+import { searchPlatform } from './admin-search.service'
 import {
   getPlatformSummary,
   getPlatformWorkspaceDetail,
@@ -21,6 +23,7 @@ import {
 } from './admin.service'
 
 const listWorkspacesQuerySchema = z.object({
+  q: z.string().trim().max(80).optional(),
   status: z.enum(WORKSPACE_STATUSES).optional(),
   businessType: z.enum(BUSINESS_TYPES).optional(),
   cursor: z.string().min(1).optional(),
@@ -46,6 +49,11 @@ export function createAdminController() {
 
   app.get('/summary', async (c) => {
     const result = await getPlatformSummary(getBindings(c))
+    return jsonOk(c, result)
+  })
+
+  app.get('/search', zValidator('query', globalSearchQuerySchema, zodValidationHook), async (c) => {
+    const result = await searchPlatform(c.req.valid('query'), getBindings(c))
     return jsonOk(c, result)
   })
 

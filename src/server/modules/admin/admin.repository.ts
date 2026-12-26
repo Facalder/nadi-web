@@ -14,6 +14,7 @@ import {
   workspaces
 } from '@/server/db/schema'
 import type { WorkspaceStatus } from '@/shared/enums'
+import { buildTokenLikePatterns } from '@/shared/search-query'
 import type { ListAdminWorkspacesQuery, RawSummaryCounts } from './admin.types'
 
 type TimestampCursor = { timestamp: Date; id: string }
@@ -87,12 +88,16 @@ export async function listWorkspacesCursor(
   cursor: TimestampCursor | null
 ) {
   const conditions = [isNull(workspaces.deletedAt)]
-  if (query.status) {
-    conditions.push(eq(workspaces.status, query.status))
+  for (const pattern of buildTokenLikePatterns(query.q)) {
+    const cond = or(
+      sql`${workspaces.name} LIKE ${pattern} ESCAPE '\\'`,
+      sql`${workspaces.slug} LIKE ${pattern} ESCAPE '\\'`,
+      sql`${user.email} LIKE ${pattern} ESCAPE '\\'`
+    )
+    if (cond) conditions.push(cond)
   }
-  if (query.businessType) {
-    conditions.push(eq(workspaces.businessType, query.businessType))
-  }
+  if (query.status) conditions.push(eq(workspaces.status, query.status))
+  if (query.businessType) conditions.push(eq(workspaces.businessType, query.businessType))
   if (cursor) {
     const cond = or(
       lt(workspaces.createdAt, cursor.timestamp),
