@@ -11,6 +11,7 @@ export type CustomerItem = {
   totalOrdersCount: number
   totalSpentIdr: number
   lastTransactionAt: string | null
+  doNotContact: boolean
   createdAt: string
 }
 
@@ -20,4 +21,5 @@ export type CustomerSavePayload = {
   email?: string | null
   address?: string | null
   segmentTag: CustomerSegment
+  doNotContact?: boolean
 }

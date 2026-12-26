@@ -10,12 +10,14 @@ export type TodaySummary = {
   transactionCount: number | null
   hasOpenShift: boolean | null
   pendingApprovalCount: number | null
+  lowStockCount: number | null
+  hasBeenScanned?: boolean | null
 }
 
 export type OverviewLowStockProduct = {
   id: string
   name: string
-  stockQty: number
+  availableQty: number
   minStockThreshold: number
   unit: string
 }
@@ -35,6 +37,19 @@ export type OverviewProposal = {
   actionType: string
   estimatedImpactIdr: number
   status: string
+}
+
+export type OverviewExecutedProposal = {
+  id: string
+  title: string
+  decidedBy: string | null
+  executedAt: string | null
+}
+
+export type OverviewPurchasePlan = {
+  hasSalesData: boolean
+  items: Array<{ productId: string; name: string; orderByDate: string }>
+  menus: Array<{ productId: string; name: string; tomorrowUnits: number }>
 }
 
 export type DailyChartPoint = {

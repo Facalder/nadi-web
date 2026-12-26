@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -19,7 +20,6 @@ import { IMPORT_TYPES, type ImportType } from '@/shared/enums'
 import { getPublicEnv } from '@/shared/env'
 import { formatDateTimeId, IMPORT_STATUS_LABELS, IMPORT_TYPE_LABELS } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useImportsQuery, usePlanningMutations } from '../hooks/use-planning'
 import type { ImportItem } from '../types'
 import { ImportDetailSheet } from './import-detail-sheet'
@@ -122,6 +122,7 @@ function ImportTableRow({
 
 export function ImportsView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canForecast = hasPermission(permissions, 'forecast:read')
   const canProducts = hasPermission(permissions, 'products:read')
@@ -143,11 +144,11 @@ export function ImportsView() {
           (canForecast || canProducts) && (
             <>
               {canForecast && (
-                <PageHeaderLink href={ROUTES.PLANNING}>Perkiraan Ramai</PageHeaderLink>
+                <PageHeaderLink href={routes.PLANNING}>Perkiraan Ramai</PageHeaderLink>
               )}
               {canProducts && (
-                <PageHeaderLink href={ROUTES.PRODUCTS} variant="outline">
-                  Barang & Stok
+                <PageHeaderLink href={routes.PRODUCTS} variant="outline">
+                  Menu &amp; Stok
                 </PageHeaderLink>
               )}
             </>

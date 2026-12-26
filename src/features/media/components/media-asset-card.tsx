@@ -1,24 +1,20 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import Image from 'next/image'
 import { FilePdfIcon, TrashIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { MediaAssetCategory } from '@/shared/enums'
+import { formatBytes } from '@/shared/file-size'
 import { formatDateTimeId } from '@/shared/format'
 import type { MediaAsset } from '../types'
 
 export const MEDIA_CATEGORY_LABELS: Record<MediaAssetCategory, string> = {
-  product: 'Foto Barang',
+  product: 'Foto Menu',
   workspace_logo: 'Logo Toko',
   cashflow_receipt: 'Bukti Kas',
   document: 'Dokumen'
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export function MediaAssetCard({
@@ -32,7 +28,11 @@ export function MediaAssetCard({
 }) {
   const isImage = asset.mimeType.startsWith('image/')
   return (
-    <li className="group/media flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+    <Item
+      variant="outline"
+      render={<li />}
+      className="group/media flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+    >
       <a
         href={asset.url}
         target="_blank"
@@ -84,6 +84,6 @@ export function MediaAssetCard({
           )}
         </div>
       </div>
-    </li>
+    </Item>
   )
 }

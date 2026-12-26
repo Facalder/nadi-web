@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { ProductImage } from '@/components/layout/product-image'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -41,7 +41,7 @@ export function ProductImageField({
         />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               ref={fileInputRef}
               type="file"
               name="productImageFile"

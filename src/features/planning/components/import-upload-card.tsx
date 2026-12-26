@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from '@/components/ui/input'
 import { useRef } from 'react'
 import { DownloadSimpleIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -62,7 +63,7 @@ export function ImportUploadCard({
           <DownloadSimpleIcon aria-hidden="true" />
           <span>Unduh Contoh CSV</span>
         </a>
-        <input
+        <Input
           ref={fileRef}
           type="file"
           name="importFile"

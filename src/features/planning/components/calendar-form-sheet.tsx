@@ -1,5 +1,6 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -99,7 +100,7 @@ export function CalendarFormSheet({
       description="Acara lokal atau tanggal penting yang memengaruhi ramainya toko."
       submitLabel="Simpan Agenda"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <form.Field name="title">
         {(field) => {
@@ -174,13 +175,13 @@ export function CalendarFormSheet({
       </form.Field>
       <form.Field name="isRecurringMonthly">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={field.state.value}
               onCheckedChange={(c) => field.handleChange(Boolean(c))}
             />
             <span>Ulangi setiap bulan</span>
-          </label>
+          </Label>
         )}
       </form.Field>
     </FormSheetFrame>

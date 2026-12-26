@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { ReceiptIcon } from '@phosphor-icons/react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -16,7 +18,7 @@ import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/us
 import { POS_PAYMENT_METHODS } from '@/shared/enums'
 import { formatDateTimeId, formatIdr, PAYMENT_METHOD_LABELS } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
+import { formatQueueNumber } from '@/shared/phone'
 import { useFinanceMutations, useTransactionsQuery } from '../hooks/use-finance'
 import type { TransactionItem } from '../types'
 import { TransactionDetailSheet, VoidTransactionDialog } from './transaction-sheets'
@@ -62,6 +64,8 @@ const TX_COLUMNS: readonly OwnerTableColumnDef[] = [
 
 const matchesTxSearch = (row: TransactionItem, q: string) =>
   row.receiptNo.toLowerCase().includes(q) ||
+  (row.customerName?.toLowerCase().includes(q) ?? false) ||
+  formatQueueNumber(row.queueNumber, row.receiptNo).toLowerCase().includes(q) ||
   PAYMENT_METHOD_LABELS[row.paymentMethod].toLowerCase().includes(q)
 
 function TransactionTableRow({
@@ -76,7 +80,17 @@ function TransactionTableRow({
   return (
     <TableRow>
       <TableCell>
-        <TableCodeChip className="font-medium">{tx.receiptNo}</TableCodeChip>
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-center gap-1.5">
+            <span className="type-mono text-xs font-semibold text-foreground">
+              {formatQueueNumber(tx.queueNumber, tx.receiptNo)}
+            </span>
+            <TableCodeChip className="font-medium">{tx.receiptNo}</TableCodeChip>
+          </div>
+          {tx.customerName && (
+            <span className="text-xs text-muted-foreground">{tx.customerName}</span>
+          )}
+        </div>
       </TableCell>
       {visibleCols.transactedAt && (
         <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
@@ -98,8 +112,9 @@ function TransactionTableRow({
         </TableCell>
       )}
       <TableCell className="text-right">
-        <Button type="button" variant="outline" size="sm" onClick={onSelect}>
-          Lihat Struk
+        <Button type="button" variant="outline" onClick={onSelect}>
+          <ReceiptIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <span>Lihat Struk</span>
         </Button>
       </TableCell>
     </TableRow>
@@ -108,6 +123,7 @@ function TransactionTableRow({
 
 export function TransactionsView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canVoid = hasPermission(permissions, 'pos:void')
   const canShifts = hasPermission(permissions, 'pos:shift')
@@ -131,9 +147,9 @@ export function TransactionsView() {
         description="Periksa rincian struk penjualan dan riwayat pembatalan."
         actions={
           <>
-            <PageHeaderLink href={ROUTES.POS}>Buka Kasir</PageHeaderLink>
+            <PageHeaderLink href={routes.POS}>Buka Kasir</PageHeaderLink>
             {canShifts && (
-              <PageHeaderLink href={ROUTES.SHIFTS} variant="outline">
+              <PageHeaderLink href={routes.SHIFTS} variant="outline">
                 Riwayat Shift
               </PageHeaderLink>
             )}

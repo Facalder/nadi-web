@@ -2,14 +2,14 @@ import type {
   CashflowCategory,
   CashflowEntrySource,
   CashflowEntryType,
+  CashflowSummaryPeriod,
   PosFulfillmentStatus,
   PosOrderType,
   PosPaymentMethod,
   PosShiftStatus,
-  PosTransactionStatus,
-  ProductItemType,
-  ProductUnit
+  PosTransactionStatus
 } from '@/shared/enums'
+import type { MenuOptionSnapshot } from '@/shared/menu-options'
 
 export type CashflowItem = {
   id: string
@@ -19,7 +19,23 @@ export type CashflowItem = {
   amountIdr: number
   occurredAt: string
   entrySource: CashflowEntrySource
+  shiftId: string | null
+  purchaseOrderId: string | null
   createdAt: string
+}
+
+export type CashflowSummary = {
+  period: CashflowSummaryPeriod
+  posSalesTotalIdr: number
+  posSalesCashIdr: number
+  posSalesNonCashIdr: number
+  posTxCount: number
+  otherIncomeIdr: number
+  expenseIdr: number
+  poExpenseIdr: number
+  totalInflowIdr: number
+  totalOutflowIdr: number
+  netCashflowIdr: number
 }
 
 export type ShiftItem = {
@@ -37,11 +53,17 @@ export type ShiftItem = {
 export type TransactionItem = {
   id: string
   receiptNo: string
+  queueNumber: number | null
+  customerName: string | null
   orderType: PosOrderType
+  tableLabel: string | null
   fulfillmentStatus: PosFulfillmentStatus
   paymentMethod: PosPaymentMethod
+  paymentReference: string | null
   subtotalIdr: number
   discountIdr: number
+  serviceIdr: number
+  taxIdr: number
   totalIdr: number
   amountPaidIdr: number
   changeIdr: number
@@ -52,6 +74,8 @@ export type TransactionItem = {
   items: Array<{
     id: string
     productNameSnapshot: string
+    options: MenuOptionSnapshot[]
+    note: string | null
     qty: number
     unitPriceIdr: number
     lineTotalIdr: number
@@ -63,16 +87,5 @@ export type CreateCashflowPayload = {
   category: CashflowCategory
   description: string
   amountIdr: number
-}
-
-export type KitchenProductStockItem = {
-  id: string
-  name: string
-  category: string
-  itemType: ProductItemType
-  unit: ProductUnit
-  requiresKitchen: boolean
-  stockQty: number
-  minStockThreshold: number
-  isActive: boolean
+  shiftId?: string | null
 }

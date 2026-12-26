@@ -1,261 +1,181 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { CookingPotIcon, ReceiptIcon } from '@phosphor-icons/react'
-import { CloseShiftDialog, OpenShiftDialog } from '@/components/layout/shift-dialogs'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { toast } from '@/lib/toast'
 import { useAuthMeQuery } from '@/features/auth'
 import { showApiErrorToast } from '@/lib/api-feedback'
-import { formatDateTimeId, formatIdr } from '@/shared/format'
-import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
-import { cn } from 'cn'
+import { hasPermission, type Permission } from '@/shared/permissions'
 import {
   useOpenPosShiftQuery,
-  usePosCustomersQuery,
+  usePosCategoriesQuery,
+  usePosConfigQuery,
   usePosMutations,
+  usePosOptionGroupsQuery,
   usePosProductsQuery,
   usePosPromosQuery
 } from '../hooks/use-pos'
 import { usePosCartState } from '../hooks/use-pos-cart'
-import type { PosShiftItem, PosTransactionResult } from '../types'
+import { usePosOverlays } from '../hooks/use-pos-overlays'
+import { useStockGate } from '../hooks/use-stock-gate'
+import type { PosOptionGroup, PosProductItem, PosPromoItem } from '../types'
 import { PosCartPane } from './pos-cart-pane'
 import { PosCatalogPane } from './pos-catalog-pane'
-import { PosReceiptDialog } from './pos-receipt-dialog'
+import type { PosLineTarget } from './pos-line-dialog'
+import { PosOverlays } from './pos-overlays'
+import { PosShiftStatusBar, PosSplitWorkspace } from './pos-view-parts'
 
-function PosShiftStatusBar({
-  canShift,
-  canKitchen,
-  activeShift,
-  onOpenShift,
-  onCloseShift
-}: {
-  canShift: boolean
-  canKitchen: boolean
-  activeShift: PosShiftItem | null
-  onOpenShift: () => void
-  onCloseShift: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-4 py-2.5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {canShift && activeShift ? (
-          <>
-            <Badge variant="default">Shift Buka</Badge>
-            <span className="text-xs text-muted-foreground">
-              Sejak {formatDateTimeId(activeShift.openedAt)} · Modal{' '}
-              <span className="type-numeric font-medium text-foreground">
-                {formatIdr(activeShift.openingCashIdr)}
-              </span>
-            </span>
-          </>
-        ) : canShift ? (
-          <>
-            <Badge variant="secondary">Shift Belum Dibuka</Badge>
-            <span className="text-xs text-muted-foreground">
-              Buka shift terlebih dahulu agar pencatatan kas laci tetap akurat.
-            </span>
-          </>
-        ) : (
-          <span className="text-xs text-muted-foreground">Mode transaksi kasir aktif</span>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {canShift && activeShift && (
-          <Button type="button" variant="outline" size="sm" onClick={onCloseShift}>
-            Tutup Shift
-          </Button>
-        )}
-        {canShift && !activeShift && (
-          <Button type="button" size="sm" onClick={onOpenShift}>
-            Buka Shift
-          </Button>
-        )}
-        {canKitchen && (
-          <Link
-            href={ROUTES.KITCHEN}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
-          >
-            <CookingPotIcon aria-hidden="true" />
-            <span className="hidden sm:inline">Dapur</span>
-          </Link>
-        )}
-        <Link
-          href={ROUTES.TRANSACTIONS}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
-        >
-          <ReceiptIcon aria-hidden="true" />
-          <span className="hidden sm:inline">Riwayat</span>
-        </Link>
-      </div>
-    </div>
-  )
+const NO_PRODUCTS: readonly PosProductItem[] = []
+const NO_CHARGES = { taxRateBps: 0, serviceRateBps: 0 }
+const NO_GROUPS: readonly PosOptionGroup[] = []
+const NO_CATEGORIES: readonly { name: string }[] = []
+
+function filterActivePromos(promos: readonly PosPromoItem[], now: number): PosPromoItem[] {
+  return promos.filter((promo) => {
+    const start = Date.parse(promo.startsAt)
+    const end = Date.parse(promo.endsAt)
+    return promo.isActive && now >= start && now <= end
+  })
 }
 
-function PosSplitWorkspace({
-  catalogNode,
-  cartNode,
-  totalItemsCount
-}: {
-  catalogNode: React.ReactNode
-  cartNode: React.ReactNode
-  totalItemsCount: number
-}) {
-  return (
-    <>
-      <div className="hidden min-h-0 flex-1 lg:block">
-        <ResizablePanelGroup orientation="horizontal" className="h-full w-full">
-          <ResizablePanel defaultSize="62%" minSize="380px">
-            {catalogNode}
-          </ResizablePanel>
-          <ResizableHandle withHandle aria-label="Ubah lebar panel katalog dan keranjang" />
-          <ResizablePanel defaultSize="38%" minSize="320px">
-            {cartNode}
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      </div>
+function useEligiblePromos(promos: readonly PosPromoItem[] | undefined) {
+  const [mountedAt] = useState(() => Date.now())
+  return useMemo(() => filterActivePromos(promos ?? [], mountedAt), [promos, mountedAt])
+}
 
-      <Tabs defaultValue="katalog" className="flex min-h-0 flex-1 flex-col lg:hidden">
-        <div className="border-b border-border px-4 py-2">
-          <TabsList aria-label="Panel kasir" className="w-full">
-            <TabsTrigger value="katalog">Katalog</TabsTrigger>
-            <TabsTrigger value="keranjang">
-              Keranjang{totalItemsCount > 0 ? ` (${totalItemsCount})` : ''}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent value="katalog" className="min-h-0 flex-1 overflow-hidden">
-          {catalogNode}
-        </TabsContent>
-        <TabsContent value="keranjang" className="min-h-0 flex-1 overflow-hidden">
-          {cartNode}
-        </TabsContent>
-      </Tabs>
-    </>
-  )
+function usePosDataSources(permissions: readonly Permission[]) {
+  const canTransact = hasPermission(permissions, 'pos:transact')
+  const canShift = hasPermission(permissions, 'pos:shift')
+  const canVoid = hasPermission(permissions, 'pos:void')
+  const canReadCustomers = hasPermission(permissions, 'customers:read')
+  const canManageCustomers = hasPermission(permissions, 'customers:manage')
+  const productsQuery = usePosProductsQuery(hasPermission(permissions, 'products:read'))
+  const categoriesQuery = usePosCategoriesQuery(hasPermission(permissions, 'products:read'))
+  const groupsQuery = usePosOptionGroupsQuery(hasPermission(permissions, 'products:read'))
+  const configQuery = usePosConfigQuery(canTransact)
+  const promosQuery = usePosPromosQuery(hasPermission(permissions, 'promos:read'))
+  const shiftQuery = useOpenPosShiftQuery(canShift)
+  return {
+    canTransact,
+    canShift,
+    canVoid,
+    canReadCustomers,
+    canManageCustomers,
+    productsQuery,
+    categoriesQuery,
+    groupsQuery,
+    configQuery,
+    promosQuery,
+    shiftQuery
+  }
 }
 
 export function PosView() {
   const meQuery = useAuthMeQuery(true)
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
-  const canTransact = hasPermission(permissions, 'pos:transact')
-  const canShift = hasPermission(permissions, 'pos:shift')
-  const canKitchen = hasPermission(permissions, 'pos:kitchen')
-  const productsQuery = usePosProductsQuery(hasPermission(permissions, 'products:read'))
-  const promosQuery = usePosPromosQuery(hasPermission(permissions, 'promos:read'))
-  const customersQuery = usePosCustomersQuery(hasPermission(permissions, 'customers:read'))
-  const shiftQuery = useOpenPosShiftQuery(canShift)
+  const src = usePosDataSources(permissions)
   const mutations = usePosMutations()
+  const activeShift = src.shiftQuery.data?.items[0] ?? null
+  const ui = usePosOverlays()
+  const [lineTarget, setLineTarget] = useState<PosLineTarget | null>(null)
 
-  const activeShift = shiftQuery.data?.items[0] ?? null
-  const [openShiftModal, setOpenShiftModal] = useState(false)
-  const [closeShiftModal, setCloseShiftModal] = useState(false)
-  const [receipt, setReceipt] = useState<PosTransactionResult | null>(null)
-  const [mountedAt] = useState(() => Date.now())
+  const eligiblePromos = useEligiblePromos(src.promosQuery.data?.items)
+  const products = src.productsQuery.data ?? NO_PRODUCTS
+  const optionGroups = src.groupsQuery.data ?? NO_GROUPS
+  const catalogQueries = [src.productsQuery, src.groupsQuery, src.configQuery]
+  const cart = usePosCartState({
+    cartKey: `${meQuery.data?.user.id}:${meQuery.data?.activeWorkspace?.workspaceId}`,
+    products,
+    optionGroups,
+    promos: eligiblePromos,
+    rates: src.configQuery.data ?? NO_CHARGES
+  })
 
-  const eligiblePromos = useMemo(() => {
-    return (promosQuery.data?.items ?? []).filter((promo) => {
-      if (!promo.isActive) return false
-      const start = Date.parse(promo.startsAt)
-      const end = Date.parse(promo.endsAt)
-      return !Number.isNaN(start) && !Number.isNaN(end) && mountedAt >= start && mountedAt <= end
-    })
-  }, [promosQuery.data?.items, mountedAt])
-
-  const cart = usePosCartState(eligiblePromos)
+  const stock = useStockGate(cart.buildCheckoutPayload(null).items, {
+    onPassed: () => ui.setPaymentModalOpen(true),
+    onShort: () => void src.productsQuery.refetch()
+  })
 
   async function handleCheckout() {
     if (cart.lines.length === 0 || mutations.checkout.isPending) return
     try {
-      const result = await mutations.checkout.mutateAsync({
-        shiftId: activeShift?.id ?? null,
-        customerId: cart.customerId,
-        promoId: cart.selectedPromo?.id ?? null,
-        orderType: cart.orderType,
-        paymentMethod: cart.paymentMethod,
-        amountPaidIdr: cart.paymentMethod === 'cash' ? cart.amountPaidIdr : cart.totalIdr,
-        idempotencyKey: cart.draftKey,
-        notes: cart.notes.trim() || null,
-        items: cart.lines.map((line) => ({ productId: line.product.id, qty: line.qty }))
-      })
-      setReceipt(result)
+      const result = await mutations.checkout.mutateAsync(
+        cart.buildCheckoutPayload(activeShift?.id ?? null)
+      )
+      ui.completeSale(result)
       cart.clearCart()
     } catch (error) {
       showApiErrorToast(error)
+      void src.configQuery.refetch()
+      void src.productsQuery.refetch()
     }
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PosShiftStatusBar
-        canShift={canShift}
-        canKitchen={canKitchen}
+        canShift={src.canShift}
         activeShift={activeShift}
-        onOpenShift={() => setOpenShiftModal(true)}
-        onCloseShift={() => setCloseShiftModal(true)}
+        heldCount={cart.heldOrders.length}
+        onOpenShift={() => ui.setOpenShiftModal(true)}
+        onCloseShift={() => ui.setCloseShiftModal(true)}
+        onOpenHeld={() => ui.setHeldSheetOpen(true)}
+        onOpenHistory={() => ui.setHistorySheetOpen(true)}
       />
       <PosSplitWorkspace
         totalItemsCount={cart.totalItemsCount}
+        totalIdr={cart.totalIdr}
+        mobileTab={ui.mobileTab}
+        onMobileTabChange={ui.setMobileTab}
         catalogNode={
           <PosCatalogPane
-            products={productsQuery.data?.items ?? []}
-            isLoading={productsQuery.isPending}
-            isError={productsQuery.isError}
-            onRetry={() => void productsQuery.refetch()}
+            products={products}
+            categoryOrder={src.categoriesQuery.data ?? NO_CATEGORIES}
+            isLoading={src.productsQuery.isPending || src.groupsQuery.isPending}
+            isError={catalogQueries.some((query) => query.isLoadingError)}
+            isStale={catalogQueries.some((query) => query.isRefetchError)}
+            onRetry={() => void Promise.all(catalogQueries.map((query) => query.refetch()))}
             cartQtyByProductId={cart.cartQtyMap}
-            onAddProduct={cart.addProduct}
+            onAddProduct={(product) =>
+              product.optionGroupIds.length > 0
+                ? setLineTarget({ product, line: null })
+                : cart.addLine(product, { options: [], note: null })
+            }
           />
         }
         cartNode={
           <PosCartPane
-            lines={cart.lines}
-            customers={customersQuery.data?.items ?? []}
+            cart={cart}
             promos={eligiblePromos}
-            orderType={cart.orderType}
-            customerId={cart.customerId}
-            promoId={cart.selectedPromo?.id ?? null}
-            paymentMethod={cart.paymentMethod}
-            amountPaidIdr={cart.amountPaidIdr}
-            notes={cart.notes}
-            subtotalIdr={cart.subtotalIdr}
-            discountIdr={cart.discountIdr}
-            totalIdr={cart.totalIdr}
-            canTransact={canTransact}
+            canTransact={src.canTransact && src.configQuery.isSuccess}
+            canReadCustomers={src.canReadCustomers}
+            canManageCustomers={src.canManageCustomers}
+            createCustomerPending={mutations.createQuickCustomer.isPending}
             pending={mutations.checkout.isPending}
-            onChangeQty={cart.changeQty}
-            onRemoveLine={cart.removeLine}
-            onClearCart={cart.clearCart}
-            onOrderTypeChange={cart.setOrderType}
-            onCustomerChange={cart.setCustomerId}
-            onPromoChange={cart.setPromoId}
-            onPaymentMethodChange={cart.changePaymentMethod}
-            onAmountPaidChange={cart.setAmountPaidIdr}
-            onNotesChange={cart.setNotes}
-            onCheckout={() => void handleCheckout()}
+            onCreateCustomer={(payload) => mutations.createQuickCustomer.mutateAsync(payload)}
+            onEditLine={(line) => setLineTarget({ product: line.product, line })}
+            onHold={() => {
+              const held = cart.holdOrder()
+              if (held) toast.info(`Pesanan "${held.label}" ditahan.`)
+            }}
+            checking={stock.checking}
+            shortages={stock.shortages}
+            onOpenPayment={stock.requestPayment}
           />
         }
       />
-      <OpenShiftDialog
-        open={openShiftModal}
-        pending={mutations.openShift.isPending}
-        onOpenChange={setOpenShiftModal}
-        onSubmit={async (values) => {
-          await mutations.openShift.mutateAsync(values)
-        }}
+      <PosOverlays
+        ui={ui}
+        cart={cart}
+        activeShift={activeShift}
+        optionGroups={optionGroups}
+        canShift={src.canShift}
+        canTransact={src.canTransact && src.configQuery.isSuccess}
+        canVoid={src.canVoid}
+        mutations={mutations}
+        lineTarget={lineTarget}
+        setLineTarget={setLineTarget}
+        onCheckout={() => void handleCheckout()}
       />
-      <CloseShiftDialog
-        shift={closeShiftModal ? activeShift : null}
-        pending={mutations.closeShift.isPending}
-        onOpenChange={setCloseShiftModal}
-        onSubmit={async (values) => {
-          await mutations.closeShift.mutateAsync(values)
-        }}
-      />
-      <PosReceiptDialog transaction={receipt} onClose={() => setReceipt(null)} />
     </div>
   )
 }

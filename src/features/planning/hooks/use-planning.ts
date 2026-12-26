@@ -1,7 +1,7 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { getMonthGridRange } from '@/shared/calendar-dates'
 import type { ImportType } from '@/shared/enums'
 import {
@@ -10,19 +10,17 @@ import {
   deleteImport,
   fetchCalendarEvents,
   fetchCalendarRange,
-  fetchForecasts,
   fetchImportDetail,
   fetchImports,
-  generateForecasts,
+  fetchPurchasePlan,
   saveCalendarEvent,
-  seedIndonesiaCalendar,
   uploadImportFile
 } from '../api/planning.api'
 import type { CalendarEventPayload } from '../types'
 
 export const planningQueryKeys = {
   all: ['planning'] as const,
-  forecasts: (cursor?: string) => [...planningQueryKeys.all, 'forecasts', cursor] as const,
+  purchasePlan: () => [...planningQueryKeys.all, 'purchase-plan'] as const,
   calendar: (cursor?: string) => [...planningQueryKeys.all, 'calendar', cursor] as const,
   calendarMonth: (monthKey: string) =>
     [...planningQueryKeys.all, 'calendar-month', monthKey] as const,
@@ -32,11 +30,11 @@ export const planningQueryKeys = {
 
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
 
-export function useForecastsQuery(cursor?: string) {
+export function usePurchasePlanQuery() {
   return useQuery({
-    queryKey: planningQueryKeys.forecasts(cursor),
-    queryFn: ({ signal }) => fetchForecasts({ cursor, limit: 30 }, signal),
-    placeholderData: keepPreviousData,
+    queryKey: planningQueryKeys.purchasePlan(),
+    queryFn: ({ signal }) => fetchPurchasePlan(signal),
+    staleTime: 0,
     meta: SUPPRESS_TOAST
   })
 }
@@ -79,20 +77,6 @@ export function useImportDetailQuery(importId: string | null) {
 export function usePlanningMutations() {
   const queryClient = useQueryClient()
   return {
-    generate: useMutation({
-      mutationFn: generateForecasts,
-      onSuccess: async (res) => {
-        toast.success(`Perkiraan diperbarui (${res.generatedCount} baris).`)
-        await queryClient.invalidateQueries({ queryKey: planningQueryKeys.all })
-      }
-    }),
-    seedCalendar: useMutation({
-      mutationFn: seedIndonesiaCalendar,
-      onSuccess: async () => {
-        toast.success('Hari libur dan gajian Indonesia berhasil ditambahkan.')
-        await queryClient.invalidateQueries({ queryKey: planningQueryKeys.all })
-      }
-    }),
     saveEvent: useMutation({
       mutationFn: (vars: { id?: string; payload: CalendarEventPayload }) =>
         saveCalendarEvent(vars.id, vars.payload),

@@ -1,7 +1,9 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import { useForm } from '@tanstack/react-form'
 import { WarningCircleIcon } from '@phosphor-icons/react'
+import { OrderLineDetails } from '@/components/layout/order-line-details'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,8 +24,14 @@ import {
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { getFirstFieldError } from '@/lib/form-helpers'
-import { formatDateTimeId, formatIdr, PAYMENT_METHOD_LABELS } from '@/shared/format'
+import {
+  formatDateTimeId,
+  formatIdr,
+  ORDER_TYPE_LABELS,
+  PAYMENT_METHOD_LABELS
+} from '@/shared/format'
 import { voidTransactionFormSchema } from '@/shared/ops-schemas'
+import { formatQueueNumber } from '@/shared/phone'
 import type { TransactionItem } from '../types'
 
 export function TransactionDetailSheet({
@@ -46,16 +54,27 @@ export function TransactionDetailSheet({
     >
       <SheetContent side="right" className="sm:max-w-md">
         <SheetHeader className="border-b border-border">
-          <SheetTitle>Struk {detail?.receiptNo ?? ''}</SheetTitle>
-          <SheetDescription>{detail ? formatDateTimeId(detail.transactedAt) : ''}</SheetDescription>
+          <SheetTitle>
+            {detail ? `${formatQueueNumber(detail.queueNumber, detail.receiptNo)} · ` : ''}
+            Struk {detail?.receiptNo ?? ''}
+          </SheetTitle>
+          <SheetDescription>
+            {detail &&
+              `${formatDateTimeId(detail.transactedAt)} · ${ORDER_TYPE_LABELS[detail.orderType]}${detail.tableLabel ? ` · Meja ${detail.tableLabel}` : ''}${detail.customerName ? ` · ${detail.customerName}` : ''}`}
+          </SheetDescription>
         </SheetHeader>
         {detail && (
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
+            <Item
+              variant="outline"
+              render={<ul />}
+              className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+            >
               {detail.items.map((line) => (
                 <li key={line.id} className="flex items-center justify-between gap-3 p-3.5 text-sm">
                   <div>
                     <p className="font-medium text-foreground">{line.productNameSnapshot}</p>
+                    <OrderLineDetails options={line.options} note={line.note} />
                     <p className="type-numeric text-xs text-muted-foreground">
                       {line.qty} × {formatIdr(line.unitPriceIdr)}
                     </p>
@@ -63,18 +82,33 @@ export function TransactionDetailSheet({
                   <span className="type-numeric font-medium">{formatIdr(line.lineTotalIdr)}</span>
                 </li>
               ))}
-            </ul>
+            </Item>
             <dl className="flex flex-col gap-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Diskon</dt>
                 <dd className="type-numeric">{formatIdr(detail.discountIdr)}</dd>
               </div>
+              {detail.serviceIdr > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Biaya layanan</dt>
+                  <dd className="type-numeric">{formatIdr(detail.serviceIdr)}</dd>
+                </div>
+              )}
+              {detail.taxIdr > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Pajak</dt>
+                  <dd className="type-numeric">{formatIdr(detail.taxIdr)}</dd>
+                </div>
+              )}
               <div className="flex justify-between text-base font-semibold">
                 <dt>Total</dt>
                 <dd className="type-numeric">{formatIdr(detail.totalIdr)}</dd>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <dt>Bayar ({PAYMENT_METHOD_LABELS[detail.paymentMethod]})</dt>
+                <dt>
+                  Bayar ({PAYMENT_METHOD_LABELS[detail.paymentMethod]}
+                  {detail.paymentReference ? ` · ${detail.paymentReference}` : ''})
+                </dt>
                 <dd className="type-numeric">{formatIdr(detail.amountPaidIdr)}</dd>
               </div>
             </dl>
@@ -128,7 +162,7 @@ export function VoidTransactionDialog({
         <DialogHeader>
           <DialogTitle>Batalkan transaksi?</DialogTitle>
           <DialogDescription>
-            Stok barang dikembalikan otomatis. Tulis alasan pembatalan.
+            Stok menu dan bahan dikembalikan otomatis. Tulis alasan pembatalan.
           </DialogDescription>
         </DialogHeader>
         <form

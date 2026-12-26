@@ -1,132 +1,161 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { RupiahField } from '@/components/layout/rupiah-input'
+import { getFirstFieldError } from '@/lib/form-helpers'
+import { ValidatedInput } from './validated-input'
 
 type NumericFieldApi = {
   Field: <T extends string>(props: {
     name: T
     children: (field: {
-      state: { value: unknown }
+      state: { value: unknown; meta: { errors: readonly unknown[] } }
       handleChange: (val: never) => void
     }) => React.ReactNode
   }) => React.ReactNode
 }
 
-export function ProductPricingFields({
+function NumberField({
   form,
-  isEditing
+  name,
+  id,
+  label,
+  placeholder,
+  nullable = false
 }: {
   form: NumericFieldApi
-  isEditing: boolean
+  name: string
+  id: string
+  label: string
+  placeholder: string
+  nullable?: boolean
+}) {
+  const emptyValue = nullable ? null : 0
+  return (
+    <form.Field name={name}>
+      {(field) => (
+        <ValidatedInput
+          id={id}
+          name={name}
+          label={label}
+          type="number"
+          min={0}
+          placeholder={placeholder}
+          errors={field.state.meta.errors}
+          value={nullable && field.state.value === null ? '' : Number(field.state.value ?? 0)}
+          onChange={(e) =>
+            field.handleChange(
+              (e.target.value === '' ? emptyValue : Number(e.target.value)) as never
+            )
+          }
+        />
+      )}
+    </form.Field>
+  )
+}
+
+function MoneyField({
+  form,
+  name,
+  id,
+  label,
+  placeholder
+}: {
+  form: NumericFieldApi
+  name: string
+  id: string
+  label: string
+  placeholder: string
+}) {
+  return (
+    <form.Field name={name}>
+      {(field) => (
+        <RupiahField
+          id={id}
+          name={name}
+          label={label}
+          placeholder={placeholder}
+          error={getFirstFieldError(field.state.meta.errors, true)}
+          value={Number(field.state.value ?? 0)}
+          onValueChange={(next) => field.handleChange((next ?? 0) as never)}
+        />
+      )}
+    </form.Field>
+  )
+}
+
+export function ProductPricingFields({
+  form,
+  showInitialStock
+}: {
+  form: NumericFieldApi
+  showInitialStock: boolean
 }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <form.Field name="sellPriceIdr">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="prod-sell">Harga jual (Rp)</FieldLabel>
-              <Input
-                id="prod-sell"
-                name="sellPriceIdr"
-                type="number"
-                min={0}
-                autoComplete="off"
-                placeholder="18000…"
-                value={Number(field.state.value ?? 0)}
-                onChange={(e) =>
-                  field.handleChange((e.target.value === '' ? 0 : Number(e.target.value)) as never)
-                }
-              />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="costPriceIdr">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="prod-cost">Harga modal (Rp)</FieldLabel>
-              <Input
-                id="prod-cost"
-                name="costPriceIdr"
-                type="number"
-                min={0}
-                autoComplete="off"
-                placeholder="9000…"
-                value={Number(field.state.value ?? 0)}
-                onChange={(e) =>
-                  field.handleChange((e.target.value === '' ? 0 : Number(e.target.value)) as never)
-                }
-              />
-            </Field>
-          )}
-        </form.Field>
+        <MoneyField
+          form={form}
+          name="sellPriceIdr"
+          id="prod-sell"
+          label="Harga jual"
+          placeholder="18.000…"
+        />
+        <MoneyField
+          form={form}
+          name="costPriceIdr"
+          id="prod-cost"
+          label="Harga modal"
+          placeholder="9.000…"
+        />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {!isEditing && (
-          <form.Field name="stockQty">
-            {(field) => (
-              <Field>
-                <FieldLabel htmlFor="prod-stock">Stok awal</FieldLabel>
-                <Input
-                  id="prod-stock"
-                  name="stockQty"
-                  type="number"
-                  min={0}
-                  autoComplete="off"
-                  placeholder="25…"
-                  value={Number(field.state.value ?? 0)}
-                  onChange={(e) =>
-                    field.handleChange(
-                      (e.target.value === '' ? 0 : Number(e.target.value)) as never
-                    )
-                  }
-                />
-              </Field>
-            )}
-          </form.Field>
+        {showInitialStock && (
+          <NumberField
+            form={form}
+            name="stockQty"
+            id="prod-stock"
+            label="Stok awal"
+            placeholder="25…"
+          />
         )}
-        <form.Field name="minStockThreshold">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="prod-min">Batas stok tipis</FieldLabel>
-              <Input
-                id="prod-min"
-                name="minStockThreshold"
-                type="number"
-                min={0}
-                autoComplete="off"
-                placeholder="5…"
-                value={Number(field.state.value ?? 0)}
-                onChange={(e) =>
-                  field.handleChange((e.target.value === '' ? 0 : Number(e.target.value)) as never)
-                }
-              />
-            </Field>
-          )}
-        </form.Field>
+        <NumberField
+          form={form}
+          name="minStockThreshold"
+          id="prod-min"
+          label="Batas stok tipis"
+          placeholder="5…"
+        />
+        <NumberField
+          form={form}
+          name="maxStockThreshold"
+          id="prod-max"
+          label="Stok maksimum (opsional)"
+          placeholder="100…"
+          nullable
+        />
       </div>
       <form.Field name="requiresKitchen">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={Boolean(field.state.value)}
               onCheckedChange={(c) => field.handleChange(Boolean(c) as never)}
             />
             <span>Perlu masuk antrean dapur setelah dipesan</span>
-          </label>
+          </Label>
         )}
       </form.Field>
       <form.Field name="isActive">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={Boolean(field.state.value)}
               onCheckedChange={(c) => field.handleChange(Boolean(c) as never)}
             />
             <span>Aktif dijual di kasir</span>
-          </label>
+          </Label>
         )}
       </form.Field>
     </>

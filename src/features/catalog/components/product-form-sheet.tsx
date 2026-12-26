@@ -3,8 +3,7 @@
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -13,19 +12,24 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { getFirstFieldError } from '@/lib/form-helpers'
+import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { productFormSchema } from '@/shared/catalog-schemas'
+import { DEFAULT_PRODUCT_CATEGORY } from '@/shared/constants'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { PRODUCT_ITEM_TYPE_LABELS, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import type { ProductItem, ProductSavePayload } from '../types'
+import { ProductCategoryField } from './product-category-field'
 import { ProductImageField } from './product-image-field'
+import { ProductRecipeField } from './product-recipe-field'
+import { ProductOptionsField } from './product-options-field'
 import { ProductPricingFields } from './product-pricing-fields'
+import { ValidatedInput } from './validated-input'
 
 function buildDefaults(editing: ProductItem | null) {
   return {
     name: editing?.name ?? '',
     sku: editing?.sku ?? '',
-    category: editing?.category ?? 'Umum',
+    category: editing?.category ?? DEFAULT_PRODUCT_CATEGORY,
     imageUrl: editing?.imageUrl ?? '',
     itemType: editing?.itemType ?? ('finished_good' as 'finished_good' | 'raw_material'),
     unit: editing?.unit ?? ('pcs' as (typeof PRODUCT_UNITS)[number]),
@@ -34,9 +38,27 @@ function buildDefaults(editing: ProductItem | null) {
     costPriceIdr: editing?.costPriceIdr ?? 0,
     stockQty: editing?.stockQty ?? 0,
     minStockThreshold: editing?.minStockThreshold ?? 5,
+    maxStockThreshold: editing?.maxStockThreshold ?? null,
+    ingredients: (editing?.ingredients ?? []).map(({ ingredientId, qtyRequired }) => ({
+      ingredientId,
+      qtyRequired
+    })),
+    optionGroupIds: editing?.optionGroupIds ?? [],
     isActive: editing?.isActive ?? true
   }
 }
+
+const FIELD_IDS = [
+  ['imageUrl', 'prod-image-url'],
+  ['name', 'prod-name'],
+  ['category', 'prod-category'],
+  ['sku', 'prod-sku'],
+  ['sellPriceIdr', 'prod-sell'],
+  ['costPriceIdr', 'prod-cost'],
+  ['stockQty', 'prod-stock'],
+  ['minStockThreshold', 'prod-min'],
+  ['maxStockThreshold', 'prod-max']
+] as const
 
 function useProductForm(
   editing: ProductItem | null,
@@ -46,6 +68,11 @@ function useProductForm(
   return useForm({
     defaultValues: buildDefaults(editing),
     validators: { onSubmit: productFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField(
+        FIELD_IDS.map(([name, id]) => ({ id, errors: formApi.getFieldMeta(name)?.errors ?? [] }))
+      )
+    },
     onSubmit: async ({ value }) => {
       await onSave({
         name: value.name.trim(),
@@ -59,6 +86,9 @@ function useProductForm(
         costPriceIdr: value.costPriceIdr,
         ...(editing ? {} : { stockQty: value.stockQty }),
         minStockThreshold: value.minStockThreshold,
+        maxStockThreshold: value.maxStockThreshold,
+        ingredients: value.itemType === 'raw_material' ? [] : value.ingredients,
+        optionGroupIds: value.itemType === 'raw_material' ? [] : value.optionGroupIds,
         isActive: value.isActive
       })
       onClose()
@@ -70,57 +100,43 @@ function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }
   return (
     <>
       <form.Field name="name">
-        {(field) => {
-          const err = getFirstFieldError(
-            field.state.meta.errors,
-            field.state.meta.isTouched || form.state.submissionAttempts > 0
-          )
-          return (
-            <Field data-invalid={Boolean(err)}>
-              <FieldLabel htmlFor="prod-name">Nama barang</FieldLabel>
-              <Input
-                id="prod-name"
-                name="name"
-                autoComplete="off"
-                placeholder="Contoh: Kopi Susu…"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-              {err && <FieldError>{err}</FieldError>}
-            </Field>
-          )
-        }}
+        {(field) => (
+          <ValidatedInput
+            id="prod-name"
+            name="name"
+            label="Nama menu atau bahan"
+            placeholder="Contoh: Kopi Susu…"
+            errors={field.state.meta.errors}
+            value={field.state.value}
+            onBlur={field.handleBlur}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
+        )}
       </form.Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <form.Field name="category">
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="prod-category">Kategori</FieldLabel>
-              <Input
-                id="prod-category"
-                name="category"
-                autoComplete="off"
-                placeholder="Minuman…"
-                value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </Field>
+            <ProductCategoryField
+              value={field.state.value}
+              error={getFirstFieldError(
+                field.state.meta.errors,
+                field.state.meta.isTouched || form.state.submissionAttempts > 0
+              )}
+              onChange={field.handleChange}
+            />
           )}
         </form.Field>
         <form.Field name="sku">
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="prod-sku">Kode barang</FieldLabel>
-              <Input
-                id="prod-sku"
-                name="sku"
-                autoComplete="off"
-                placeholder="KOPI-01…"
-                value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </Field>
+            <ValidatedInput
+              label="Kode"
+              errors={field.state.meta.errors}
+              id="prod-sku"
+              name="sku"
+              placeholder="KOPI-01…"
+              value={field.state.value}
+              onChange={(e) => field.handleChange(e.target.value)}
+            />
           )}
         </form.Field>
       </div>
@@ -200,16 +216,17 @@ export function ProductFormSheet({
     <FormSheetFrame
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? 'Ubah barang' : 'Tambah barang baru'}
+      title={editing ? 'Ubah menu atau bahan' : 'Tambah menu atau bahan'}
       description="Isi nama, harga jual, dan batas stok tipis."
-      submitLabel="Simpan Barang"
+      submitLabel="Simpan"
       pending={pending}
       size="lg"
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <form.Field name="imageUrl">
         {(field) => (
           <ProductImageField
+            key={editing?.id ?? 'new'}
             value={field.state.value}
             error={getFirstFieldError(
               field.state.meta.errors,
@@ -220,7 +237,39 @@ export function ProductFormSheet({
         )}
       </form.Field>
       <ProductMetaFields form={form} />
-      <ProductPricingFields form={form as never} isEditing={Boolean(editing)} />
+      <form.Subscribe
+        selector={(state) => ({
+          isRawMaterial: state.values.itemType === 'raw_material',
+          hasRecipe: state.values.ingredients.length > 0
+        })}
+      >
+        {({ isRawMaterial, hasRecipe }) => (
+          <>
+            {!isRawMaterial && (
+              <form.Field name="optionGroupIds">
+                {(field) => (
+                  <ProductOptionsField value={field.state.value} onChange={field.handleChange} />
+                )}
+              </form.Field>
+            )}
+            {!isRawMaterial && (
+              <form.Field name="ingredients">
+                {(field) => (
+                  <ProductRecipeField
+                    value={field.state.value}
+                    error={getFirstFieldError(field.state.meta.errors, true)}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            )}
+            <ProductPricingFields
+              form={form as never}
+              showInitialStock={!editing && (isRawMaterial || !hasRecipe)}
+            />
+          </>
+        )}
+      </form.Subscribe>
     </FormSheetFrame>
   )
 }

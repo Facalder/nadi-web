@@ -1,5 +1,6 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -63,7 +64,7 @@ export function ImportDetailSheet({
             <DataErrorState onRetry={() => void query.refetch()} />
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card p-3.5 text-center">
+              <Card className="grid grid-cols-3 gap-2 rounded-2xl p-3.5 text-center">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-xs text-muted-foreground">Total Baris</span>
                   <span className="type-title type-numeric text-foreground">
@@ -82,7 +83,7 @@ export function ImportDetailSheet({
                     {formatNumberId(item.failedRows)}
                   </span>
                 </div>
-              </div>
+              </Card>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">
@@ -95,9 +96,9 @@ export function ImportDetailSheet({
               </div>
 
               {item.errors.length === 0 ? (
-                <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+                <Card className="px-4 py-3 text-sm text-muted-foreground block gap-0">
                   Tidak ada catatan kesalahan baris pada berkas ini.
-                </div>
+                </Card>
               ) : (
                 <div className="flex flex-col gap-2">
                   <h3 className="text-sm font-semibold text-foreground">

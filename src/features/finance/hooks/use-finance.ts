@@ -1,36 +1,42 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import type { CashflowSummaryPeriod } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
 import {
   closeShift,
   createCashflow,
   deleteCashflow,
   fetchCashflow,
-  fetchKitchenProducts,
-  fetchKitchenQueue,
-  fetchRecentKitchenOrders,
+  fetchCashflowSummary,
   fetchShifts,
   fetchTransactions,
   openShift,
-  updateKitchenStatus,
   voidTransaction
 } from '../api/finance.api'
-import { formatIdr } from '@/shared/format'
 
 export const financeQueryKeys = {
   all: ['finance'] as const,
   cashflow: (params: Record<string, unknown>) =>
     [...financeQueryKeys.all, 'cashflow', params] as const,
+  cashflowSummary: (period: CashflowSummaryPeriod) =>
+    [...financeQueryKeys.all, 'cashflow-summary', period] as const,
   shifts: (params: Record<string, unknown>) => [...financeQueryKeys.all, 'shifts', params] as const,
   transactions: (params: Record<string, unknown>) =>
-    [...financeQueryKeys.all, 'transactions', params] as const,
-  kitchen: () => [...financeQueryKeys.all, 'kitchen'] as const,
-  kitchenRecent: () => [...financeQueryKeys.all, 'kitchen-recent'] as const,
-  kitchenProducts: () => [...financeQueryKeys.all, 'kitchen-products'] as const
+    [...financeQueryKeys.all, 'transactions', params] as const
 }
 
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
+
+export function useCashflowSummaryQuery(period: CashflowSummaryPeriod) {
+  return useQuery({
+    queryKey: financeQueryKeys.cashflowSummary(period),
+    queryFn: ({ signal }) => fetchCashflowSummary(period, signal),
+    placeholderData: keepPreviousData,
+    meta: SUPPRESS_TOAST
+  })
+}
 
 export function useCashflowQuery(params: { entryType?: string; cursor?: string; limit?: number }) {
   return useQuery({
@@ -41,11 +47,15 @@ export function useCashflowQuery(params: { entryType?: string; cursor?: string; 
   })
 }
 
-export function useShiftsQuery(params: { status?: string; cursor?: string; limit?: number }) {
+export function useShiftsQuery(
+  params: { status?: string; cursor?: string; limit?: number },
+  enabled = true
+) {
   return useQuery({
     queryKey: financeQueryKeys.shifts(params),
     queryFn: ({ signal }) => fetchShifts(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
     meta: SUPPRESS_TOAST
   })
 }
@@ -60,36 +70,6 @@ export function useTransactionsQuery(params: {
     queryKey: financeQueryKeys.transactions(params),
     queryFn: ({ signal }) => fetchTransactions(params, signal),
     placeholderData: keepPreviousData,
-    meta: SUPPRESS_TOAST
-  })
-}
-
-export function useKitchenQueueQuery(enabled = true) {
-  return useQuery({
-    queryKey: financeQueryKeys.kitchen(),
-    queryFn: ({ signal }) => fetchKitchenQueue(signal),
-    refetchInterval: enabled ? 15000 : false,
-    enabled,
-    meta: SUPPRESS_TOAST
-  })
-}
-
-export function useRecentKitchenQuery(enabled = true) {
-  return useQuery({
-    queryKey: financeQueryKeys.kitchenRecent(),
-    queryFn: ({ signal }) => fetchRecentKitchenOrders(signal),
-    refetchInterval: enabled ? 30000 : false,
-    enabled,
-    meta: SUPPRESS_TOAST
-  })
-}
-
-export function useKitchenProductsQuery(enabled = true) {
-  return useQuery({
-    queryKey: financeQueryKeys.kitchenProducts(),
-    queryFn: ({ signal }) => fetchKitchenProducts(signal),
-    staleTime: 60000,
-    enabled,
     meta: SUPPRESS_TOAST
   })
 }
@@ -118,24 +98,9 @@ export function useFinanceMutations() {
         toast.success('Transaksi dibatalkan dan stok dikembalikan.')
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: financeQueryKeys.all }),
+          queryClient.invalidateQueries({ queryKey: ['kitchen'] }),
+          queryClient.invalidateQueries({ queryKey: ['pos'] }),
           queryClient.invalidateQueries({ queryKey: ['overview'] })
-        ])
-      }
-    }),
-    advanceKitchen: useMutation({
-      mutationFn: (vars: { txId: string; status: 'preparing' | 'ready' | 'completed' }) =>
-        updateKitchenStatus(vars.txId, vars.status),
-      onSuccess: async (_, vars) => {
-        const msg =
-          vars.status === 'preparing'
-            ? 'Pesanan mulai dibuat.'
-            : vars.status === 'ready'
-              ? 'Pesanan siap diambil.'
-              : 'Pesanan selesai diserahkan.'
-        toast.success(msg)
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: financeQueryKeys.kitchen() }),
-          queryClient.invalidateQueries({ queryKey: financeQueryKeys.kitchenRecent() })
         ])
       }
     }),

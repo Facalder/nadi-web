@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -15,7 +16,6 @@ import { TableRowActions } from '@/components/ui/table-row-actions'
 import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/use-table-state'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useCatalogMutations, useSuppliersQuery } from '../hooks/use-catalog'
 import type { SupplierItem } from '../types'
 import { SupplierFormSheet } from './supplier-form-sheet'
@@ -118,6 +118,7 @@ function renderSupplierHeader(visibleCols: Record<string, boolean>, canManage: b
 
 export function SuppliersView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const canManage = hasPermission(
     meQuery.data?.activeWorkspace?.effectivePermissions ?? [],
     'suppliers:manage'
@@ -140,7 +141,7 @@ export function SuppliersView() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Pemasok"
-        description="Simpan kontak pemasok agar pesanan stok lebih cepat."
+        description="Simpan kontak pemasok agar belanja stok lebih cepat."
         actions={
           <>
             {canManage && (
@@ -153,8 +154,8 @@ export function SuppliersView() {
                 Tambah Pemasok
               </PageHeaderButton>
             )}
-            <PageHeaderLink href={ROUTES.PURCHASE_ORDERS} variant="outline">
-              Pesanan Stok
+            <PageHeaderLink href={routes.PURCHASE_ORDERS} variant="outline">
+              Belanja Stok
             </PageHeaderLink>
           </>
         }

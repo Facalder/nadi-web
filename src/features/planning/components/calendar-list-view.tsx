@@ -28,7 +28,7 @@ const CALENDAR_FILTERS: readonly OwnerTableFilterDef<CalendarEventItem>[] = [
     label: 'Filter Sumber',
     options: [
       { value: 'workspace', label: 'Catatan toko' },
-      { value: 'national', label: 'Libur nasional' }
+      { value: 'national', label: 'Libur dan gajian bawaan' }
     ],
     matches: (row, selected) => selected.includes(row.workspaceId ? 'workspace' : 'national')
   }
@@ -139,7 +139,7 @@ export function CalendarListView({
         isRefreshing={query.isFetching && !query.isPending}
         onRefresh={() => void query.refetch()}
         emptyTitle="Belum ada agenda kalender"
-        emptyDescription="Klik Isi Libur Indonesia untuk menambahkan tanggal merah otomatis."
+        emptyDescription="Tambahkan acara toko atau acara sekitar lewat Tambah Agenda."
         serverPagination={{
           hasPrevious: cursor.hasPrevious,
           hasMore: query.data?.hasMore ?? false,

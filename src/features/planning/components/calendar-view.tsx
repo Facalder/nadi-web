@@ -78,21 +78,12 @@ export function CalendarView() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Kalender Toko"
-        description="Tandai tanggal gajian, hari libur, atau acara sekitar."
+        description="Libur nasional dan gajian sudah terisi. Tambahkan acara toko atau sekitar."
         actions={
           canManage && (
-            <>
-              <PageHeaderButton onClick={() => openForm(view === 'month' ? selectedKey : todayKey)}>
-                Tambah Agenda
-              </PageHeaderButton>
-              <PageHeaderButton
-                variant="outline"
-                disabled={mutations.seedCalendar.isPending}
-                onClick={() => mutations.seedCalendar.mutate()}
-              >
-                {mutations.seedCalendar.isPending ? 'Mengisi…' : 'Isi Libur Indonesia'}
-              </PageHeaderButton>
-            </>
+            <PageHeaderButton onClick={() => openForm(view === 'month' ? selectedKey : todayKey)}>
+              Tambah Agenda
+            </PageHeaderButton>
           )
         }
       />

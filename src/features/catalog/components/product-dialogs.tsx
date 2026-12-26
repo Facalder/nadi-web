@@ -5,18 +5,20 @@ import type { useCatalogMutations } from '../hooks/use-catalog'
 import type { ProductItem } from '../types'
 import { ProductFormSheet } from './product-form-sheet'
 import { StockAdjustSheet } from './stock-adjust-sheet'
+import { StockHistorySheet } from './stock-history-sheet'
+
+export type ProductRowAction = { kind: 'adjust' | 'history' | 'delete'; item: ProductItem }
 
 export function ProductDialogs(props: {
   formOpen: boolean
   setFormOpen: (open: boolean) => void
   editing: ProductItem | null
-  adjusting: ProductItem | null
-  setAdjusting: (item: ProductItem | null) => void
-  deleting: ProductItem | null
-  setDeleting: (item: ProductItem | null) => void
+  action: ProductRowAction | null
+  onActionClose: () => void
   mutations: ReturnType<typeof useCatalogMutations>
 }) {
-  const { editing, adjusting, deleting, mutations } = props
+  const { editing, action, onActionClose, mutations } = props
+  const deleting = action?.kind === 'delete' ? action.item : null
   return (
     <>
       <ProductFormSheet
@@ -29,24 +31,28 @@ export function ProductDialogs(props: {
         }}
       />
       <StockAdjustSheet
-        product={adjusting}
-        onOpenChange={(o) => !o && props.setAdjusting(null)}
+        product={action?.kind === 'adjust' ? action.item : null}
+        onOpenChange={(o) => !o && onActionClose()}
         pending={mutations.adjustStock.isPending}
         onAdjust={async (id, qtyDelta, reason) => {
           await mutations.adjustStock.mutateAsync({ id, qtyDelta, reason })
         }}
       />
+      <StockHistorySheet
+        product={action?.kind === 'history' ? action.item : null}
+        onOpenChange={(o) => !o && onActionClose()}
+      />
       <ConfirmActionDialog
         open={Boolean(deleting)}
-        onOpenChange={(o) => !o && props.setDeleting(null)}
-        title="Pindahkan barang ke Sampah?"
+        onOpenChange={(o) => !o && onActionClose()}
+        title="Pindahkan ke Sampah?"
         description={deleting ? `${deleting.name} dapat dikembalikan selama 30 hari.` : ''}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.removeProduct.isPending}
         onConfirm={() => {
           if (!deleting) return
-          mutations.removeProduct.mutate(deleting.id, { onSuccess: () => props.setDeleting(null) })
+          mutations.removeProduct.mutate(deleting.id, { onSuccess: onActionClose })
         }}
       />
     </>

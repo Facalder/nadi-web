@@ -1,16 +1,28 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
+import type { CashflowSummaryPeriod } from '@/shared/enums'
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type {
   CashflowItem,
+  CashflowSummary,
   CreateCashflowPayload,
-  KitchenProductStockItem,
   ShiftItem,
   TransactionItem
 } from '../types'
 
 const BASE = API_ROUTES.POS
+
+export async function fetchCashflowSummary(
+  period: CashflowSummaryPeriod,
+  signal?: AbortSignal
+): Promise<CashflowSummary> {
+  const response = await apiClient.get<ApiResponse<CashflowSummary>>(`${BASE}/cashflow/summary`, {
+    params: { period },
+    signal
+  })
+  return unwrapApiResponse(response)
+}
 
 export async function fetchCashflow(
   params: { entryType?: string; category?: string; cursor?: string; limit?: number },
@@ -77,41 +89,6 @@ export async function voidTransaction(txId: string, reason: string): Promise<Tra
   const response = await apiClient.post<ApiResponse<TransactionItem>>(
     `${BASE}/transactions/${txId}/void`,
     { reason }
-  )
-  return unwrapApiResponse(response)
-}
-
-export async function fetchKitchenQueue(signal?: AbortSignal): Promise<TransactionItem[]> {
-  const response = await apiClient.get<ApiResponse<TransactionItem[]>>(`${BASE}/kitchen`, {
-    signal
-  })
-  return unwrapApiResponse(response)
-}
-
-export async function fetchRecentKitchenOrders(signal?: AbortSignal): Promise<TransactionItem[]> {
-  const response = await apiClient.get<ApiResponse<TransactionItem[]>>(`${BASE}/kitchen/recent`, {
-    signal
-  })
-  return unwrapApiResponse(response)
-}
-
-export async function fetchKitchenProducts(
-  signal?: AbortSignal
-): Promise<KitchenProductStockItem[]> {
-  const response = await apiClient.get<ApiResponse<CursorPage<KitchenProductStockItem>>>(
-    `${API_ROUTES.CATALOG}/products`,
-    { params: { activeOnly: 'true', limit: 100 }, signal }
-  )
-  return unwrapApiResponse(response).items
-}
-
-export async function updateKitchenStatus(
-  txId: string,
-  fulfillmentStatus: 'preparing' | 'ready' | 'completed'
-): Promise<TransactionItem> {
-  const response = await apiClient.patch<ApiResponse<TransactionItem>>(
-    `${BASE}/kitchen/${txId}/status`,
-    { fulfillmentStatus }
   )
   return unwrapApiResponse(response)
 }

@@ -1,4 +1,5 @@
 import type {
+  CustomerSegment,
   PosFulfillmentStatus,
   PosOrderType,
   PosPaymentMethod,
@@ -8,6 +9,7 @@ import type {
   ProductUnit,
   PromoType
 } from '@/shared/enums'
+import type { MenuOptionSnapshot } from '@/shared/menu-options'
 
 export type PosProductItem = {
   id: string
@@ -19,9 +21,26 @@ export type PosProductItem = {
   unit: ProductUnit
   requiresKitchen: boolean
   sellPriceIdr: number
-  stockQty: number
+  availableQty: number
   minStockThreshold: number
   isActive: boolean
+  optionGroupIds: string[]
+}
+
+export type PosMenuOption = {
+  id: string
+  name: string
+  priceDeltaIdr: number
+  isActive: boolean
+  availableQty: number | null
+}
+
+export type PosOptionGroup = {
+  id: string
+  name: string
+  minSelect: number
+  maxSelect: number
+  options: PosMenuOption[]
 }
 
 export type PosPromoItem = {
@@ -38,8 +57,13 @@ export type PosPromoItem = {
 
 export type PosCustomerItem = {
   id: string
+  maskCode: string
   fullName: string
   phone: string | null
+  segmentTag: CustomerSegment
+  totalOrdersCount: number
+  totalSpentIdr: number
+  lastTransactionAt: string | null
 }
 
 export type PosShiftItem = {
@@ -57,33 +81,47 @@ export type PosShiftItem = {
 export type PosCheckoutPayload = {
   shiftId?: string | null
   customerId?: string | null
+  customerName?: string | null
   promoId?: string | null
   orderType: PosOrderType
+  tableLabel: string | null
   paymentMethod: PosPaymentMethod
+  paymentReference?: string | null
   amountPaidIdr: number
   idempotencyKey: string
   notes?: string | null
-  items: Array<{ productId: string; qty: number }>
+  items: Array<{ productId: string; qty: number; optionIds: string[]; note: string | null }>
 }
 
 export type PosTransactionResult = {
   id: string
   receiptNo: string
+  queueNumber: number | null
+  customerName: string | null
   orderType: PosOrderType
+  tableLabel: string | null
   fulfillmentStatus: PosFulfillmentStatus
   paymentMethod: PosPaymentMethod
+  paymentReference: string | null
   subtotalIdr: number
   discountIdr: number
+  serviceIdr: number
+  taxIdr: number
   totalIdr: number
   amountPaidIdr: number
   changeIdr: number
   status: PosTransactionStatus
+  voidReason: string | null
+  voidedAt: string | null
   notes: string | null
   transactedAt: string
   items: Array<{
     id: string
     productId: string
     productNameSnapshot: string
+    productCategory: string | null
+    options: MenuOptionSnapshot[]
+    note: string | null
     qty: number
     unitPriceIdr: number
     discountIdr: number
@@ -91,7 +129,14 @@ export type PosTransactionResult = {
   }>
 }
 
-export type PosCartLine = {
+export type PosLineSelection = {
+  options: PosMenuOption[]
+  note: string | null
+}
+
+export type PosCartLine = PosLineSelection & {
+  key: string
   product: PosProductItem
   qty: number
+  unitPriceIdr: number
 }

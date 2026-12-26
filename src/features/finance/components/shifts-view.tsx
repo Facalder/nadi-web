@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -15,7 +16,6 @@ import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack } from '@/hooks/use-table-state'
 import { formatDateTimeId, formatIdr } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useFinanceMutations, useShiftsQuery } from '../hooks/use-finance'
 import type { ShiftItem } from '../types'
 
@@ -133,6 +133,7 @@ function ShiftTableRow({
 
 export function ShiftsView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canShift = hasPermission(permissions, 'pos:shift')
   const canCashflow = hasPermission(permissions, 'cashflow:read')
@@ -157,11 +158,11 @@ export function ShiftsView() {
             {canShift && !openShiftRow && (
               <PageHeaderButton onClick={() => setOpenModal(true)}>Buka Shift</PageHeaderButton>
             )}
-            <PageHeaderLink href={ROUTES.POS} variant="outline">
+            <PageHeaderLink href={routes.POS} variant="outline">
               Buka Kasir
             </PageHeaderLink>
             {canCashflow && (
-              <PageHeaderLink href={ROUTES.FINANCE} variant="outline">
+              <PageHeaderLink href={routes.FINANCE} variant="outline">
                 Catat Pengeluaran
               </PageHeaderLink>
             )}

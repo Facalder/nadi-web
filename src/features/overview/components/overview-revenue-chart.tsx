@@ -38,7 +38,7 @@ export function OverviewRevenueChart({ data }: { data: DailyChartPoint[] }) {
                 const units = Number(item?.payload?.unitsSold ?? 0)
                 return (
                   <div className="flex w-full items-center justify-between gap-4">
-                    <span className="text-muted-foreground">{units} barang terjual</span>
+                    <span className="text-muted-foreground">{units} menu terjual</span>
                     <span className="type-numeric font-semibold text-foreground">
                       {formatIdr(Number(value))}
                     </span>

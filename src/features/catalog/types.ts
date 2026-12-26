@@ -1,4 +1,43 @@
-import type { ProductItemType, ProductUnit, PromoType, PurchaseOrderStatus } from '@/shared/enums'
+import type {
+  ProductItemType,
+  ProductUnit,
+  PromoType,
+  PurchaseOrderStatus,
+  StockMovementType
+} from '@/shared/enums'
+
+export type RecipeIngredient = {
+  ingredientId: string
+  qtyRequired: number
+}
+
+export type StockMovement = {
+  id: string
+  movementType: StockMovementType
+  qtyDelta: number
+  qtyAfter: number
+  note: string | null
+  actorName: string | null
+  createdAt: string
+}
+
+export type MenuOptionGroup = {
+  id: string
+  name: string
+  minSelect: number
+  maxSelect: number
+  productCount: number
+  options: Array<{
+    id: string
+    name: string
+    priceDeltaIdr: number
+    isActive: boolean
+    ingredientId: string | null
+    ingredientName: string | null
+    ingredientUnit: ProductUnit | null
+    ingredientQty: number | null
+  }>
+}
 
 export type ProductItem = {
   id: string
@@ -10,11 +49,22 @@ export type ProductItem = {
   unit: ProductUnit
   requiresKitchen: boolean
   sellPriceIdr: number
-  costPriceIdr: number
+  costPriceIdr: number | null
   stockQty: number
+  availableQty: number
   minStockThreshold: number
+  maxStockThreshold: number | null
+  ingredients: RecipeIngredient[]
+  optionGroupIds: string[]
   isActive: boolean
   updatedAt: string
+}
+
+export type ProductCategory = {
+  id: string
+  name: string
+  sortOrder: number
+  productCount: number
 }
 
 export type SupplierItem = {
@@ -72,6 +122,9 @@ export type ProductSavePayload = {
   costPriceIdr: number
   stockQty?: number
   minStockThreshold: number
+  maxStockThreshold: number | null
+  ingredients: RecipeIngredient[]
+  optionGroupIds: string[]
   isActive: boolean
 }
 

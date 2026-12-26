@@ -2,9 +2,11 @@ import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
 import { API_ROUTES } from '@/shared/routes'
 import type {
+  OverviewExecutedProposal,
   OverviewInsight,
   OverviewLowStockProduct,
   OverviewProposal,
+  OverviewPurchasePlan,
   RollupEntry,
   TodaySummary
 } from '../types'
@@ -32,7 +34,7 @@ export async function fetchOverviewProducts(
 ): Promise<CursorPage<OverviewLowStockProduct>> {
   const response = await apiClient.get<ApiResponse<CursorPage<OverviewLowStockProduct>>>(
     `${API_ROUTES.CATALOG}/products`,
-    { params: { activeOnly: true, limit: 100 }, signal }
+    { params: { activeOnly: true, lowStockOnly: true, limit: 20 }, signal }
   )
   return unwrapApiResponse(response)
 }
@@ -43,6 +45,26 @@ export async function fetchPendingOverviewProposals(
   const response = await apiClient.get<ApiResponse<CursorPage<OverviewProposal>>>(
     `${API_ROUTES.HITL}/proposals`,
     { params: { status: 'pending_approval', limit: 5 }, signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function fetchExecutedOverviewProposals(
+  signal?: AbortSignal
+): Promise<CursorPage<OverviewExecutedProposal>> {
+  const response = await apiClient.get<ApiResponse<CursorPage<OverviewExecutedProposal>>>(
+    `${API_ROUTES.HITL}/proposals`,
+    { params: { status: 'executed', limit: 30 }, signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function fetchOverviewPurchasePlan(
+  signal?: AbortSignal
+): Promise<OverviewPurchasePlan> {
+  const response = await apiClient.get<ApiResponse<OverviewPurchasePlan>>(
+    `${API_ROUTES.FORECAST}/plan`,
+    { signal }
   )
   return unwrapApiResponse(response)
 }

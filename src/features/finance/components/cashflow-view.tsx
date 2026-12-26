@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -14,7 +15,7 @@ import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions } from '@/components/ui/table-row-actions'
 import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack } from '@/hooks/use-table-state'
-import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES } from '@/shared/enums'
+import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES, type CashflowEntrySource } from '@/shared/enums'
 import {
   CASHFLOW_CATEGORY_LABELS,
   CASHFLOW_TYPE_LABELS,
@@ -22,10 +23,17 @@ import {
   formatIdr
 } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
-import { useCashflowQuery, useFinanceMutations } from '../hooks/use-finance'
+import { useCashflowQuery, useFinanceMutations, useShiftsQuery } from '../hooks/use-finance'
 import type { CashflowItem } from '../types'
 import { CashflowFormSheet } from './cashflow-form-sheet'
+import { CashflowSummaryStrip } from './cashflow-summary-strip'
+
+const CASHFLOW_SOURCE_LABELS: Record<CashflowEntrySource, string> = {
+  manual: 'Catat Manual',
+  csv_import: 'Impor CSV',
+  excel_import: 'Impor Excel',
+  purchase_order: 'Belanja Stok'
+}
 
 const CASHFLOW_FILTERS: readonly OwnerTableFilterDef<CashflowItem>[] = [
   {
@@ -83,7 +91,8 @@ function CashflowTableRow({
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-foreground">{item.description}</span>
           <span className="text-xs text-muted-foreground">
-            {CASHFLOW_CATEGORY_LABELS[item.category]}
+            {CASHFLOW_CATEGORY_LABELS[item.category]} · {CASHFLOW_SOURCE_LABELS[item.entrySource]}
+            {item.shiftId ? ' · Laci shift' : ''}
           </span>
         </div>
       </TableCell>
@@ -117,6 +126,7 @@ function CashflowTableRow({
 
 export function CashflowView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canManage = hasPermission(permissions, 'cashflow:manage')
   const canShifts = hasPermission(permissions, 'pos:shift')
@@ -124,6 +134,8 @@ export function CashflowView() {
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState<CashflowItem | null>(null)
   const query = useCashflowQuery({ cursor: cursor.currentCursor, limit: 50 })
+  const openShiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, canManage && canShifts)
+  const activeShiftId = openShiftsQuery.data?.items[0]?.id ?? null
   const mutations = useFinanceMutations()
   const items = query.data?.items ?? []
 
@@ -131,7 +143,7 @@ export function CashflowView() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Uang Masuk & Keluar"
-        description="Catat belanja bahan, listrik, gaji, atau pemasukan lain agar rekap rapi."
+        description="Pantau penjualan kasir, belanja stok, operasional, dan pemasukan lain di satu tempat."
         actions={
           (canManage || canShifts) && (
             <>
@@ -139,7 +151,7 @@ export function CashflowView() {
                 <PageHeaderButton onClick={() => setOpen(true)}>Catat Uang</PageHeaderButton>
               )}
               {canShifts && (
-                <PageHeaderLink href={ROUTES.SHIFTS} variant="outline">
+                <PageHeaderLink href={routes.SHIFTS} variant="outline">
                   Riwayat Shift
                 </PageHeaderLink>
               )}
@@ -147,6 +159,8 @@ export function CashflowView() {
           )
         }
       />
+
+      <CashflowSummaryStrip />
 
       <OwnerDataTable
         rows={items}
@@ -200,6 +214,7 @@ export function CashflowView() {
       <CashflowFormSheet
         open={open}
         onOpenChange={setOpen}
+        activeShiftId={activeShiftId}
         pending={mutations.addCashflow.isPending}
         onSave={async (p) => {
           await mutations.addCashflow.mutateAsync(p)

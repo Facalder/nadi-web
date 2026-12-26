@@ -1,178 +1,131 @@
 'use client'
 
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { PageHeader, PageHeaderLink } from '@/components/layout/page-header'
+import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  OwnerDataTable,
-  type OwnerTableColumnDef,
-  type OwnerTableFilterDef,
-  type OwnerTableSortDef
-} from '@/components/layout/owner-data-table'
-import { TableStatusBadge } from '@/components/layout/owner-table-cells'
-import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table'
 import { useAuthMeQuery } from '@/features/auth'
-import { useCursorStack } from '@/hooks/use-table-state'
-import { formatDateId } from '@/shared/format'
+import { formatDateId, formatNumberId } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
-import { useForecastsQuery, usePlanningMutations } from '../hooks/use-planning'
-import type { ForecastItem } from '../types'
+import { usePurchasePlanQuery } from '../hooks/use-planning'
+import type { PurchasePlan } from '../types'
+import { PurchasePlanCard } from './purchase-plan-card'
 
-const FORECAST_FILTERS: readonly OwnerTableFilterDef<ForecastItem>[] = [
-  {
-    key: 'risk',
-    label: 'Filter Risiko Stok Habis',
-    options: [
-      { value: 'high', label: 'Tinggi (70%+)' },
-      { value: 'medium', label: 'Sedang (40–69%)' },
-      { value: 'low', label: 'Aman (<40%)' }
-    ],
-    matches: (row, selected) => {
-      const bucket =
-        row.stockoutRiskScore >= 70 ? 'high' : row.stockoutRiskScore >= 40 ? 'medium' : 'low'
-      return selected.includes(bucket)
-    }
-  }
-]
+function upliftLabel(percent: number): string {
+  if (percent > 0) return `Ramai +${percent}%`
+  return percent < 0 ? `Sepi ${percent}%` : 'Seperti biasa'
+}
 
-const FORECAST_SORTS: readonly OwnerTableSortDef<ForecastItem>[] = [
-  {
-    value: 'targetDate',
-    label: 'Tanggal',
-    compare: (a, b) => a.targetDate.localeCompare(b.targetDate)
-  },
-  {
-    value: 'predictedUnits',
-    label: 'Perkiraan Laku',
-    compare: (a, b) => a.predictedUnits - b.predictedUnits
-  },
-  {
-    value: 'stockoutRiskScore',
-    label: 'Risiko Habis',
-    compare: (a, b) => a.stockoutRiskScore - b.stockoutRiskScore
-  }
-]
+function BusyDaysCard({ days }: { days: PurchasePlan['busyDays'] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Libur dan acara 14 hari ke depan</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {days.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-border">
+            {days.map((day) => (
+              <li
+                key={day.date}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+              >
+                <span className="flex flex-col">
+                  <span className="font-medium text-foreground">{day.titles.join(', ')}</span>
+                  <span className="text-muted-foreground">{formatDateId(day.date)}</span>
+                </span>
+                <Badge variant="secondary">{upliftLabel(day.upliftPercent)}</Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Tidak ada libur atau acara.</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
-const FORECAST_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'date', label: 'Tanggal' },
-  { id: 'predicted', label: 'Perkiraan Laku' },
-  { id: 'risk', label: 'Risiko Habis' },
-  { id: 'factors', label: 'Faktor Kalender' }
-]
-
-const matchesForecastSearch = (row: ForecastItem, q: string) =>
-  row.productName.toLowerCase().includes(q) ||
-  row.calendarFactors.some((f) => f.title.toLowerCase().includes(q))
+function MenuOutlookCard({ menus }: { menus: PurchasePlan['menus'] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Perkiraan laku per menu</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Menu</TableHead>
+              <TableHead className="text-right">Besok</TableHead>
+              <TableHead className="text-right">7 hari</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {menus.map((menu) => (
+              <TableRow key={menu.productId}>
+                <TableCell className="font-medium whitespace-normal text-foreground">
+                  {menu.name}
+                </TableCell>
+                <TableCell className="type-numeric text-right">
+                  {formatNumberId(menu.tomorrowUnits)}
+                </TableCell>
+                <TableCell className="type-numeric text-right">
+                  {formatNumberId(menu.weekUnits)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function ForecastsView() {
   const meQuery = useAuthMeQuery(true)
-  const canManage = hasPermission(
+  const routes = useDashboardRoutes()
+  const canOrder = hasPermission(
     meQuery.data?.activeWorkspace?.effectivePermissions ?? [],
-    'forecast:manage'
+    'suppliers:manage'
   )
-  const cursor = useCursorStack()
-  const query = useForecastsQuery(cursor.currentCursor)
-  const mutations = usePlanningMutations()
-  const items = query.data?.items ?? []
+  const query = usePurchasePlanQuery()
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Perkiraan Ramai"
-        description="Perkiraan penjualan 7 hari ke depan agar kamu tahu barang mana yang perlu disiapkan."
+        description="Apa yang perlu dibeli, kapan paling lambat, dan hari apa yang bakal ramai."
         actions={
-          <>
-            {canManage && (
-              <PageHeaderButton
-                disabled={mutations.generate.isPending}
-                onClick={() => mutations.generate.mutate(7)}
-              >
-                {mutations.generate.isPending ? 'Menghitung…' : 'Hitung Ulang Perkiraan'}
-              </PageHeaderButton>
-            )}
-            <PageHeaderLink href={ROUTES.CALENDAR} variant="outline">
-              Kalender Toko
-            </PageHeaderLink>
-          </>
+          <PageHeaderLink href={routes.CALENDAR} variant="outline">
+            Kalender Toko
+          </PageHeaderLink>
         }
       />
 
-      <OwnerDataTable
-        rows={items}
-        getRowId={(item) => item.id}
-        searchName="forecast-search"
-        searchPlaceholder="Cari nama barang atau faktor kalender…"
-        matchesSearch={matchesForecastSearch}
-        filters={FORECAST_FILTERS}
-        sortOptions={FORECAST_SORTS}
-        defaultSortBy="stockoutRiskScore"
-        defaultSortDir="desc"
-        columns={FORECAST_COLUMNS}
-        isLoading={query.isPending}
-        isError={query.isError}
-        onRetry={() => void query.refetch()}
-        isRefreshing={query.isFetching && !query.isPending}
-        onRefresh={() => void query.refetch()}
-        emptyTitle="Belum ada perkiraan ramai"
-        emptyDescription="Klik Hitung Ulang Perkiraan setelah ada catatan penjualan atau impor data lama."
-        serverPagination={{
-          hasPrevious: cursor.hasPrevious,
-          hasMore: query.data?.hasMore ?? false,
-          isLoading: query.isFetching,
-          onPrevious: cursor.goPrevious,
-          onNext: () => cursor.goNext(query.data?.nextCursor ?? null)
-        }}
-        renderHeader={(visibleCols) => (
-          <TableRow>
-            <TableHead>Barang</TableHead>
-            {visibleCols.date && <TableHead>Tanggal</TableHead>}
-            {visibleCols.predicted && <TableHead className="text-right">Perkiraan Laku</TableHead>}
-            {visibleCols.risk && <TableHead>Risiko Habis</TableHead>}
-            {visibleCols.factors && <TableHead>Faktor Kalender</TableHead>}
-          </TableRow>
-        )}
-        renderRow={(item, visibleCols) => (
-          <TableRow>
-            <TableCell className="font-medium text-foreground">{item.productName}</TableCell>
-            {visibleCols.date && (
-              <TableCell className="text-sm text-muted-foreground">
-                {formatDateId(item.targetDate)}
-              </TableCell>
-            )}
-            {visibleCols.predicted && (
-              <TableCell className="type-numeric text-right font-semibold">
-                {item.predictedUnits} ({item.lowerBoundUnits}–{item.upperBoundUnits})
-              </TableCell>
-            )}
-            {visibleCols.risk && (
-              <TableCell>
-                <TableStatusBadge
-                  tone={
-                    item.stockoutRiskScore >= 70
-                      ? 'danger'
-                      : item.stockoutRiskScore >= 40
-                        ? 'warn'
-                        : 'active'
-                  }
-                  label={
-                    item.stockoutRiskScore >= 70
-                      ? `Tinggi (${item.stockoutRiskScore}%)`
-                      : item.stockoutRiskScore >= 40
-                        ? `Sedang (${item.stockoutRiskScore}%)`
-                        : `Aman (${item.stockoutRiskScore}%)`
-                  }
-                />
-              </TableCell>
-            )}
-            {visibleCols.factors && (
-              <TableCell className="text-sm text-muted-foreground">
-                {item.calendarFactors.length > 0
-                  ? item.calendarFactors.map((f) => f.title).join(', ')
-                  : 'Hari biasa'}
-              </TableCell>
-            )}
-          </TableRow>
-        )}
-      />
+      {query.isPending && <DataLoadingState />}
+      {query.isError && <DataErrorState onRetry={() => void query.refetch()} />}
+      {query.data && (
+        <>
+          <PurchasePlanCard
+            plan={query.data}
+            orderBase={canOrder ? routes.PURCHASE_ORDERS : null}
+          />
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <BusyDaysCard days={query.data.busyDays} />
+            {query.data.menus.length > 0 && <MenuOutlookCard menus={query.data.menus} />}
+          </div>
+        </>
+      )}
     </div>
   )
 }

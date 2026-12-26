@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -18,7 +19,7 @@ import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/us
 import { CUSTOMER_SEGMENTS } from '@/shared/enums'
 import { CUSTOMER_SEGMENT_LABELS, formatIdr } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
+import { formatRelativeVisitId } from '@/shared/phone'
 import { useCustomerMutations, useCustomersQuery } from '../hooks/use-customers'
 import type { CustomerItem } from '../types'
 import { CustomerFormSheet } from './customer-form-sheet'
@@ -75,12 +76,18 @@ function CustomerTableRow({
     <TableRow>
       <TableCell>
         <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-foreground">{item.fullName}</span>
             <TableCodeChip>{item.maskCode}</TableCodeChip>
+            {!item.phone && (
+              <Badge variant="outline" className="text-xs">
+                Belum ada WA
+              </Badge>
+            )}
           </div>
           <span className="text-xs text-muted-foreground">
-            {item.phone ?? item.email ?? 'Belum ada kontak'}
+            {item.phone ?? item.email ?? 'Lengkapi nomor WA saat pelanggan berkunjung'} ·{' '}
+            {formatRelativeVisitId(item.lastTransactionAt)}
           </span>
         </div>
       </TableCell>
@@ -122,6 +129,29 @@ function renderCustomerHeader(visibleCols: Record<string, boolean>, canManage: b
   )
 }
 
+function CustomersHeaderActions({
+  canManage,
+  canPromos,
+  onCreate
+}: {
+  canManage: boolean
+  canPromos: boolean
+  onCreate: () => void
+}) {
+  const routes = useDashboardRoutes()
+  if (!canManage && !canPromos) return null
+  return (
+    <>
+      {canManage && <PageHeaderButton onClick={onCreate}>Tambah Pelanggan</PageHeaderButton>}
+      {canPromos && (
+        <PageHeaderLink href={routes.PROMOS} variant="outline">
+          Lihat Promo
+        </PageHeaderLink>
+      )}
+    </>
+  )
+}
+
 export function CustomersView() {
   const meQuery = useAuthMeQuery(true)
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
@@ -147,25 +177,14 @@ export function CustomersView() {
         title="Pelanggan"
         description="Nama dan nomor pelanggan disamarkan saat dianalisis asisten."
         actions={
-          (canManage || canPromos) && (
-            <>
-              {canManage && (
-                <PageHeaderButton
-                  onClick={() => {
-                    setEditing(null)
-                    setOpen(true)
-                  }}
-                >
-                  Tambah Pelanggan
-                </PageHeaderButton>
-              )}
-              {canPromos && (
-                <PageHeaderLink href={ROUTES.PROMOS} variant="outline">
-                  Lihat Promo
-                </PageHeaderLink>
-              )}
-            </>
-          )
+          <CustomersHeaderActions
+            canManage={canManage}
+            canPromos={canPromos}
+            onCreate={() => {
+              setEditing(null)
+              setOpen(true)
+            }}
+          />
         }
       />
 

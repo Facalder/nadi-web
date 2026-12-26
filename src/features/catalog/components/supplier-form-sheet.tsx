@@ -61,7 +61,7 @@ export function SupplierFormSheet({
       description="Masukkan kontak pemasok barangmu."
       submitLabel="Simpan Pemasok"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <form.Field name="name">
         {(field) => {

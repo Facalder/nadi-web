@@ -1,11 +1,11 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -14,29 +14,48 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { RupiahField } from '@/components/layout/rupiah-input'
+import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { promoFormSchema } from '@/shared/catalog-schemas'
 import { PROMO_TYPES } from '@/shared/enums'
 import { formatBusinessDateKey, PROMO_TYPE_LABELS } from '@/shared/format'
 import type { PromoItem, PromoSavePayload } from '../types'
+import { ValidatedInput } from './validated-input'
 
-function toDateStr(iso: string | undefined, offsetDays = 0): string {
-  if (iso) return iso.slice(0, 10)
-  return formatBusinessDateKey(new Date(Date.now() + offsetDays * 86400000))
+function toDateStr(iso: string | undefined, offsetDays: number): string {
+  return formatBusinessDateKey(iso ? new Date(iso) : new Date(Date.now() + offsetDays * 86400000))
 }
 
-function usePromoForm(onSave: (payload: PromoSavePayload) => Promise<void>, onClose: () => void) {
+function buildDefaults(editing: PromoItem | null) {
+  return {
+    code: editing?.code ?? '',
+    name: editing?.name ?? '',
+    promoType: editing?.promoType ?? ('percentage' as 'percentage' | 'fixed' | 'bundle'),
+    discountValue: editing?.discountValue ?? 10,
+    minPurchaseIdr: editing?.minPurchaseIdr ?? 0,
+    startsAt: toDateStr(editing?.startsAt, 0),
+    endsAt: toDateStr(editing?.endsAt, 7),
+    isActive: editing?.isActive ?? true
+  }
+}
+
+function usePromoForm(
+  editing: PromoItem | null,
+  onSave: (payload: PromoSavePayload) => Promise<void>,
+  onClose: () => void
+) {
   return useForm({
-    defaultValues: {
-      code: '',
-      name: '',
-      promoType: 'percentage' as 'percentage' | 'fixed' | 'bundle',
-      discountValue: 10,
-      minPurchaseIdr: 0,
-      startsAt: '',
-      endsAt: '',
-      isActive: true
-    },
+    defaultValues: buildDefaults(editing),
     validators: { onSubmit: promoFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField([
+        { id: 'promo-code', errors: formApi.getFieldMeta('code')?.errors ?? [] },
+        { id: 'promo-name', errors: formApi.getFieldMeta('name')?.errors ?? [] },
+        { id: 'promo-val', errors: formApi.getFieldMeta('discountValue')?.errors ?? [] },
+        { id: 'promo-start', errors: formApi.getFieldMeta('startsAt')?.errors ?? [] },
+        { id: 'promo-end', errors: formApi.getFieldMeta('endsAt')?.errors ?? [] }
+      ])
+    },
     onSubmit: async ({ value }) => {
       await onSave({
         code: value.code.trim().toUpperCase(),
@@ -58,37 +77,72 @@ function PromoDateFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
     <div className="grid grid-cols-2 gap-3">
       <form.Field name="startsAt">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="promo-start">Mulai</FieldLabel>
-            <Input
-              id="promo-start"
-              name="startsAt"
-              type="date"
-              autoComplete="off"
-              placeholder="YYYY-MM-DD…"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-            />
-          </Field>
+          <ValidatedInput
+            label="Mulai"
+            errors={field.state.meta.errors}
+            id="promo-start"
+            name="startsAt"
+            type="date"
+            placeholder="YYYY-MM-DD…"
+            value={field.state.value}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
         )}
       </form.Field>
       <form.Field name="endsAt">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="promo-end">Berakhir</FieldLabel>
-            <Input
-              id="promo-end"
-              name="endsAt"
-              type="date"
-              autoComplete="off"
-              placeholder="YYYY-MM-DD…"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-            />
-          </Field>
+          <ValidatedInput
+            label="Berakhir"
+            errors={field.state.meta.errors}
+            id="promo-end"
+            name="endsAt"
+            type="date"
+            placeholder="YYYY-MM-DD…"
+            value={field.state.value}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
         )}
       </form.Field>
     </div>
+  )
+}
+
+function PromoValueField({ form }: { form: ReturnType<typeof usePromoForm> }) {
+  return (
+    <form.Subscribe selector={(state) => state.values.promoType === 'percentage'}>
+      {(isPercent) => (
+        <form.Field name="discountValue">
+          {(field) =>
+            isPercent ? (
+              <ValidatedInput
+                label="Potongan (%)"
+                errors={field.state.meta.errors}
+                id="promo-val"
+                name="discountValue"
+                type="number"
+                min={1}
+                max={100}
+                placeholder="10…"
+                value={field.state.value}
+                onChange={(e) =>
+                  field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
+                }
+              />
+            ) : (
+              <RupiahField
+                label="Potongan"
+                error={getFirstFieldError(field.state.meta.errors, true)}
+                id="promo-val"
+                name="discountValue"
+                placeholder="5.000…"
+                value={field.state.value}
+                onValueChange={(next) => field.handleChange(next ?? 0)}
+              />
+            )
+          }
+        </form.Field>
+      )}
+    </form.Subscribe>
   )
 }
 
@@ -97,32 +151,28 @@ function PromoFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
     <>
       <form.Field name="code">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="promo-code">Kode promo</FieldLabel>
-            <Input
-              id="promo-code"
-              name="code"
-              autoComplete="off"
-              placeholder="GAJIAN10…"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-            />
-          </Field>
+          <ValidatedInput
+            label="Kode promo"
+            errors={field.state.meta.errors}
+            id="promo-code"
+            name="code"
+            placeholder="GAJIAN10…"
+            value={field.state.value}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
         )}
       </form.Field>
       <form.Field name="name">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="promo-name">Nama promo</FieldLabel>
-            <Input
-              id="promo-name"
-              name="name"
-              autoComplete="off"
-              placeholder="Diskon Akhir Bulan…"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-            />
-          </Field>
+          <ValidatedInput
+            label="Nama promo"
+            errors={field.state.meta.errors}
+            id="promo-name"
+            name="name"
+            placeholder="Diskon Akhir Bulan…"
+            value={field.state.value}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
         )}
       </form.Field>
       <div className="grid grid-cols-2 gap-3">
@@ -150,36 +200,18 @@ function PromoFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
             </Field>
           )}
         </form.Field>
-        <form.Field name="discountValue">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="promo-val">Nilai</FieldLabel>
-              <Input
-                id="promo-val"
-                name="discountValue"
-                type="number"
-                min={1}
-                autoComplete="off"
-                placeholder="10…"
-                value={field.state.value}
-                onChange={(e) =>
-                  field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
-                }
-              />
-            </Field>
-          )}
-        </form.Field>
+        <PromoValueField form={form} />
       </div>
       <PromoDateFields form={form} />
       <form.Field name="isActive">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={field.state.value}
               onCheckedChange={(c) => field.handleChange(Boolean(c))}
             />
             <span>Aktif digunakan</span>
-          </label>
+          </Label>
         )}
       </form.Field>
     </>
@@ -199,19 +231,9 @@ export function PromoFormSheet({
   pending: boolean
   onSave: (payload: PromoSavePayload) => Promise<void>
 }) {
-  const form = usePromoForm(onSave, () => onOpenChange(false))
+  const form = usePromoForm(editing, onSave, () => onOpenChange(false))
   useEffect(() => {
-    if (!open) return
-    form.reset({
-      code: editing?.code ?? '',
-      name: editing?.name ?? '',
-      promoType: editing?.promoType ?? 'percentage',
-      discountValue: editing?.discountValue ?? 10,
-      minPurchaseIdr: editing?.minPurchaseIdr ?? 0,
-      startsAt: toDateStr(editing?.startsAt, 0),
-      endsAt: toDateStr(editing?.endsAt, 7),
-      isActive: editing?.isActive ?? true
-    })
+    if (open) form.reset(buildDefaults(editing))
   }, [editing, form, open])
 
   return (
@@ -222,7 +244,7 @@ export function PromoFormSheet({
       description="Tentukan kode, potongan, dan masa berlaku."
       submitLabel="Simpan Promo"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <PromoFields form={form} />
     </FormSheetFrame>

@@ -29,7 +29,8 @@ import { MEDIA_ASSET_CATEGORIES, type MediaAssetCategory } from '@/shared/enums'
 import { hasPermission } from '@/shared/permissions'
 import { useMediaAssetsQuery, useMediaMutations } from '../hooks/use-media'
 import type { MediaAsset } from '../types'
-import { formatBytes, MEDIA_CATEGORY_LABELS, MediaAssetCard } from './media-asset-card'
+import { formatBytes } from '@/shared/file-size'
+import { MEDIA_CATEGORY_LABELS, MediaAssetCard } from './media-asset-card'
 import { MediaUploadZone } from './media-upload-zone'
 
 type CategoryFilter = 'all' | MediaAssetCategory
@@ -149,7 +150,7 @@ export function MediaGalleryView() {
         <div className="flex flex-col gap-0.5">
           <h2 className="text-base font-semibold tracking-tight">Galeri Media</h2>
           <p className="text-sm text-muted-foreground">
-            Satu tempat untuk foto barang, logo toko, bukti kas, dan dokumen.
+            Satu tempat untuk foto menu, logo toko, bukti kas, dan dokumen.
             {query.data && (
               <span className="type-numeric">
                 {' '}

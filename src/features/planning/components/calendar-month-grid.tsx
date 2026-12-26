@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { createContext, useContext, useEffect, useRef, type ComponentProps } from 'react'
 import type { DayButton } from 'react-day-picker'
 import { id as indonesianLocale } from 'react-day-picker/locale/id'
@@ -8,14 +9,17 @@ import { Calendar } from '@/components/ui/calendar'
 import {
   combineImpactBps,
   dateKeyToLocalDate,
-  localDateToDateKey,
-  occursOnDate
+  eventsOnDate,
+  localDateToDateKey
 } from '@/shared/calendar-dates'
 import type { CalendarEventItem } from '../types'
 
 const MAX_VISIBLE_EVENTS = 2
 
-const MonthEventsContext = createContext<readonly CalendarEventItem[]>([])
+const MonthEventsContext = createContext<{
+  events: readonly CalendarEventItem[]
+  buyDates: ReadonlySet<string>
+}>({ events: [], buyDates: new Set() })
 
 const MONTH_CLASS_NAMES = {
   root: 'w-full',
@@ -46,27 +50,29 @@ function MonthDayButton({
 }: ComponentProps<typeof DayButton>) {
   const ref = useRef<HTMLButtonElement>(null)
   const dateKey = localDateToDateKey(day.date)
-  const events = useContext(MonthEventsContext).filter((event) => occursOnDate(event, dateKey))
+  const month = useContext(MonthEventsContext)
+  const events = eventsOnDate(month.events, dateKey)
+  const needsBuy = month.buyDates.has(dateKey)
   const isHoliday = events.some((event) => event.eventCategory === 'national_holiday')
   const isRedDate = isHoliday || (day.date.getDay() === 0 && !day.outside)
   const impactBps = combineImpactBps(events)
   const impactLabel = `${Math.round(impactBps / 100)}%`
   const hiddenCount = events.length - MAX_VISIBLE_EVENTS
+  const eventLabel = `, ${events.length} agenda: ${events.map((event) => event.title).join(', ')}. Dampak ramai ${impactLabel}`
+  const buttonLabel = `${dateLabel}${events.length > 0 ? eventLabel : ''}${needsBuy ? '. Batas beli stok' : ''}`
 
   useEffect(() => {
     if (modifiers.focused) ref.current?.focus()
   }, [modifiers.focused])
 
   return (
-    <button
+    <Button
+      variant="ghost"
       ref={ref}
       {...props}
-      aria-label={
-        events.length > 0
-          ? `${dateLabel}, ${events.length} agenda: ${events.map((event) => event.title).join(', ')}. Dampak ramai ${impactLabel}`
-          : dateLabel
-      }
+      aria-label={buttonLabel}
       className={cn(
+        'h-auto shrink justify-start rounded-none border-0 font-normal whitespace-normal',
         'flex size-full min-h-13 flex-col items-center gap-1 p-1.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-inset active:duration-75 @2xl/month:min-h-30 @2xl/month:items-stretch',
         modifiers.selected &&
           'bg-primary/[0.07] ring-1 ring-primary ring-inset hover:bg-primary/[0.1] dark:bg-primary/20',
@@ -103,6 +109,14 @@ function MonthDayButton({
           )}
         />
       )}
+      {needsBuy && (
+        <>
+          <span className="size-1.5 rounded-full bg-amber-600 @2xl/month:hidden dark:bg-amber-400" />
+          <span className="hidden truncate rounded-sm bg-amber-500/15 px-1.5 py-0.5 text-[13px] font-medium text-amber-800 @2xl/month:block dark:text-amber-300">
+            Beli stok
+          </span>
+        </>
+      )}
       {events.slice(0, MAX_VISIBLE_EVENTS).map((event) => (
         <span
           key={event.id}
@@ -121,12 +135,13 @@ function MonthDayButton({
           +{hiddenCount} lagi
         </span>
       )}
-    </button>
+    </Button>
   )
 }
 
 export function CalendarMonthGrid({
   events,
+  buyDates,
   monthKey,
   selectedKey,
   todayKey,
@@ -134,6 +149,7 @@ export function CalendarMonthGrid({
   onSelectDate
 }: {
   events: readonly CalendarEventItem[]
+  buyDates: ReadonlySet<string>
   monthKey: string
   selectedKey: string
   todayKey: string
@@ -141,7 +157,7 @@ export function CalendarMonthGrid({
   onSelectDate: (dateKey: string) => void
 }) {
   return (
-    <MonthEventsContext.Provider value={events}>
+    <MonthEventsContext.Provider value={{ events, buyDates }}>
       <Calendar
         mode="single"
         required

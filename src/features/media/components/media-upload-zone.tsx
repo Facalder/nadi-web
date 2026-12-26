@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from '@/components/ui/input'
 import { useRef, useState, type DragEvent } from 'react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
@@ -82,14 +83,14 @@ export function MediaUploadZone({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <input
+        <Input
           ref={inputRef}
           type="file"
           name="media-file"
           autoComplete="off"
           placeholder="Pilih berkas…"
           accept={ACCEPT}
-          className="sr-only"
+          className="hidden"
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {

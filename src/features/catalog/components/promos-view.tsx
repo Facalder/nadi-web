@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -16,7 +17,6 @@ import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack } from '@/hooks/use-table-state'
 import { formatDateId, formatIdr } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useCatalogMutations, usePromosQuery } from '../hooks/use-catalog'
 import type { PromoItem } from '../types'
 import { PromoFormSheet } from './promo-form-sheet'
@@ -133,6 +133,7 @@ function renderPromoHeader(visibleCols: Record<string, boolean>, canManage: bool
 
 export function PromosView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const canManage = hasPermission(permissions, 'promos:manage')
   const canProducts = hasPermission(permissions, 'products:read')
@@ -163,8 +164,8 @@ export function PromosView() {
                 </PageHeaderButton>
               )}
               {canProducts && (
-                <PageHeaderLink href={ROUTES.PRODUCTS} variant="outline">
-                  Lihat Barang
+                <PageHeaderLink href={routes.PRODUCTS} variant="outline">
+                  Menu &amp; Stok
                 </PageHeaderLink>
               )}
             </>

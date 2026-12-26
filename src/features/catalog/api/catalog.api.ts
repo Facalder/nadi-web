@@ -16,7 +16,14 @@ import type {
 const BASE = API_ROUTES.CATALOG
 
 export async function fetchProducts(
-  params: { q?: string; itemType?: string; activeOnly?: boolean; cursor?: string; limit?: number },
+  params: {
+    q?: string
+    category?: string
+    itemType?: string
+    activeOnly?: boolean
+    cursor?: string
+    limit?: number
+  },
   signal?: AbortSignal
 ): Promise<CursorPage<ProductItem>> {
   const response = await apiClient.get<ApiResponse<CursorPage<ProductItem>>>(`${BASE}/products`, {
@@ -151,11 +158,17 @@ export async function createPurchaseOrder(payload: CreatePoPayload): Promise<Pur
 
 export async function transitionPurchaseOrder(
   poId: string,
-  action: 'issue' | 'receive' | 'cancel'
+  action: 'issue' | 'receive' | 'cancel',
+  options?: { recordCashflow?: boolean }
 ): Promise<PurchaseOrderEntry> {
+  const params =
+    action === 'receive' && options?.recordCashflow === false
+      ? { recordCashflow: 'false' }
+      : undefined
   const response = await apiClient.post<ApiResponse<PurchaseOrderEntry>>(
     `${BASE}/purchase-orders/${poId}/${action}`,
-    {}
+    {},
+    { params }
   )
   return unwrapApiResponse(response)
 }

@@ -3,27 +3,15 @@ import type { ApiResponse, CursorPage } from '@/shared/api-contract'
 import { cleanParams } from '@/shared/format'
 import type { ImportType } from '@/shared/enums'
 import { API_ROUTES } from '@/shared/routes'
-import type { CalendarEventItem, CalendarEventPayload, ForecastItem, ImportItem } from '../types'
+import type { CalendarEventItem, CalendarEventPayload, ImportItem, PurchasePlan } from '../types'
 
 const FORECAST_BASE = API_ROUTES.FORECAST
 const IMPORT_BASE = API_ROUTES.IMPORTS
 
-export async function fetchForecasts(
-  params: { cursor?: string; limit?: number },
-  signal?: AbortSignal
-): Promise<CursorPage<ForecastItem>> {
-  const response = await apiClient.get<ApiResponse<CursorPage<ForecastItem>>>(FORECAST_BASE, {
-    params: cleanParams(params),
+export async function fetchPurchasePlan(signal?: AbortSignal): Promise<PurchasePlan> {
+  const response = await apiClient.get<ApiResponse<PurchasePlan>>(`${FORECAST_BASE}/plan`, {
     signal
   })
-  return unwrapApiResponse(response)
-}
-
-export async function generateForecasts(horizonDays = 7): Promise<{ generatedCount: number }> {
-  const response = await apiClient.post<ApiResponse<{ generatedCount: number }>>(
-    `${FORECAST_BASE}/generate`,
-    { horizonDays, horizonType: 'daily' }
-  )
   return unwrapApiResponse(response)
 }
 
@@ -50,14 +38,6 @@ export async function fetchCalendarRange(
     cursor = page.nextCursor ?? undefined
   } while (cursor)
   return items
-}
-
-export async function seedIndonesiaCalendar(): Promise<unknown> {
-  const response = await apiClient.post<ApiResponse<unknown>>(
-    `${FORECAST_BASE}/calendar/seed-indonesia`,
-    {}
-  )
-  return unwrapApiResponse(response)
 }
 
 export async function saveCalendarEvent(

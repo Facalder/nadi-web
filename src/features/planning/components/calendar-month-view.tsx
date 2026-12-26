@@ -2,8 +2,14 @@ import type { ReactNode } from 'react'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { DataErrorState } from '@/components/layout/state-views'
 import { Button } from '@/components/ui/button'
-import { dateKeyToLocalDate, occursOnDate, shiftMonthKey } from '@/shared/calendar-dates'
-import { useCalendarMonthQuery } from '../hooks/use-planning'
+import {
+  dateKeyToLocalDate,
+  eventsOnDate,
+  hasHolidayData,
+  HOLIDAY_COVERAGE_NOTE,
+  shiftMonthKey
+} from '@/shared/calendar-dates'
+import { useCalendarMonthQuery, usePurchasePlanQuery } from '../hooks/use-planning'
 import type { CalendarEventItem } from '../types'
 import { CalendarDayPanel } from './calendar-day-panel'
 import { CalendarMonthGrid } from './calendar-month-grid'
@@ -40,10 +46,11 @@ export function CalendarMonthView({
   const query = useCalendarMonthQuery(monthKey)
   const events = query.data ?? []
   const statusMessage = getStatusMessage(query.isPending, query.isError)
+  const purchases = usePurchasePlanQuery().data?.items ?? []
 
   function handleSelect(dateKey: string) {
     onSelectDate(dateKey)
-    const isKnownEmpty = query.isSuccess && !events.some((event) => occursOnDate(event, dateKey))
+    const isKnownEmpty = query.isSuccess && eventsOnDate(events, dateKey).length === 0
     if (canManage && isKnownEmpty) onAdd(dateKey)
   }
 
@@ -87,6 +94,7 @@ export function CalendarMonthView({
         <div className="flex min-w-0 flex-col gap-2">
           <CalendarMonthGrid
             events={events}
+            buyDates={new Set(purchases.map((item) => item.orderByDate))}
             monthKey={monthKey}
             selectedKey={selectedKey}
             todayKey={todayKey}
@@ -98,13 +106,17 @@ export function CalendarMonthView({
             {query.isSuccess &&
               events.length === 0 &&
               (canManage
-                ? 'Belum ada agenda bulan ini. Klik tanggal untuk menambah, atau pilih Isi Libur Indonesia.'
+                ? 'Belum ada agenda bulan ini. Klik tanggal untuk menambah.'
                 : 'Belum ada agenda bulan ini.')}
           </p>
+          {!hasHolidayData(monthKey) && (
+            <p className="text-[13px] text-muted-foreground">{HOLIDAY_COVERAGE_NOTE}</p>
+          )}
         </div>
         <CalendarDayPanel
           dateKey={selectedKey}
-          events={events.filter((event) => occursOnDate(event, selectedKey))}
+          events={eventsOnDate(events, selectedKey)}
+          purchases={purchases.filter((item) => item.orderByDate === selectedKey)}
           statusMessage={statusMessage}
           canManage={canManage}
           onAdd={() => onAdd(selectedKey)}

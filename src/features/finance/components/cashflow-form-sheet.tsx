@@ -2,7 +2,9 @@
 
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { RupiahField } from '@/components/layout/rupiah-input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -18,17 +20,28 @@ import { CASHFLOW_CATEGORY_LABELS, CASHFLOW_TYPE_LABELS } from '@/shared/format'
 import { cashflowFormSchema } from '@/shared/ops-schemas'
 import type { CreateCashflowPayload } from '../types'
 
-function useCashflowForm(onSave: (p: CreateCashflowPayload) => Promise<void>, onClose: () => void) {
+function useCashflowForm(
+  activeShiftId: string | null,
+  onSave: (p: CreateCashflowPayload) => Promise<void>,
+  onClose: () => void
+) {
   return useForm({
     defaultValues: {
       entryType: 'expense' as 'expense' | 'other_income',
       category: 'operasional' as (typeof CASHFLOW_CATEGORIES)[number],
       description: '',
-      amountIdr: 0
+      amountIdr: 0,
+      useActiveShift: false
     },
     validators: { onSubmit: cashflowFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      await onSave(value)
+      await onSave({
+        entryType: value.entryType,
+        category: value.category,
+        description: value.description,
+        amountIdr: value.amountIdr,
+        shiftId: value.useActiveShift && activeShiftId ? activeShiftId : null
+      })
       formApi.reset()
       onClose()
     }
@@ -115,22 +128,15 @@ function CashflowFields({ form }: { form: ReturnType<typeof useCashflowForm> }) 
             field.state.meta.isTouched || form.state.submissionAttempts > 0
           )
           return (
-            <Field data-invalid={Boolean(err)}>
-              <FieldLabel htmlFor="cf-amount">Nominal (Rp)</FieldLabel>
-              <Input
-                id="cf-amount"
-                name="amountIdr"
-                type="number"
-                min={1}
-                autoComplete="off"
-                placeholder="50000…"
-                value={field.state.value}
-                onChange={(e) =>
-                  field.handleChange(e.target.value === '' ? 0 : Number(e.target.value))
-                }
-              />
-              {err && <FieldError>{err}</FieldError>}
-            </Field>
+            <RupiahField
+              id="cf-amount"
+              name="amountIdr"
+              label="Nominal"
+              placeholder="50.000…"
+              error={err}
+              value={field.state.value}
+              onValueChange={(next) => field.handleChange(next ?? 0)}
+            />
           )
         }}
       </form.Field>
@@ -138,18 +144,46 @@ function CashflowFields({ form }: { form: ReturnType<typeof useCashflowForm> }) 
   )
 }
 
+function ActiveShiftField({ form }: { form: ReturnType<typeof useCashflowForm> }) {
+  return (
+    <form.Field name="useActiveShift">
+      {(field) => (
+        <Field orientation="horizontal" className="items-start gap-2.5 pt-1">
+          <Checkbox
+            id="cf-use-shift"
+            name="useActiveShift"
+            checked={field.state.value}
+            onCheckedChange={(checked) => field.handleChange(Boolean(checked))}
+            className="mt-0.5"
+          />
+          <div className="flex flex-col gap-0.5">
+            <FieldLabel htmlFor="cf-use-shift" className="cursor-pointer font-medium">
+              Gunakan uang laci shift kasir aktif
+            </FieldLabel>
+            <FieldDescription>
+              Nominal ini ikut dihitung pada kas diharapkan saat tutup shift.
+            </FieldDescription>
+          </div>
+        </Field>
+      )}
+    </form.Field>
+  )
+}
+
 export function CashflowFormSheet({
   open,
   onOpenChange,
+  activeShiftId = null,
   pending,
   onSave
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
+  activeShiftId?: string | null
   pending: boolean
   onSave: (p: CreateCashflowPayload) => Promise<void>
 }) {
-  const form = useCashflowForm(onSave, () => onOpenChange(false))
+  const form = useCashflowForm(activeShiftId, onSave, () => onOpenChange(false))
   return (
     <FormSheetFrame
       open={open}
@@ -158,9 +192,10 @@ export function CashflowFormSheet({
       description="Masukkan keterangan dan nominal Rupiah."
       submitLabel="Simpan Catatan"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <CashflowFields form={form} />
+      {activeShiftId && <ActiveShiftField form={form} />}
     </FormSheetFrame>
   )
 }

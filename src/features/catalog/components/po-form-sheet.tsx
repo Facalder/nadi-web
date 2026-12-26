@@ -1,10 +1,11 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { RupiahField } from '@/components/layout/rupiah-input'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -13,21 +14,36 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { purchaseOrderFormSchema } from '@/shared/catalog-schemas'
+import type { PoPrefill } from '../hooks/use-po-draft'
 import type { CreatePoPayload, ProductItem, SupplierItem } from '../types'
+import { ValidatedInput } from './validated-input'
 
-function usePoForm(onCreate: (p: CreatePoPayload) => Promise<void>, onClose: () => void) {
+function usePoForm(
+  onCreate: (p: CreatePoPayload) => Promise<void>,
+  onClose: () => void,
+  prefill: PoPrefill | undefined
+) {
   return useForm({
     defaultValues: {
-      supplierId: '',
+      supplierId: prefill?.supplierId ?? '',
       expectedAt: '',
       notes: '',
       issueNow: true,
-      productId: '',
-      qtyOrdered: 10,
-      unitCostIdr: 0
+      productId: prefill?.productId ?? '',
+      qtyOrdered: prefill?.qtyOrdered ?? 10,
+      unitCostIdr: prefill?.unitCostIdr ?? 0
     },
     validators: { onSubmit: purchaseOrderFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField([
+        { id: 'po-supplier', errors: formApi.getFieldMeta('supplierId')?.errors ?? [] },
+        { id: 'po-product', errors: formApi.getFieldMeta('productId')?.errors ?? [] },
+        { id: 'po-qty', errors: formApi.getFieldMeta('qtyOrdered')?.errors ?? [] },
+        { id: 'po-cost', errors: formApi.getFieldMeta('unitCostIdr')?.errors ?? [] }
+      ])
+    },
     onSubmit: async ({ value, formApi }) => {
       await onCreate({
         supplierId: value.supplierId,
@@ -74,56 +90,76 @@ function PoSelectFields({
   return (
     <>
       <form.Field name="supplierId">
-        {(field) => (
-          <Field>
-            <FieldLabel>Pemasok</FieldLabel>
-            <Select value={field.state.value} onValueChange={(v) => v && field.handleChange(v)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih pemasok…" />
-              </SelectTrigger>
-              <SelectContent emptyMessage={getEmptyMessage(suppliersStatus, 'pemasok', 'Pemasok')}>
-                <SelectGroup>
-                  {suppliers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
+        {(field) => {
+          const err = getFirstFieldError(field.state.meta.errors, true)
+          return (
+            <Field data-invalid={Boolean(err)}>
+              <FieldLabel htmlFor="po-supplier">Pemasok</FieldLabel>
+              <Select value={field.state.value} onValueChange={(v) => v && field.handleChange(v)}>
+                <SelectTrigger
+                  id="po-supplier"
+                  className="w-full"
+                  aria-invalid={Boolean(err)}
+                  aria-describedby={err ? 'po-supplier-error' : undefined}
+                >
+                  <SelectValue placeholder="Pilih pemasok…" />
+                </SelectTrigger>
+                <SelectContent
+                  emptyMessage={getEmptyMessage(suppliersStatus, 'pemasok', 'Pemasok')}
+                >
+                  <SelectGroup>
+                    {suppliers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {err && <FieldError id="po-supplier-error">{err}</FieldError>}
+            </Field>
+          )
+        }}
       </form.Field>
       <form.Field name="productId">
-        {(field) => (
-          <Field>
-            <FieldLabel>Barang</FieldLabel>
-            <Select
-              value={field.state.value}
-              onValueChange={(v) => {
-                if (!v) return
-                field.handleChange(v)
-                const found = products.find((x) => x.id === v)
-                if (found) form.setFieldValue('unitCostIdr', found.costPriceIdr)
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih barang…" />
-              </SelectTrigger>
-              <SelectContent
-                emptyMessage={getEmptyMessage(productsStatus, 'barang', 'Barang & Stok')}
+        {(field) => {
+          const err = getFirstFieldError(field.state.meta.errors, true)
+          return (
+            <Field data-invalid={Boolean(err)}>
+              <FieldLabel htmlFor="po-product">Bahan atau menu</FieldLabel>
+              <Select
+                value={field.state.value}
+                onValueChange={(v) => {
+                  if (!v) return
+                  field.handleChange(v)
+                  const found = products.find((x) => x.id === v)
+                  if (found) form.setFieldValue('unitCostIdr', found.costPriceIdr ?? 0)
+                }}
               >
-                <SelectGroup>
-                  {products.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
+                <SelectTrigger
+                  id="po-product"
+                  className="w-full"
+                  aria-invalid={Boolean(err)}
+                  aria-describedby={err ? 'po-product-error' : undefined}
+                >
+                  <SelectValue placeholder="Pilih bahan atau menu…" />
+                </SelectTrigger>
+                <SelectContent
+                  emptyMessage={getEmptyMessage(productsStatus, 'bahan atau menu', 'Menu & Stok')}
+                >
+                  <SelectGroup>
+                    {products.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {err && <FieldError id="po-product-error">{err}</FieldError>}
+            </Field>
+          )
+        }}
       </form.Field>
     </>
   )
@@ -137,8 +173,10 @@ export function PoFormSheet({
   products,
   productsStatus,
   pending,
+  prefill,
   onCreate
 }: {
+  prefill?: PoPrefill
   open: boolean
   onOpenChange: (o: boolean) => void
   suppliers: readonly SupplierItem[]
@@ -148,17 +186,17 @@ export function PoFormSheet({
   pending: boolean
   onCreate: (p: CreatePoPayload) => Promise<void>
 }) {
-  const form = usePoForm(onCreate, () => onOpenChange(false))
+  const form = usePoForm(onCreate, () => onOpenChange(false), prefill)
 
   return (
     <FormSheetFrame
       open={open}
       onOpenChange={onOpenChange}
-      title="Buat pesanan stok (PO)"
-      description="Pilih pemasok dan barang yang ingin dipesan."
-      submitLabel="Simpan Pesanan"
+      title="Buat belanja stok"
+      description="Pilih pemasok dan bahan atau menu yang ingin dibeli."
+      submitLabel="Simpan Belanja Stok"
       pending={pending}
-      onSubmit={() => void form.handleSubmit()}
+      form={form}
     >
       <PoSelectFields
         form={form}
@@ -170,52 +208,44 @@ export function PoFormSheet({
       <div className="grid grid-cols-2 gap-3">
         <form.Field name="qtyOrdered">
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="po-qty">Jumlah</FieldLabel>
-              <Input
-                id="po-qty"
-                name="qtyOrdered"
-                type="number"
-                min={1}
-                autoComplete="off"
-                placeholder="10…"
-                value={field.state.value}
-                onChange={(e) =>
-                  field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
-                }
-              />
-            </Field>
+            <ValidatedInput
+              label="Jumlah"
+              errors={field.state.meta.errors}
+              id="po-qty"
+              name="qtyOrdered"
+              type="number"
+              min={1}
+              placeholder="10…"
+              value={field.state.value}
+              onChange={(e) =>
+                field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
+              }
+            />
           )}
         </form.Field>
         <form.Field name="unitCostIdr">
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="po-cost">Harga beli (Rp)</FieldLabel>
-              <Input
-                id="po-cost"
-                name="unitCostIdr"
-                type="number"
-                min={0}
-                autoComplete="off"
-                placeholder="10000…"
-                value={field.state.value}
-                onChange={(e) =>
-                  field.handleChange(e.target.value === '' ? 0 : Number(e.target.value))
-                }
-              />
-            </Field>
+            <RupiahField
+              label="Harga beli"
+              error={getFirstFieldError(field.state.meta.errors, true)}
+              id="po-cost"
+              name="unitCostIdr"
+              placeholder="10.000…"
+              value={field.state.value}
+              onValueChange={(next) => field.handleChange(next ?? 0)}
+            />
           )}
         </form.Field>
       </div>
       <form.Field name="issueNow">
         {(field) => (
-          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
             <Checkbox
               checked={field.state.value}
               onCheckedChange={(c) => field.handleChange(Boolean(c))}
             />
             <span>Langsung tandai Sudah Dikirim</span>
-          </label>
+          </Label>
         )}
       </form.Field>
     </FormSheetFrame>

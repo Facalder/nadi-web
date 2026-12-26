@@ -1,22 +1,25 @@
-import type {
-  CalendarEventCategory,
-  ForecastHorizonType,
-  ImportStatus,
-  ImportType
-} from '@/shared/enums'
+import type { CalendarEventCategory, ImportStatus, ImportType, ProductUnit } from '@/shared/enums'
 
-export type ForecastItem = {
-  id: string
+export type PurchasePlanItem = {
   productId: string
-  productName: string
-  targetDate: string
-  horizonType: ForecastHorizonType
-  predictedUnits: number
-  lowerBoundUnits: number
-  upperBoundUnits: number
-  stockoutRiskScore: number
-  overstockRiskScore: number
-  calendarFactors: Array<{ title: string; eventCategory: string; impactWeightBps: number }>
+  name: string
+  unit: ProductUnit
+  stockQty: number
+  runOutDate: string | null
+  orderByDate: string
+  suggestedQty: number
+  openOrderQty: number
+  leadTimeDays: number
+  supplierId: string | null
+  supplierName: string | null
+}
+
+export type PurchasePlan = {
+  today: string
+  hasSalesData: boolean
+  items: PurchasePlanItem[]
+  busyDays: Array<{ date: string; titles: string[]; upliftPercent: number }>
+  menus: Array<{ productId: string; name: string; tomorrowUnits: number; weekUnits: number }>
 }
 
 export type CalendarEventItem = {

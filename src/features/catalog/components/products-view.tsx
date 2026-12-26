@@ -1,157 +1,89 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  OwnerDataTable,
-  type OwnerTableColumnDef,
-  type OwnerTableFilterDef,
-  type OwnerTableSortDef
-} from '@/components/layout/owner-data-table'
-import { TableCodeChip, TableStatusBadge } from '@/components/layout/owner-table-cells'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { OwnerDataTable } from '@/components/layout/owner-data-table'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
-import { ProductImage } from '@/components/layout/product-image'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
-import { TableRowActions } from '@/components/ui/table-row-actions'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { useAuthMeQuery } from '@/features/auth'
-import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/use-table-state'
-import { PRODUCT_ITEM_TYPES } from '@/shared/enums'
-import { formatIdr, PRODUCT_ITEM_TYPE_LABELS } from '@/shared/format'
+import {
+  useCursorStack,
+  useDebouncedValue,
+  useUrlParamState,
+  useUrlSearchValue
+} from '@/hooks/use-table-state'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import { useCatalogMutations, useProductsQuery } from '../hooks/use-catalog'
+import { useCategoriesQuery } from '../hooks/use-categories'
 import type { ProductItem } from '../types'
-import { ProductDialogs } from './product-dialogs'
+import { ProductDialogs, type ProductRowAction } from './product-dialogs'
+import {
+  matchesProductSearch,
+  PRODUCT_COLUMNS,
+  PRODUCT_FILTERS,
+  PRODUCT_SORTS,
+  ProductRow,
+  renderProductHeader
+} from './products-table-parts'
 
-const PRODUCT_FILTERS: readonly OwnerTableFilterDef<ProductItem>[] = [
-  {
-    key: 'itemType',
-    label: 'Filter Jenis Barang',
-    options: PRODUCT_ITEM_TYPES.map((t) => ({ value: t, label: PRODUCT_ITEM_TYPE_LABELS[t] })),
-    matches: (row, selected) => selected.includes(row.itemType)
-  },
-  {
-    key: 'status',
-    label: 'Filter Status Stok',
-    options: [
-      { value: 'low', label: 'Stok tipis' },
-      { value: 'active', label: 'Aktif' },
-      { value: 'inactive', label: 'Nonaktif' }
-    ],
-    matches: (row, selected) => {
-      const isLow = row.stockQty <= row.minStockThreshold
-      const key = isLow ? 'low' : row.isActive ? 'active' : 'inactive'
-      return selected.includes(key)
-    }
-  }
-]
+const ALL_CATEGORIES = '__all__'
 
-const PRODUCT_SORTS: readonly OwnerTableSortDef<ProductItem>[] = [
-  { value: 'name', label: 'Nama Barang', compare: (a, b) => a.name.localeCompare(b.name) },
-  { value: 'price', label: 'Harga Jual', compare: (a, b) => a.sellPriceIdr - b.sellPriceIdr },
-  { value: 'stock', label: 'Stok', compare: (a, b) => a.stockQty - b.stockQty },
-  {
-    value: 'category',
-    label: 'Kategori',
-    compare: (a, b) => a.category.localeCompare(b.category)
-  }
-]
-
-const PRODUCT_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'itemType', label: 'Jenis' },
-  { id: 'price', label: 'Harga Jual' },
-  { id: 'stock', label: 'Stok' },
-  { id: 'status', label: 'Status' }
-]
-
-const matchesProductSearch = (row: ProductItem, q: string) =>
-  row.name.toLowerCase().includes(q) ||
-  row.category.toLowerCase().includes(q) ||
-  (row.sku ?? '').toLowerCase().includes(q)
-
-function ProductRow(props: {
-  item: ProductItem
-  visibleCols: Record<string, boolean>
-  canManage: boolean
-  onEdit: () => void
-  onDelete: () => void
-  onAdjust: () => void
-}) {
-  const { item, visibleCols, canManage } = props
-  const isLow = item.stockQty <= item.minStockThreshold
+function CategoryFilter({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const query = useCategoriesQuery()
+  const names = new Set((query.data ?? []).map((item) => item.name))
+  if (value !== ALL_CATEGORIES) names.add(value)
   return (
-    <TableRow>
-      <TableCell>
-        <div className="flex items-center gap-3">
-          <ProductImage
-            src={item.imageUrl}
-            alt={item.name}
-            sizes="40px"
-            className="size-10 shrink-0 rounded-lg border border-border"
-          />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-medium text-foreground">{item.name}</span>
-              {item.sku && <TableCodeChip>{item.sku}</TableCodeChip>}
-            </div>
-            <span className="text-xs text-muted-foreground">{item.category}</span>
-          </div>
-        </div>
-      </TableCell>
-      {visibleCols.itemType && (
-        <TableCell>
-          <Badge variant="secondary">{PRODUCT_ITEM_TYPE_LABELS[item.itemType]}</Badge>
-        </TableCell>
-      )}
-      {visibleCols.price && (
-        <TableCell className="type-numeric text-right font-medium">
-          {formatIdr(item.sellPriceIdr)}
-        </TableCell>
-      )}
-      {visibleCols.stock && (
-        <TableCell className="type-numeric text-right">
-          <span className={isLow ? 'font-semibold text-destructive' : ''}>
-            {item.stockQty} {item.unit}
-          </span>
-        </TableCell>
-      )}
-      {visibleCols.status && (
-        <TableCell>
-          <TableStatusBadge
-            tone={isLow ? 'danger' : item.isActive ? 'active' : 'muted'}
-            label={isLow ? 'Stok tipis' : item.isActive ? 'Aktif' : 'Nonaktif'}
-          />
-        </TableCell>
-      )}
-      {canManage && (
-        <TableCell className="text-right">
-          <TableRowActions
-            rowLabel={item.name}
-            onEdit={props.onEdit}
-            onDelete={props.onDelete}
-            moreActions={[{ label: 'Ubah stok', onSelect: props.onAdjust }]}
-          />
-        </TableCell>
-      )}
-    </TableRow>
+    <Select value={value} onValueChange={(next) => next && onChange(next)}>
+      <SelectTrigger aria-label="Filter kategori" className="w-44">
+        <SelectValue>{value === ALL_CATEGORIES ? 'Semua kategori' : value}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectItem value={ALL_CATEGORIES}>Semua kategori</SelectItem>
+          {[...names].map((name) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
-function renderProductHeader(visibleCols: Record<string, boolean>, canManage: boolean) {
+function ProductsHeader({
+  canManage,
+  canSuppliers,
+  onAdd
+}: {
+  canManage: boolean
+  canSuppliers: boolean
+  onAdd: () => void
+}) {
+  const routes = useDashboardRoutes()
   return (
-    <TableRow>
-      <TableHead>Barang</TableHead>
-      {visibleCols.itemType && <TableHead>Jenis</TableHead>}
-      {visibleCols.price && <TableHead className="text-right">Harga Jual</TableHead>}
-      {visibleCols.stock && <TableHead className="text-right">Stok</TableHead>}
-      {visibleCols.status && <TableHead>Status</TableHead>}
-      {canManage && (
-        <TableHead className="w-28 text-right">
-          <span className="sr-only">Aksi</span>
-        </TableHead>
-      )}
-    </TableRow>
+    <PageHeader
+      title="Menu & Stok"
+      description="Pantau harga jual dan stok yang mulai menipis."
+      actions={
+        <>
+          {canManage && <PageHeaderButton onClick={onAdd}>Tambah Menu</PageHeaderButton>}
+          {canSuppliers && (
+            <PageHeaderLink href={routes.PURCHASE_ORDERS} variant="outline">
+              Belanja Stok
+            </PageHeaderLink>
+          )}
+        </>
+      }
+    />
   )
 }
 
@@ -162,13 +94,15 @@ export function ProductsView() {
   const canSuppliers = hasPermission(permissions, 'suppliers:read')
   const [search, setSearch] = useUrlSearchValue()
   const debouncedSearch = useDebouncedValue(search, 250)
+  const [category, setCategory] = useUrlParamState<string>('category', ALL_CATEGORIES)
+  const isFiltered = category !== ALL_CATEGORIES
   const cursor = useCursorStack()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ProductItem | null>(null)
-  const [adjusting, setAdjusting] = useState<ProductItem | null>(null)
-  const [deleting, setDeleting] = useState<ProductItem | null>(null)
+  const [action, setAction] = useState<ProductRowAction | null>(null)
   const query = useProductsQuery({
     q: debouncedSearch || undefined,
+    category: isFiltered ? category : undefined,
     cursor: cursor.currentCursor,
     limit: 50
   })
@@ -177,30 +111,13 @@ export function ProductsView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        title="Barang & Stok"
-        description="Pantau harga jual dan stok yang mulai menipis."
-        actions={
-          (canManage || canSuppliers) && (
-            <>
-              {canManage && (
-                <PageHeaderButton
-                  onClick={() => {
-                    setEditing(null)
-                    setFormOpen(true)
-                  }}
-                >
-                  Tambah Barang
-                </PageHeaderButton>
-              )}
-              {canSuppliers && (
-                <PageHeaderLink href={ROUTES.PURCHASE_ORDERS} variant="outline">
-                  Pesanan Stok
-                </PageHeaderLink>
-              )}
-            </>
-          )
-        }
+      <ProductsHeader
+        canManage={canManage}
+        canSuppliers={canSuppliers}
+        onAdd={() => {
+          setEditing(null)
+          setFormOpen(true)
+        }}
       />
       <OwnerDataTable
         rows={items}
@@ -224,17 +141,31 @@ export function ProductsView() {
         onRetry={() => void query.refetch()}
         isRefreshing={query.isFetching && !query.isPending}
         onRefresh={() => void query.refetch()}
-        emptyTitle="Belum ada barang"
-        emptyDescription="Tambahkan barang jual pertamamu atau isi cepat dengan daftar contoh."
+        toolbarActions={
+          <CategoryFilter
+            value={category}
+            onChange={(next) => {
+              setCategory(next)
+              cursor.reset()
+            }}
+          />
+        }
+        emptyTitle={isFiltered ? 'Tidak ada menu di kategori ini' : 'Belum ada menu atau bahan'}
+        emptyDescription={
+          isFiltered
+            ? 'Pilih kategori lain atau tampilkan semua kategori.'
+            : 'Tambahkan menu pertamamu atau isi cepat dengan daftar contoh.'
+        }
         emptyAction={
-          canManage && (
+          canManage &&
+          !isFiltered && (
             <Button
               type="button"
               variant="outline"
               disabled={mutations.seedStarter.isPending}
               onClick={() => mutations.seedStarter.mutate()}
             >
-              {mutations.seedStarter.isPending ? 'Mengisi…' : 'Isi barang contoh'}
+              {mutations.seedStarter.isPending ? 'Mengisi…' : 'Isi menu contoh'}
             </Button>
           )
         }
@@ -255,8 +186,9 @@ export function ProductsView() {
               setEditing(item)
               setFormOpen(true)
             }}
-            onDelete={() => setDeleting(item)}
-            onAdjust={() => setAdjusting(item)}
+            onDelete={() => setAction({ kind: 'delete', item })}
+            onAdjust={() => setAction({ kind: 'adjust', item })}
+            onHistory={() => setAction({ kind: 'history', item })}
           />
         )}
       />
@@ -264,10 +196,8 @@ export function ProductsView() {
         formOpen={formOpen}
         setFormOpen={setFormOpen}
         editing={editing}
-        adjusting={adjusting}
-        setAdjusting={setAdjusting}
-        deleting={deleting}
-        setDeleting={setDeleting}
+        action={action}
+        onActionClose={() => setAction(null)}
         mutations={mutations}
       />
     </div>

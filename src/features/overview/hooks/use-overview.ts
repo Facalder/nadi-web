@@ -1,9 +1,13 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { triggerInitialScan } from '@/features/approvals'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import {
+  fetchExecutedOverviewProposals,
   fetchOverviewProducts,
+  fetchOverviewPurchasePlan,
   fetchOverviewRollups,
   fetchPendingOverviewProposals,
   fetchTodaySummary,
@@ -21,6 +25,31 @@ export const overviewQueryKeys = {
 
 const SUPPRESS = { suppressGlobalErrorToast: true } as const
 const TODAY_REFRESH_MS = 60000
+const INITIAL_SCAN_TRIGGERED = new Set<string>()
+
+export function useAutoInitialScan(
+  workspaceId: string | undefined,
+  canScanAi: boolean,
+  hasBeenScanned: boolean | null | undefined
+) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!workspaceId || !canScanAi || hasBeenScanned !== false) return
+    if (INITIAL_SCAN_TRIGGERED.has(workspaceId)) return
+    INITIAL_SCAN_TRIGGERED.add(workspaceId)
+    void triggerInitialScan()
+      .then(() =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: overviewQueryKeys.all }),
+          queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+          queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        ])
+      )
+      .catch(() => {
+        INITIAL_SCAN_TRIGGERED.delete(workspaceId)
+      })
+  }, [workspaceId, canScanAi, hasBeenScanned, queryClient])
+}
 
 export function useTodaySummaryQuery(enabled = true) {
   return useQuery({
@@ -31,6 +60,22 @@ export function useTodaySummaryQuery(enabled = true) {
     enabled,
     meta: SUPPRESS
   })
+}
+
+export function useAssistantWork(canAi: boolean, canForecast: boolean) {
+  const executed = useQuery({
+    queryKey: [...overviewQueryKeys.all, 'executed-proposals'],
+    queryFn: ({ signal }) => fetchExecutedOverviewProposals(signal),
+    enabled: canAi,
+    meta: SUPPRESS
+  })
+  const plan = useQuery({
+    queryKey: [...overviewQueryKeys.all, 'purchase-plan'],
+    queryFn: ({ signal }) => fetchOverviewPurchasePlan(signal),
+    enabled: canForecast,
+    meta: SUPPRESS
+  })
+  return { executed, plan }
 }
 
 export function useOverviewData(days: 7 | 30, permissions: readonly Permission[]) {

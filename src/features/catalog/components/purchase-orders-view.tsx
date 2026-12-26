@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import {
   OwnerDataTable,
   type OwnerTableColumnDef,
@@ -9,22 +10,23 @@ import {
 } from '@/components/layout/owner-data-table'
 import { TableCodeChip, TableStatusBadge } from '@/components/layout/owner-table-cells'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
-import { ConfirmActionDialog } from '@/components/layout/state-views'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions, type TableRowActionMenuItem } from '@/components/ui/table-row-actions'
 import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack } from '@/hooks/use-table-state'
 import { formatDateId, formatIdr, PO_STATUS_LABELS } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
 import {
   useCatalogMutations,
   useProductsQuery,
   usePurchaseOrdersQuery,
   useSuppliersQuery
 } from '../hooks/use-catalog'
+import { usePoDraft } from '../hooks/use-po-draft'
 import type { PurchaseOrderEntry } from '../types'
 import { PoFormSheet } from './po-form-sheet'
+import { PoDeleteDialog, PoTransitionDialog, type PoTransitionTarget } from './po-transition-dialog'
+import { buildOrderUrl } from './purchase-order-message'
 
 const PO_FILTERS: readonly OwnerTableFilterDef<PurchaseOrderEntry>[] = [
   {
@@ -60,11 +62,18 @@ const matchesPoSearch = (row: PurchaseOrderEntry, q: string) =>
 
 function getPoMoreActions(
   po: PurchaseOrderEntry,
+  orderUrl: string | null,
   onTransition: (id: string, action: 'issue' | 'receive' | 'cancel') => void
 ): TableRowActionMenuItem[] {
   const actions: TableRowActionMenuItem[] = []
   if (po.status === 'draft') {
-    actions.push({ label: 'Kirim Pesanan', onSelect: () => onTransition(po.id, 'issue') })
+    actions.push({ label: 'Tandai Sudah Dipesan', onSelect: () => onTransition(po.id, 'issue') })
+  }
+  if (po.status === 'issued' && orderUrl) {
+    actions.push({
+      label: 'Kirim lewat WhatsApp',
+      onSelect: () => window.open(orderUrl, '_blank', 'noopener,noreferrer')
+    })
   }
   if (po.status === 'issued') {
     actions.push({ label: 'Terima Stok', onSelect: () => onTransition(po.id, 'receive') })
@@ -79,20 +88,44 @@ function getPoMoreActions(
   return actions
 }
 
+function PoTableHeader({
+  visibleCols,
+  canManage
+}: {
+  visibleCols: Record<string, boolean>
+  canManage: boolean
+}) {
+  return (
+    <TableRow>
+      <TableHead>Nomor & Pemasok</TableHead>
+      {visibleCols.date && <TableHead>Tanggal</TableHead>}
+      {visibleCols.total && <TableHead className="text-right">Total</TableHead>}
+      {visibleCols.status && <TableHead>Status</TableHead>}
+      {canManage && (
+        <TableHead className="w-28 text-right">
+          <span className="sr-only">Aksi</span>
+        </TableHead>
+      )}
+    </TableRow>
+  )
+}
+
 function PoTableRow({
   po,
+  orderUrl,
   visibleCols,
   canManage,
   onTransition,
   onDelete
 }: {
   po: PurchaseOrderEntry
+  orderUrl: string | null
   visibleCols: Record<string, boolean>
   canManage: boolean
   onTransition: (poId: string, action: 'issue' | 'receive' | 'cancel') => void
   onDelete: () => void
 }) {
-  const actions = getPoMoreActions(po, onTransition)
+  const actions = getPoMoreActions(po, orderUrl, onTransition)
   return (
     <TableRow>
       <TableCell>
@@ -142,30 +175,34 @@ function PoTableRow({
 
 export function PurchaseOrdersView() {
   const meQuery = useAuthMeQuery(true)
+  const routes = useDashboardRoutes()
   const canManage = hasPermission(
     meQuery.data?.activeWorkspace?.effectivePermissions ?? [],
     'suppliers:manage'
   )
   const cursor = useCursorStack()
-  const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState<PurchaseOrderEntry | null>(null)
+  const [transition, setTransition] = useState<PoTransitionTarget | null>(null)
   const query = usePurchaseOrdersQuery({ cursor: cursor.currentCursor, limit: 50 })
   const suppliersQuery = useSuppliersQuery({ limit: 100 })
   const productsQuery = useProductsQuery({ limit: 100 })
   const mutations = useCatalogMutations()
   const items = query.data?.items ?? []
+  const draft = usePoDraft(productsQuery.data?.items ?? [], suppliersQuery.data?.items ?? [])
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Pesanan Stok (PO)"
-        description="Tandai pesanan saat barang tiba agar stok otomatis bertambah."
+        title="Belanja Stok"
+        description="Tandai saat kiriman pemasok tiba agar stok otomatis bertambah."
         actions={
           <>
             {canManage && (
-              <PageHeaderButton onClick={() => setOpen(true)}>Buat Pesanan Stok</PageHeaderButton>
+              <PageHeaderButton onClick={() => draft.onOpenChange(true)}>
+                Buat Belanja Stok
+              </PageHeaderButton>
             )}
-            <PageHeaderLink href={ROUTES.SUPPLIERS} variant="outline">
+            <PageHeaderLink href={routes.SUPPLIERS} variant="outline">
               Kelola Pemasok
             </PageHeaderLink>
           </>
@@ -189,8 +226,8 @@ export function PurchaseOrdersView() {
         onRetry={() => void query.refetch()}
         isRefreshing={query.isFetching && !query.isPending}
         onRefresh={() => void query.refetch()}
-        emptyTitle="Belum ada pesanan stok"
-        emptyDescription="Buat pesanan stok (PO) saat membeli ulang barang."
+        emptyTitle="Belum ada belanja stok"
+        emptyDescription="Buat catatan belanja stok saat membeli ulang bahan dari pemasok."
         serverPagination={{
           hasPrevious: cursor.hasPrevious,
           hasMore: query.data?.hasMore ?? false,
@@ -199,32 +236,32 @@ export function PurchaseOrdersView() {
           onNext: () => cursor.goNext(query.data?.nextCursor ?? null)
         }}
         renderHeader={(visibleCols) => (
-          <TableRow>
-            <TableHead>Nomor & Pemasok</TableHead>
-            {visibleCols.date && <TableHead>Tanggal</TableHead>}
-            {visibleCols.total && <TableHead className="text-right">Total</TableHead>}
-            {visibleCols.status && <TableHead>Status</TableHead>}
-            {canManage && (
-              <TableHead className="w-28 text-right">
-                <span className="sr-only">Aksi</span>
-              </TableHead>
-            )}
-          </TableRow>
+          <PoTableHeader visibleCols={visibleCols} canManage={canManage} />
         )}
         renderRow={(po, visibleCols) => (
           <PoTableRow
             po={po}
+            orderUrl={buildOrderUrl(
+              po,
+              suppliersQuery.data?.items ?? [],
+              productsQuery.data?.items ?? []
+            )}
             visibleCols={visibleCols}
             canManage={canManage}
-            onTransition={(poId, action) => mutations.transitionPo.mutate({ poId, action })}
+            onTransition={(poId, action) =>
+              action === 'issue'
+                ? mutations.transitionPo.mutate({ poId, action })
+                : setTransition({ po, action })
+            }
             onDelete={() => setDeleting(po)}
           />
         )}
       />
 
       <PoFormSheet
-        open={open}
-        onOpenChange={setOpen}
+        open={canManage && draft.open}
+        onOpenChange={draft.onOpenChange}
+        prefill={draft.prefill}
         suppliers={suppliersQuery.data?.items ?? []}
         suppliersStatus={suppliersQuery.status}
         products={productsQuery.data?.items ?? []}
@@ -234,20 +271,22 @@ export function PurchaseOrdersView() {
           await mutations.createPo.mutateAsync(payload)
         }}
       />
-      <ConfirmActionDialog
-        open={Boolean(deleting)}
-        onOpenChange={(n) => {
-          if (!n) setDeleting(null)
-        }}
-        title="Pindahkan pesanan stok ke Sampah?"
-        description="Pesanan draf ini dapat dikembalikan selama 30 hari."
-        confirmLabel="Pindahkan ke Sampah"
-        destructive
+      <PoTransitionDialog
+        target={transition}
+        pending={mutations.transitionPo.isPending}
+        onClose={() => setTransition(null)}
+        onConfirm={({ po, action }, recordCashflow) =>
+          mutations.transitionPo.mutate(
+            { poId: po.id, action, recordCashflow },
+            { onSuccess: () => setTransition(null) }
+          )
+        }
+      />
+      <PoDeleteDialog
+        target={deleting}
         pending={mutations.removePo.isPending}
-        onConfirm={() => {
-          if (!deleting) return
-          mutations.removePo.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-        }}
+        onClose={() => setDeleting(null)}
+        onConfirm={(id) => mutations.removePo.mutate(id, { onSuccess: () => setDeleting(null) })}
       />
     </div>
   )

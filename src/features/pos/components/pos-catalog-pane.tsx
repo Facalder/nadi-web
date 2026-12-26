@@ -4,13 +4,18 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { ProductImage } from '@/components/layout/product-image'
-import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import {
+  DataEmptyState,
+  DataErrorState,
+  DataLoadingState,
+  StaleDataNotice
+} from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatIdr, PRODUCT_UNIT_LABELS } from '@/shared/format'
-import { ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 import type { PosProductItem } from '../types'
 
@@ -42,19 +47,19 @@ function PosCatalogSearchBar({
           type="search"
           name="pos-catalog-search"
           autoComplete="off"
-          placeholder="Cari nama barang atau kode SKU…"
+          placeholder="Cari nama menu atau kode…"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="h-10 pr-9 pl-9"
+          className="h-10 pr-10 pl-9"
         />
         {search && (
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
-            aria-label="Hapus pencarian barang"
+            size="icon"
+            aria-label="Hapus pencarian menu"
             onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2"
+            className="absolute top-1/2 right-0.5 -translate-y-1/2"
           >
             <XIcon aria-hidden="true" />
           </Button>
@@ -64,14 +69,14 @@ function PosCatalogSearchBar({
       {categories.length > 0 && (
         <Tabs value={activeCategory} onValueChange={(next) => onCategoryChange(String(next))}>
           <TabsList
-            aria-label="Filter kategori barang"
+            aria-label="Filter kategori menu"
             className="w-full justify-start overflow-x-auto sm:w-fit"
           >
-            <TabsTrigger value={ALL_CATEGORY} className="min-h-8 flex-none px-3">
+            <TabsTrigger value={ALL_CATEGORY} className="min-h-9 flex-none px-3">
               Semua ({totalCount})
             </TabsTrigger>
             {categories.map((cat) => (
-              <TabsTrigger key={cat} value={cat} className="min-h-8 flex-none px-3">
+              <TabsTrigger key={cat} value={cat} className="min-h-9 flex-none px-3">
                 {cat}
               </TabsTrigger>
             ))}
@@ -91,16 +96,18 @@ function PosProductCard({
   inCart: number
   onAdd: (product: PosProductItem) => void
 }) {
-  const outOfStock = product.stockQty <= 0
-  const reachedMax = inCart >= product.stockQty
-  const lowStock = !outOfStock && product.stockQty <= product.minStockThreshold
+  const outOfStock = product.availableQty <= 0
+  const reachedMax = inCart >= product.availableQty
+  const lowStock = !outOfStock && product.availableQty <= product.minStockThreshold
 
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       disabled={outOfStock || reachedMax}
       onClick={() => onAdd(product)}
       className={cn(
+        'h-auto shrink items-stretch justify-start gap-0 p-0 font-normal whitespace-normal',
         'group flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98] active:duration-75 disabled:cursor-not-allowed disabled:opacity-55',
         inCart > 0
           ? 'border-primary/50 bg-primary/[0.04] dark:bg-primary/10'
@@ -146,29 +153,34 @@ function PosProductCard({
               outOfStock || lowStock ? 'font-medium text-destructive' : 'text-muted-foreground'
             )}
           >
-            {outOfStock ? 'Habis' : `${product.stockQty} ${PRODUCT_UNIT_LABELS[product.unit]}`}
+            {outOfStock ? 'Habis' : `${product.availableQty} ${PRODUCT_UNIT_LABELS[product.unit]}`}
           </span>
         </div>
       </div>
-    </button>
+    </Button>
   )
 }
 
 export function PosCatalogPane({
   products,
+  categoryOrder,
   isLoading,
   isError,
+  isStale,
   onRetry,
   cartQtyByProductId,
   onAddProduct
 }: {
   products: readonly PosProductItem[]
+  categoryOrder: readonly { name: string }[]
   isLoading: boolean
   isError: boolean
+  isStale: boolean
   onRetry: () => void
   cartQtyByProductId: ReadonlyMap<string, number>
   onAddProduct: (product: PosProductItem) => void
 }) {
+  const routes = useDashboardRoutes()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<string>(ALL_CATEGORY)
 
@@ -182,8 +194,9 @@ export function PosCatalogPane({
     for (const item of sellable) {
       if (item.category.trim()) set.add(item.category.trim())
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'))
-  }, [sellable])
+    const ordered = categoryOrder.map((item) => item.name).filter((name) => set.delete(name))
+    return [...ordered, ...Array.from(set).sort((a, b) => a.localeCompare(b, 'id'))]
+  }, [sellable, categoryOrder])
 
   const activeCategory =
     category === ALL_CATEGORY || categories.includes(category) ? category : ALL_CATEGORY
@@ -212,6 +225,13 @@ export function PosCatalogPane({
         onCategoryChange={setCategory}
       />
 
+      {isStale && !isError && (
+        <StaleDataNotice
+          message="Harga dan stok mungkin sudah berubah. Muat ulang sebelum menerima pembayaran."
+          onRetry={onRetry}
+        />
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto pr-0.5 scroll-contain">
         {isLoading ? (
           <DataLoadingState rows={5} />
@@ -219,17 +239,17 @@ export function PosCatalogPane({
           <DataErrorState onRetry={onRetry} />
         ) : sellable.length === 0 ? (
           <DataEmptyState
-            title="Belum ada produk jual aktif"
-            description="Tambahkan barang di menu Barang & Stok terlebih dahulu agar bisa dijual di kasir."
+            title="Belum ada menu aktif"
+            description="Tambahkan menu di Menu & Stok terlebih dahulu agar bisa dijual di kasir."
             action={
-              <Link href={ROUTES.PRODUCTS} className={cn(buttonVariants({ variant: 'default' }))}>
-                Kelola Barang &amp; Stok
+              <Link href={routes.PRODUCTS} className={cn(buttonVariants({ variant: 'default' }))}>
+                Kelola Menu &amp; Stok
               </Link>
             }
           />
         ) : filtered.length === 0 ? (
           <DataEmptyState
-            title="Barang tidak ditemukan"
+            title="Menu tidak ditemukan"
             description="Coba kata kunci lain atau pilih kategori Semua."
           />
         ) : (
