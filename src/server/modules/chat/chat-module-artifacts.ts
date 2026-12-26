@@ -116,6 +116,9 @@ export function buildProductsCreateArtifact(
   if (normalized.length === 0) {
     return { extraNote: 'Menu atau bahan baku tersebut sudah tercatat di tokomu.' }
   }
+  const skipped = action.products
+    .map((item) => item.name.trim())
+    .filter((name) => existingNames.has(name.toLowerCase()))
 
   const title =
     action.title?.trim() || `Tambah ${normalized.length} produk baru untuk ${ctx.workspaceName}`
@@ -125,6 +128,9 @@ export function buildProductsCreateArtifact(
     .join('-')
     .slice(0, 48)
   return {
+    ...(skipped.length > 0
+      ? { extraNote: `Dilewati karena sudah ada: ${skipped.join(', ')}.` }
+      : {}),
     proposal: {
       id: crypto.randomUUID(),
       riskTier: 2,

@@ -93,7 +93,10 @@ function describeProposal(item: ProposalItem): Row[] {
         { label: 'Pesan', value: previewMessage(item) }
       ]
     case 'stock_adjustment_apply':
-      return [{ label: 'Perubahan stok', value: formatNumberId(readNumber(payload.qtyDelta)) }]
+      return [
+        { label: 'Menu', value: readText(payload.productName) },
+        { label: 'Perubahan stok', value: formatNumberId(readNumber(payload.qtyDelta)) }
+      ]
     case 'expense_categorization':
       return [
         {

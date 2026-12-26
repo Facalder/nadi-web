@@ -1,27 +1,17 @@
 import 'server-only'
-import { and, count, desc, eq, gte, isNull, sum } from 'drizzle-orm'
-import { formatBusinessDate } from '@/server/api/module-helpers'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { availableQtySql } from '@/server/db/recipe-stock'
-import {
-  aiActionProposals,
-  businessCalendarEvents,
-  cashflowEntries,
-  customers,
-  dailySalesRollups,
-  posShifts,
-  products,
-  promos,
-  suppliers,
-  workspaceRoles,
-  workspaces
-} from '@/server/db/schema'
-import { addDaysToDateKey } from '@/shared/calendar-dates'
+import { availableQtySql, hasRecipeSql } from '@/server/db/recipe-stock'
+import { posShifts, products, promos, suppliers, workspaces } from '@/server/db/schema'
 import type { BusinessType } from '@/shared/enums'
 import { formatBusinessType, type PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
 
+import { loadModuleSummaries, loadRevenueTotals, loadTopSellerIds } from './chat-context-queries'
+
 export { buildDeterministicChatReply } from './chat-fallback'
+
+const PRODUCT_LOAD_LIMIT = 500
 
 export type ChatStoreContext = {
   workspaceName: string
@@ -42,7 +32,10 @@ export type ChatStoreContext = {
     stockQty: number
     minStockThreshold: number
     catalogVersion: number
+    hasRecipe: boolean
   }>
+  topSellerIds: string[]
+  suppliers: Array<{ id: string; name: string }>
   supplierNames: string[]
   roleNames: string[]
   customerCount: number | null
@@ -53,124 +46,6 @@ export type ChatStoreContext = {
   revenueTodayIdr: number | null
   revenue7dIdr: number | null
   hasOpenShift: boolean | null
-}
-
-async function loadRevenueTotals(
-  db: AppDatabase,
-  workspaceId: string,
-  timezone: string,
-  now: Date
-) {
-  const today = formatBusinessDate(now, timezone)
-  const weekStart = addDaysToDateKey(today, -6)
-  const [todayRows, weekRows] = await Promise.all([
-    db
-      .select({ total: sum(dailySalesRollups.netRevenueIdr).mapWith(Number) })
-      .from(dailySalesRollups)
-      .where(
-        and(
-          eq(dailySalesRollups.workspaceId, workspaceId),
-          eq(dailySalesRollups.businessDate, today)
-        )
-      ),
-    db
-      .select({ total: sum(dailySalesRollups.netRevenueIdr).mapWith(Number) })
-      .from(dailySalesRollups)
-      .where(
-        and(
-          eq(dailySalesRollups.workspaceId, workspaceId),
-          gte(dailySalesRollups.businessDate, weekStart)
-        )
-      )
-  ])
-  return {
-    revenueTodayIdr: todayRows[0]?.total ?? 0,
-    revenue7dIdr: weekRows[0]?.total ?? 0
-  }
-}
-
-async function loadModuleSummaries(
-  db: AppDatabase,
-  workspaceId: string,
-  permissions: readonly Permission[],
-  now: Date
-) {
-  const canRoles = hasPermission(permissions, 'roles:read')
-  const canCustomers = hasPermission(permissions, 'customers:read')
-  const canCashflow = hasPermission(permissions, 'cashflow:read')
-  const canSales = hasPermission(permissions, 'forecast:read')
-  const canAi = hasPermission(permissions, 'ai:read')
-  const weekAgo = new Date(now.getTime() - 7 * 86_400_000)
-  const todayIso = now.toISOString().slice(0, 10)
-  const [roleRows, customerRows, expenseRows, eventRows, pendingRows] = await Promise.all([
-    canRoles
-      ? db
-          .select({ name: workspaceRoles.name })
-          .from(workspaceRoles)
-          .where(and(eq(workspaceRoles.workspaceId, workspaceId), isNull(workspaceRoles.deletedAt)))
-          .limit(20)
-      : Promise.resolve([]),
-    canCustomers
-      ? db
-          .select({ total: count().mapWith(Number) })
-          .from(customers)
-          .where(and(eq(customers.workspaceId, workspaceId), isNull(customers.deletedAt)))
-      : Promise.resolve([]),
-    canCashflow
-      ? db
-          .select({ total: sum(cashflowEntries.amountIdr).mapWith(Number) })
-          .from(cashflowEntries)
-          .where(
-            and(
-              eq(cashflowEntries.workspaceId, workspaceId),
-              eq(cashflowEntries.entryType, 'expense'),
-              gte(cashflowEntries.occurredAt, weekAgo),
-              isNull(cashflowEntries.deletedAt)
-            )
-          )
-      : Promise.resolve([]),
-    canSales
-      ? db
-          .select({
-            eventDate: businessCalendarEvents.eventDate,
-            title: businessCalendarEvents.title
-          })
-          .from(businessCalendarEvents)
-          .where(
-            and(
-              eq(businessCalendarEvents.workspaceId, workspaceId),
-              gte(businessCalendarEvents.eventDate, todayIso),
-              isNull(businessCalendarEvents.deletedAt)
-            )
-          )
-          .limit(5)
-      : Promise.resolve([]),
-    canAi
-      ? db
-          .select({
-            title: aiActionProposals.title,
-            dedupeKey: aiActionProposals.dedupeKey,
-            actionType: aiActionProposals.actionType
-          })
-          .from(aiActionProposals)
-          .where(
-            and(
-              eq(aiActionProposals.workspaceId, workspaceId),
-              eq(aiActionProposals.status, 'pending_approval'),
-              isNull(aiActionProposals.deletedAt)
-            )
-          )
-          .orderBy(desc(aiActionProposals.createdAt))
-          .limit(20)
-      : Promise.resolve([])
-  ])
-  return {
-    roleNames: roleRows.map((row) => row.name),
-    customerCount: canCustomers ? (customerRows[0]?.total ?? 0) : null,
-    expense7dIdr: canCashflow ? (expenseRows[0]?.total ?? 0) : null,
-    upcomingEvents: eventRows,
-    pendingProposals: pendingRows
-  }
 }
 
 export async function loadChatStoreContext(
@@ -211,7 +86,8 @@ export async function loadChatStoreContext(
               costPriceIdr: products.costPriceIdr,
               stockQty: availableQtySql,
               minStockThreshold: products.minStockThreshold,
-              catalogVersion: products.catalogVersion
+              catalogVersion: products.catalogVersion,
+              hasRecipe: hasRecipeSql
             })
             .from(products)
             .where(
@@ -221,14 +97,16 @@ export async function loadChatStoreContext(
                 isNull(products.deletedAt)
               )
             )
-            .limit(60)
+            .orderBy(asc(products.name))
+            .limit(PRODUCT_LOAD_LIMIT)
         : Promise.resolve([]),
       canSuppliers
         ? db
-            .select({ name: suppliers.name })
+            .select({ id: suppliers.id, name: suppliers.name })
             .from(suppliers)
             .where(and(eq(suppliers.workspaceId, workspaceId), isNull(suppliers.deletedAt)))
-            .limit(20)
+            .orderBy(asc(suppliers.name))
+            .limit(100)
         : Promise.resolve([]),
       canPromos
         ? db
@@ -268,6 +146,9 @@ export async function loadChatStoreContext(
   const sales = canSales
     ? await loadRevenueTotals(db, workspaceId, ws?.timezone ?? 'Asia/Jakarta', now)
     : { revenueTodayIdr: null, revenue7dIdr: null }
+  const topSellerIds = canSales
+    ? await loadTopSellerIds(db, workspaceId, ws?.timezone ?? 'Asia/Jakarta', now)
+    : []
   const businessType = ws?.businessType ?? 'coffee_shop'
   const businessTypeLabel = ws?.businessTypeLabel ?? null
   return {
@@ -278,6 +159,8 @@ export async function loadChatStoreContext(
     roleName,
     permissions,
     products: productRows,
+    topSellerIds,
+    suppliers: supplierRows,
     supplierNames: supplierRows.map((row) => row.name),
     ...moduleSummaries,
     activePromos: promoRows,

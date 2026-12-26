@@ -7,6 +7,7 @@ import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
 import { loadChatStoreContext } from './chat-context'
 import {
   findOwnedChatThread,
+  findPendingProposalByDedupe,
   isWorkspaceKillSwitchActive,
   listThreadMessagesWithProposals,
   listUserChatThreads,
@@ -210,7 +211,15 @@ export async function sendChatMessage(
     attachments
   )
   traces.push(...resolved.traces)
-  const artifacts = buildChatActionArtifacts(resolved.action, ctx)
+  const artifacts = buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
+  const pending = artifacts.proposal
+    ? await findPendingProposalByDedupe(db, workspace.workspaceId, artifacts.proposal.dedupeKey)
+    : null
+  if (pending && artifacts.proposal) {
+    artifacts.proposal = { ...artifacts.proposal, ...pending }
+    artifacts.extraNote =
+      'Saran yang sama masih menunggu persetujuanmu, jadi tidak saya buat ulang.'
+  }
   if (artifacts.proposal) {
     traces.push({ title: `Menyiapkan saran: ${artifacts.proposal.title}`, status: 'done' })
   }
@@ -220,9 +229,9 @@ export async function sendChatMessage(
       status: 'done'
     })
   }
-  const finalReply = artifacts.extraNote
-    ? `${resolved.reply}\n\n${artifacts.extraNote}`
-    : resolved.reply
+  const finalReply = [resolved.reply, resolved.actionNote, artifacts.extraNote]
+    .filter(Boolean)
+    .join('\n\n')
 
   const userMessageId = crypto.randomUUID()
   const assistantMessageId = crypto.randomUUID()
@@ -240,14 +249,15 @@ export async function sendChatMessage(
     modelId: resolved.modelId,
     traceJson: JSON.stringify(traces),
     followupsJson: JSON.stringify(resolved.followups),
-    proposal: artifacts.proposal,
+    proposal: pending ? undefined : artifacts.proposal,
+    linkedProposalId: pending?.id,
     requestId,
     now
   })
 
   await Promise.all([
     bumpModuleCache('chat', bindings),
-    ...(artifacts.proposal ? [bumpModuleCache('hitl', bindings)] : [])
+    ...(artifacts.proposal && !pending ? [bumpModuleCache('hitl', bindings)] : [])
   ])
 
   return buildSendChatResult({

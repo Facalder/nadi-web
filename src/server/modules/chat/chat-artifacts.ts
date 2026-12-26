@@ -1,5 +1,4 @@
 import 'server-only'
-import { z } from 'zod'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
 import {
   assessStoreDataGaps,
@@ -23,76 +22,12 @@ import {
   buildProductsCreateArtifact,
   buildRoleCreateArtifact
 } from './chat-module-artifacts'
-
-const optionalEmailSchema = z.string().trim().email().max(120)
-
-function buildSupplierRecommendationArtifact(
-  action: Extract<ParsedChatAction, { kind: 'recommend_suppliers' }>,
-  ctx: ChatStoreContext
-): { proposal?: GeneratedProposalDraft & { id: string }; extraNote?: string } {
-  if (
-    !hasPermission(ctx.permissions, 'suppliers:manage') ||
-    !hasPermission(ctx.permissions, 'ai:approve_draft')
-  ) {
-    return { extraNote: 'Jabatanmu belum memiliki izin menyimpan rekomendasi pemasok otomatis.' }
-  }
-  const existing = new Set(ctx.supplierNames.map((name) => name.trim().toLowerCase()))
-  const seen = new Set<string>()
-  const uniqueSuppliers = action.suppliers
-    .map((sup) => {
-      const cleanName = redactFreeTextPii(sup.name).trim().slice(0, 100)
-      const emailCheck = sup.email ? optionalEmailSchema.safeParse(sup.email) : null
-      return {
-        name: cleanName,
-        ...(sup.contactName?.trim() ? { contactName: sup.contactName.trim().slice(0, 80) } : {}),
-        ...(sup.phone?.trim() ? { phone: sup.phone.trim().slice(0, 30) } : {}),
-        ...(emailCheck?.success ? { email: emailCheck.data } : {}),
-        leadTimeDays: sup.leadTimeDays,
-        ...(sup.notes?.trim() ? { notes: redactFreeTextPii(sup.notes).trim().slice(0, 240) } : {})
-      }
-    })
-    .filter((sup) => {
-      const key = sup.name.toLowerCase()
-      if (sup.name.length < 2 || existing.has(key) || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-
-  if (uniqueSuppliers.length === 0) {
-    return { extraNote: 'Pemasok yang direkomendasikan sudah terdaftar di tokomu.' }
-  }
-
-  const slug = uniqueSuppliers
-    .map((sup) => sup.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
-    .sort()
-    .join('-')
-    .slice(0, 48)
-  const title =
-    action.title?.trim() ||
-    `Simpan ${uniqueSuppliers.length} rekomendasi pemasok untuk ${ctx.workspaceName}`
-
-  return {
-    proposal: {
-      id: crypto.randomUUID(),
-      riskTier: 2,
-      actionType: 'starter_data_seed',
-      dedupeKey: `chat:suppliers:${slug || 'recommended'}`,
-      title: redactFreeTextPii(title).slice(0, 120),
-      rationaleSummary: `Disiapkan dari pencarian asisten (${uniqueSuppliers.map((sup) => sup.name).join(', ')}). Klik Setujui untuk langsung menyimpan ke daftar pemasok tokomu.`,
-      maskedEvidenceRefs: ['chat', 'web_search'],
-      estimatedImpactIdr: 0,
-      proposedPayload: {
-        businessLabel: ctx.businessLabel,
-        products: [],
-        recipes: [],
-        suppliers: uniqueSuppliers
-      },
-      targetEntityType: 'workspace',
-      targetEntityId: null,
-      expectedTargetVersion: null
-    }
-  }
-}
+import {
+  buildPriceChangeArtifact,
+  buildPurchaseOrderArtifact,
+  buildStockAdjustArtifact
+} from './chat-catalog-artifacts'
+import { buildSupplierRecommendationArtifact, type ChatGrounding } from './chat-supplier-artifacts'
 
 const ALTERNATIVE_PROMO_POOL: ReadonlyArray<{
   name: string
@@ -211,7 +146,8 @@ function buildPromoArtifact(
 
 export function buildChatActionArtifacts(
   action: ParsedChatAction | null,
-  ctx: ChatStoreContext
+  ctx: ChatStoreContext,
+  grounding: ChatGrounding
 ): {
   proposal?: GeneratedProposalDraft & { id: string }
   suggestedWorkflow?: {
@@ -277,7 +213,16 @@ export function buildChatActionArtifacts(
     }
   }
   if (action.kind === 'recommend_suppliers') {
-    return buildSupplierRecommendationArtifact(action, ctx)
+    return buildSupplierRecommendationArtifact(action, ctx, grounding)
+  }
+  if (action.kind === 'adjust_stock') {
+    return buildStockAdjustArtifact(action, ctx)
+  }
+  if (action.kind === 'change_price') {
+    return buildPriceChangeArtifact(action, ctx)
+  }
+  if (action.kind === 'create_purchase_order') {
+    return buildPurchaseOrderArtifact(action, ctx)
   }
   if (action.kind === 'create_role') {
     return buildRoleCreateArtifact(action, ctx)

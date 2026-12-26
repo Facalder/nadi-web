@@ -1,6 +1,6 @@
 import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import {
   aiActionProposals,
@@ -78,7 +78,7 @@ export async function listThreadMessagesWithProposals(
   workspaceId: string,
   threadId: string
 ) {
-  return db
+  const rows = await db
     .select({
       id: aiChatMessages.id,
       threadId: aiChatMessages.threadId,
@@ -107,8 +107,35 @@ export async function listThreadMessagesWithProposals(
         isNull(aiChatMessages.deletedAt)
       )
     )
-    .orderBy(asc(aiChatMessages.createdAt))
+    .orderBy(desc(aiChatMessages.createdAt))
     .limit(60)
+  return rows.reverse()
+}
+
+export async function findPendingProposalByDedupe(
+  db: AppDatabase,
+  workspaceId: string,
+  dedupeKey: string
+) {
+  const rows = await db
+    .select({
+      id: aiActionProposals.id,
+      actionType: aiActionProposals.actionType,
+      title: aiActionProposals.title,
+      rationaleSummary: aiActionProposals.rationaleSummary,
+      estimatedImpactIdr: aiActionProposals.estimatedImpactIdr
+    })
+    .from(aiActionProposals)
+    .where(
+      and(
+        eq(aiActionProposals.workspaceId, workspaceId),
+        eq(aiActionProposals.dedupeKey, dedupeKey),
+        eq(aiActionProposals.status, 'pending_approval'),
+        isNull(aiActionProposals.deletedAt)
+      )
+    )
+    .limit(1)
+  return rows[0] ?? null
 }
 
 function buildChatProposalStatements(
@@ -176,6 +203,7 @@ export async function persistChatTurnBatch(
     traceJson: string
     followupsJson: string
     proposal?: GeneratedProposalDraft & { id: string }
+    linkedProposalId?: string
     requestId?: string
     now: Date
   }
@@ -231,7 +259,7 @@ export async function persistChatTurnBatch(
       threadId: params.threadId,
       role: 'assistant',
       content: params.assistantContent,
-      proposalId: params.proposal?.id ?? null,
+      proposalId: params.linkedProposalId ?? params.proposal?.id ?? null,
       workflowId: null,
       traceJson: params.traceJson,
       followupsJson: params.followupsJson,
