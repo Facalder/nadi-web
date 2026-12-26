@@ -72,7 +72,7 @@ function NotificationRow({
     </>
   )
   return (
-    <li>
+    <li className="list-item-enter">
       {isSafeInternalActionUrl(item.actionUrl) ? (
         <Link href={item.actionUrl} className={rowClass} onClick={() => onSelect(item)}>
           {content}

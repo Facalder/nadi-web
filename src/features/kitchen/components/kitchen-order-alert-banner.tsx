@@ -40,7 +40,7 @@ export function KitchenOrderAlertBanner({
       role="alert"
       aria-live="assertive"
       className={cn(
-        'shrink-0 border-b px-4 py-2.5 text-sm text-foreground transition-colors duration-200 sm:px-6 lg:px-8',
+        'shrink-0 border-b px-4 py-2.5 text-sm text-foreground transition-colors duration-220 sm:px-6 lg:px-8',
         activeAlert
           ? 'border-amber-500/45 bg-amber-500/15 shadow-[inset_0_-1px_0_rgb(245_158_11/0.25)]'
           : 'border-amber-500/25 bg-amber-500/8'

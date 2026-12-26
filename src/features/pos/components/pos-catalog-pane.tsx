@@ -122,7 +122,7 @@ function PosProductCard({
           sizes="(max-width: 640px) 50vw, 25vw"
           showFallbackMessage
           className="size-full"
-          imageClassName="transition-transform duration-260 ease-[var(--ease-fluid)] group-hover:scale-[1.03]"
+          imageClassName="transition-transform duration-300 ease-[var(--ease-fluid)] group-hover:scale-[1.03]"
         />
         {inCart > 0 ? (
           <Badge variant="default" className="type-numeric absolute top-2 right-2 shadow-sm">

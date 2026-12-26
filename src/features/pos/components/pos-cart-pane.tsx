@@ -11,6 +11,7 @@ import {
 import { OrderLineDetails } from '@/components/layout/order-line-details'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
 import { Button } from '@/components/ui/button'
+import { leaveThen } from '@/lib/motion'
 import { formatIdr } from '@/shared/format'
 import type { StockShortage } from '@/shared/pos-stock'
 import type { PosCart } from '../hooks/use-pos-cart'
@@ -27,6 +28,9 @@ function LineStockWarning({ cart, line }: { cart: PosCart; line: PosCartLine }) 
     </p>
   )
 }
+
+const removeWithExit = (trigger: HTMLElement, remove: () => void) =>
+  void leaveThen(trigger.closest('[data-cart-line]'), remove)
 
 function PosCartItemsList({
   cart,
@@ -52,7 +56,8 @@ function PosCartItemsList({
       {lines.map((line) => (
         <li
           key={line.key}
-          className="flex flex-col gap-1.5 rounded-xl border border-border bg-popover p-2.5"
+          data-cart-line
+          className="list-item-enter flex flex-col gap-1.5 rounded-xl border border-border bg-popover p-2.5"
         >
           <div className="min-w-0">
             <p className="text-sm font-medium break-words text-foreground">{line.product.name}</p>
@@ -69,7 +74,10 @@ function PosCartItemsList({
                 variant="outline"
                 size="icon"
                 aria-label={`Kurangi ${line.product.name}`}
-                onClick={() => cart.changeQty(line.key, -1)}
+                onClick={(event) => {
+                  if (line.qty > 1) cart.changeQty(line.key, -1)
+                  else removeWithExit(event.currentTarget, () => cart.removeLine(line.key))
+                }}
               >
                 <MinusIcon aria-hidden="true" />
               </Button>
@@ -102,7 +110,9 @@ function PosCartItemsList({
                 variant="ghost"
                 size="icon"
                 aria-label={`Hapus ${line.product.name}`}
-                onClick={() => cart.removeLine(line.key)}
+                onClick={(event) =>
+                  removeWithExit(event.currentTarget, () => cart.removeLine(line.key))
+                }
                 className="text-muted-foreground hover:text-destructive"
               >
                 <TrashIcon aria-hidden="true" />

@@ -168,7 +168,7 @@ export function KitchenTicketCard(props: {
   const queueLabel = formatQueueNumber(order.queueNumber, order.receiptNo)
 
   return (
-    <article aria-label={`Pesanan ${queueLabel}`}>
+    <article aria-label={`Pesanan ${queueLabel}`} className="list-item-enter">
       <Card
         className={cn(
           'bg-popover transition-colors duration-150 ease-[var(--ease-spring)]',
