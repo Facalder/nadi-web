@@ -1,10 +1,12 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { broadcastNotificationSync } from '@/lib/api-feedback'
 import { toast } from '@/lib/toast'
 import {
   fetchKitchenProducts,
+  fetchKitchenPulse,
   fetchKitchenQueue,
   fetchKitchenRecent,
   fetchKitchenVoided,
@@ -14,12 +16,16 @@ import type { KitchenStageStatus } from '../types'
 
 export const kitchenQueryKeys = {
   all: ['kitchen'] as const,
-  queue: () => [...kitchenQueryKeys.all, 'queue'] as const,
-  recent: () => [...kitchenQueryKeys.all, 'recent'] as const,
-  voided: () => [...kitchenQueryKeys.all, 'voided'] as const,
+  pulse: () => [...kitchenQueryKeys.all, 'pulse'] as const,
+  feeds: () => [...kitchenQueryKeys.all, 'feed'] as const,
+  queue: () => [...kitchenQueryKeys.feeds(), 'queue'] as const,
+  recent: () => [...kitchenQueryKeys.feeds(), 'recent'] as const,
+  voided: () => [...kitchenQueryKeys.feeds(), 'voided'] as const,
   products: () => [...kitchenQueryKeys.all, 'products'] as const
 }
 
+const PULSE_MS = 10_000
+const FALLBACK_MS = 60_000
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
 
 const STAGE_TOAST: Record<KitchenStageStatus, string> = {
@@ -29,12 +35,35 @@ const STAGE_TOAST: Record<KitchenStageStatus, string> = {
   completed: 'Pesanan selesai diserahkan.'
 }
 
+function useKitchenPulse(enabled: boolean) {
+  const queryClient = useQueryClient()
+  const lastRef = useRef<string | null>(null)
+  const pulse = useQuery({
+    queryKey: kitchenQueryKeys.pulse(),
+    queryFn: ({ signal }) => fetchKitchenPulse(signal),
+    enabled,
+    refetchInterval: PULSE_MS,
+    refetchOnWindowFocus: 'always',
+    meta: SUPPRESS_TOAST
+  })
+  const marker = pulse.data?.marker
+
+  useEffect(() => {
+    if (marker === undefined) return
+    const last = lastRef.current
+    lastRef.current = marker
+    if (last === null || last === marker) return
+    void queryClient.invalidateQueries({ queryKey: kitchenQueryKeys.feeds() })
+  }, [marker, queryClient])
+}
+
 export function useKitchenQueueQuery(enabled: boolean) {
+  useKitchenPulse(enabled)
   return useQuery({
     queryKey: kitchenQueryKeys.queue(),
     queryFn: ({ signal }) => fetchKitchenQueue(signal),
     enabled,
-    refetchInterval: 10_000,
+    refetchInterval: FALLBACK_MS,
     meta: SUPPRESS_TOAST
   })
 }
@@ -44,7 +73,7 @@ export function useKitchenRecentQuery(enabled: boolean) {
     queryKey: kitchenQueryKeys.recent(),
     queryFn: ({ signal }) => fetchKitchenRecent(signal),
     enabled,
-    refetchInterval: 15_000,
+    refetchInterval: FALLBACK_MS,
     meta: SUPPRESS_TOAST
   })
 }
@@ -54,7 +83,7 @@ export function useKitchenVoidedQuery(enabled: boolean) {
     queryKey: kitchenQueryKeys.voided(),
     queryFn: ({ signal }) => fetchKitchenVoided(signal),
     enabled,
-    refetchInterval: 10_000,
+    refetchInterval: FALLBACK_MS,
     meta: SUPPRESS_TOAST
   })
 }

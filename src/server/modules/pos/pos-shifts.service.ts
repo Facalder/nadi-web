@@ -2,7 +2,6 @@ import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   decodeTimestampCursor,
   isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
@@ -23,6 +22,7 @@ import {
   mapShiftDto
 } from './pos-mappers'
 import {
+  findKitchenMarker,
   listKitchenTransactions,
   listRecentCompletedKitchenTransactions,
   listRecentVoidedKitchenTransactions
@@ -204,6 +204,15 @@ export async function listWorkspaceKitchenQueue(
   return toKitchenOrders(db, workspaceId, await listKitchenTransactions(db, workspaceId))
 }
 
+export async function getWorkspaceKitchenPulse(
+  actor: AuthActor,
+  bindings: RuntimeBindings
+): Promise<{ marker: string }> {
+  const { workspaceId } = requireActiveWorkspace(actor)
+  const since = new Date(Date.now() - KITCHEN_WINDOW_MS)
+  return { marker: await findKitchenMarker(requireDb(bindings), workspaceId, since) }
+}
+
 export async function listWorkspaceRecentKitchen(
   actor: AuthActor,
   bindings: RuntimeBindings
@@ -267,7 +276,6 @@ export async function updateWorkspaceKitchenStatus(
       'INVALID_KITCHEN_TRANSITION'
     )
   }
-  await bumpModuleCache('pos', bindings)
   if (input.fulfillmentStatus === 'ready' || input.fulfillmentStatus === 'completed') {
     await markEntityNotificationsReadSafe(
       actor,

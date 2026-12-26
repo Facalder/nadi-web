@@ -244,6 +244,13 @@ describe('Antrean dapur: undo status, recall 60 menit, dan daftar dibatalkan', (
     const tx1Id = ((await r1.json()) as { data: { id: string } }).data.id
     const tx2Id = ((await r2.json()) as { data: { id: string } }).data.id
 
+    const readMarker = async () => {
+      const res = await jsonReq(app, bindings, 'GET', '/pos/kitchen/pulse', undefined, cookie)
+      return ((await res.json()) as { data: { marker: string } }).data.marker
+    }
+    const markerBefore = await readMarker()
+    expect(await readMarker()).toBe(markerBefore)
+
     for (const status of ['preparing', 'queued', 'completed', 'ready'] as const) {
       const res = await jsonReq(
         app,
@@ -264,6 +271,7 @@ describe('Antrean dapur: undo status, recall 60 menit, dan daftar dibatalkan', (
       { reason: 'Pembeli batal pesan' },
       cookie
     )
+    expect(await readMarker()).not.toBe(markerBefore)
     const voidedFeed = await jsonReq(app, bindings, 'GET', '/pos/kitchen/voided', undefined, cookie)
     expect(voidedFeed.status).toBe(200)
     const voidedList = (

@@ -72,6 +72,7 @@ export const posTransactions = sqliteTable(
     index('idx_pos_tx_ws_fulfillment_transacted')
       .on(t.workspaceId, t.fulfillmentStatus, t.transactedAt)
       .where(isNull(t.deletedAt)),
+    index('idx_pos_tx_ws_updated').on(t.workspaceId, t.updatedAt).where(isNull(t.deletedAt)),
     index('idx_pos_tx_ws_bdate_queue')
       .on(t.workspaceId, t.businessDate, t.queueNumber)
       .where(isNull(t.deletedAt))

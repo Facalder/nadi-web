@@ -12,6 +12,13 @@ export async function fetchKitchenQueue(signal?: AbortSignal): Promise<KitchenOr
   return unwrapApiResponse(response)
 }
 
+export async function fetchKitchenPulse(signal?: AbortSignal): Promise<{ marker: string }> {
+  const response = await apiClient.get<ApiResponse<{ marker: string }>>(`${BASE}/kitchen/pulse`, {
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
 export async function fetchKitchenRecent(signal?: AbortSignal): Promise<KitchenOrderItem[]> {
   const response = await apiClient.get<ApiResponse<KitchenOrderItem[]>>(`${BASE}/kitchen/recent`, {
     signal

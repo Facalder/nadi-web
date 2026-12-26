@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, exists, gte, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { posTransactionItems, posTransactions, products } from '@/server/db/schema'
 import { TX_FIELDS } from './pos-tx-fields'
@@ -77,4 +77,21 @@ export async function listRecentVoidedKitchenTransactions(
     )
     .orderBy(desc(posTransactions.voidedAt), desc(posTransactions.id))
     .limit(20)
+}
+
+export async function findKitchenMarker(db: AppDatabase, workspaceId: string, sinceDate: Date) {
+  const rows = await db
+    .select({
+      total: sql<number>`count(*)`,
+      latest: sql<number>`coalesce(max(${posTransactions.updatedAt}), 0)`
+    })
+    .from(posTransactions)
+    .where(
+      and(
+        eq(posTransactions.workspaceId, workspaceId),
+        gte(posTransactions.updatedAt, sinceDate),
+        isNull(posTransactions.deletedAt)
+      )
+    )
+  return `${rows[0]?.total ?? 0}:${rows[0]?.latest ?? 0}`
 }

@@ -21,6 +21,7 @@ import { mountPosCashflowRoutes } from './pos-cashflow.controller'
 import { getWorkspacePosConfig } from './pos-config.service'
 import {
   closeWorkspaceShift,
+  getWorkspaceKitchenPulse,
   listWorkspaceKitchenQueue,
   listWorkspaceRecentKitchen,
   listWorkspaceShifts,
@@ -152,6 +153,9 @@ function mountPosShiftAndKitchenRoutes(router: Hono<AppEnv>): void {
   )
   router.get('/kitchen', requireWorkspacePermission('pos:kitchen'), async (c) =>
     jsonOk(c, await listWorkspaceKitchenQueue(getActorOrThrow(c), getBindings(c)))
+  )
+  router.get('/kitchen/pulse', requireWorkspacePermission('pos:kitchen'), async (c) =>
+    jsonOk(c, await getWorkspaceKitchenPulse(getActorOrThrow(c), getBindings(c)))
   )
   router.get('/kitchen/recent', requireWorkspacePermission('pos:kitchen'), async (c) =>
     jsonOk(c, await listWorkspaceRecentKitchen(getActorOrThrow(c), getBindings(c)))
