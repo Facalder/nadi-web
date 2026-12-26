@@ -11,6 +11,7 @@ import {
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { PROMO_TYPES } from '@/shared/enums'
+import { latitudeSchema, longitudeSchema } from '@/shared/supplier-discovery'
 import { mountCatalogPoRoutes } from './catalog-po.controller'
 import {
   createWorkspacePromo,
@@ -41,7 +42,10 @@ const createSupplierSchema = z
     phone: z.string().trim().max(30).nullable().optional(),
     email: z.string().trim().email().max(120).nullable().optional(),
     leadTimeDays: z.number().int().min(0).max(365).optional(),
-    notes: z.string().trim().max(500).nullable().optional()
+    notes: z.string().trim().max(500).nullable().optional(),
+    address: z.string().trim().max(200).nullable().optional(),
+    latitude: latitudeSchema.nullable().optional(),
+    longitude: longitudeSchema.nullable().optional()
   })
   .strict()
 

@@ -64,6 +64,9 @@ export async function createWorkspaceSupplier(
     email: input.email?.trim().toLowerCase() || null,
     leadTimeDays: input.leadTimeDays ?? 2,
     notes: input.notes?.trim() || null,
+    address: input.address?.trim() || null,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,
@@ -98,7 +101,10 @@ export async function updateWorkspaceSupplier(
       ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
       ...(input.email !== undefined ? { email: input.email?.trim().toLowerCase() || null } : {}),
       ...(input.leadTimeDays !== undefined ? { leadTimeDays: input.leadTimeDays } : {}),
-      ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {})
+      ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
+      ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
+      ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+      ...(input.longitude !== undefined ? { longitude: input.longitude } : {})
     },
     now: new Date()
   })

@@ -15,6 +15,7 @@ import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { seedStarterRequestSchema } from '@/shared/auth-schemas'
 import { getWorkspaceProductImage, uploadWorkspaceProductImage } from './catalog-media.service'
+import { mountCatalogDiscoveryRoutes } from './catalog-discovery.controller'
 import { mountCatalogCategoryRoutes } from './catalog-category.controller'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
 import { mountCatalogOptionRoutes } from './catalog-option.controller'
@@ -228,6 +229,7 @@ export function createCatalogController() {
   mountCatalogStockRoutes(router)
   mountCatalogOptionRoutes(router)
   mountCatalogCategoryRoutes(router)
+  mountCatalogDiscoveryRoutes(router)
   mountCatalogOpsRoutes(router)
   return router
 }

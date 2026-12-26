@@ -141,6 +141,9 @@ export type SupplierDto = {
   email: string | null
   leadTimeDays: number
   notes: string | null
+  address: string | null
+  latitude: number | null
+  longitude: number | null
   createdAt: string
   updatedAt: string
 }
@@ -152,6 +155,9 @@ export type CreateSupplierInput = {
   email?: string | null
   leadTimeDays?: number
   notes?: string | null
+  address?: string | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 export type UpdateSupplierInput = Partial<CreateSupplierInput>

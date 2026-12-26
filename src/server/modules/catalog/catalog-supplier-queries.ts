@@ -12,6 +12,9 @@ const SUPPLIER_FIELDS = {
   email: suppliers.email,
   leadTimeDays: suppliers.leadTimeDays,
   notes: suppliers.notes,
+  address: suppliers.address,
+  latitude: suppliers.latitude,
+  longitude: suppliers.longitude,
   createdAt: suppliers.createdAt,
   updatedAt: suppliers.updatedAt
 }
@@ -80,6 +83,9 @@ export async function createSupplierBatch(
     email: string | null
     leadTimeDays: number
     notes: string | null
+    address: string | null
+    latitude: number | null
+    longitude: number | null
     actorId: string
     actorRole: string
     requestId?: string
@@ -96,6 +102,9 @@ export async function createSupplierBatch(
       email: params.email,
       leadTimeDays: params.leadTimeDays,
       notes: params.notes,
+      address: params.address,
+      latitude: params.latitude,
+      longitude: params.longitude,
       createdAt: params.now,
       updatedAt: params.now
     }),
@@ -126,6 +135,9 @@ export async function updateSupplierBatch(
       email?: string | null
       leadTimeDays?: number
       notes?: string | null
+      address?: string | null
+      latitude?: number | null
+      longitude?: number | null
     }
     now: Date
   }
