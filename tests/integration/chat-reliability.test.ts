@@ -31,6 +31,19 @@ describe('Asisten menyimpan saran ke database', () => {
     expect(second.assistantMessage.content).toContain('masih menunggu')
   })
 
+  it('menegaskan saran belum dijalankan walau model mengaku sudah', async () => {
+    const store = await createStore('Kedai Jujur')
+    const actor = await loadActor(store)
+
+    const sent = await chat(
+      actor,
+      'catat beli gas',
+      scriptedModel([{ ...cashflow, reply: 'Sudah saya catat.' }])
+    )
+
+    expect(sent.assistantMessage.content).toContain('belum dijalankan')
+  })
+
   it('menyimpan menu baru walau kode dari model sudah dipakai', async () => {
     const store = await createStore('Kedai Kode')
     const actor = await loadActor(store)

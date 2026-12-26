@@ -22,6 +22,8 @@ import type {
   SendChatMessageResultDto
 } from './chat.types'
 
+const AWAITING_APPROVAL_NOTE = 'Ini masih saran dan belum dijalankan. Setujui dulu agar berlaku.'
+
 export {
   createWorkflow,
   deleteWorkflow,
@@ -228,9 +230,9 @@ export async function sendChatMessage(
       status: 'done'
     })
   }
-  const finalReply = [resolved.reply, resolved.actionNote, leadNote, artifacts.extraNote]
-    .filter(Boolean)
-    .join('\n\n')
+  const approvalNote = artifacts.proposal && !pending ? AWAITING_APPROVAL_NOTE : null
+  const notes = [resolved.actionNote, leadNote, artifacts.extraNote, approvalNote]
+  const finalReply = [resolved.reply, ...notes].filter(Boolean).join('\n\n')
 
   const userMessageId = crypto.randomUUID()
   const assistantMessageId = crypto.randomUUID()
