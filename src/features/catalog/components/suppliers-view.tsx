@@ -1,172 +1,200 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import {
-  OwnerDataTable,
-  type OwnerTableColumnDef,
-  type OwnerTableFilterDef,
-  type OwnerTableSortDef
-} from '@/components/layout/owner-data-table'
-import { TableStatusBadge } from '@/components/layout/owner-table-cells'
+import { OwnerDataTable } from '@/components/layout/owner-data-table'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
-import { ConfirmActionDialog } from '@/components/layout/state-views'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
-import { TableRowActions } from '@/components/ui/table-row-actions'
+import { useQuickActions } from '@/components/layout/quick-action-context'
+import {
+  ArchiveScopeTabs,
+  notifyBatchActionResult,
+  TableBatchBar,
+  useTableSelection
+} from '@/components/layout/table-batch-bar'
 import { useAuthMeQuery } from '@/features/auth'
-import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/use-table-state'
+import {
+  useCursorStack,
+  useDebouncedValue,
+  useUrlParamState,
+  useUrlSearchValue
+} from '@/hooks/use-table-state'
 import { hasPermission } from '@/shared/permissions'
-import { useCatalogMutations, useSuppliersQuery } from '../hooks/use-catalog'
+import {
+  useCatalogBatchMutations,
+  useCatalogMutations,
+  useSuppliersQuery
+} from '../hooks/use-catalog'
 import type { SupplierItem } from '../types'
-import { SupplierDiscoveryCard } from './supplier-discovery-card'
-import { SupplierFormSheet } from './supplier-form-sheet'
-import { SupplierOffersCard } from './supplier-offers-card'
+import {
+  matchesSupplierSearch,
+  renderSupplierHeader,
+  SUPPLIER_COLUMNS,
+  SUPPLIER_FILTERS,
+  SUPPLIER_SORTS,
+  SupplierModals,
+  SupplierTableRow
+} from './suppliers-table-parts'
 
-const SUPPLIER_FILTERS: readonly OwnerTableFilterDef<SupplierItem>[] = [
-  {
-    key: 'leadTime',
-    label: 'Filter Lama Kirim',
-    options: [
-      { value: 'fast', label: 'Cepat (1–2 hari)' },
-      { value: 'normal', label: 'Normal (3–5 hari)' },
-      { value: 'slow', label: 'Lama (>5 hari)' }
-    ],
-    matches: (row, selected) => {
-      const bucket = row.leadTimeDays <= 2 ? 'fast' : row.leadTimeDays <= 5 ? 'normal' : 'slow'
-      return selected.includes(bucket)
-    }
-  }
-]
-
-const SUPPLIER_SORTS: readonly OwnerTableSortDef<SupplierItem>[] = [
-  { value: 'name', label: 'Nama Pemasok', compare: (a, b) => a.name.localeCompare(b.name) },
-  {
-    value: 'leadTimeDays',
-    label: 'Lama Kirim',
-    compare: (a, b) => a.leadTimeDays - b.leadTimeDays
-  }
-]
-
-const SUPPLIER_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'contact', label: 'Kontak' },
-  { id: 'leadTime', label: 'Lama Kirim' }
-]
-
-const matchesSupplierSearch = (row: SupplierItem, q: string) =>
-  row.name.toLowerCase().includes(q) ||
-  (row.contactName ?? '').toLowerCase().includes(q) ||
-  (row.phone ?? '').toLowerCase().includes(q) ||
-  (row.email ?? '').toLowerCase().includes(q)
-
-function SupplierTableRow({
-  item,
-  visibleCols,
-  canManage,
-  onEdit,
-  onDelete
-}: {
-  item: SupplierItem
-  visibleCols: Record<string, boolean>
-  canManage: boolean
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  return (
-    <TableRow>
-      <TableCell>
-        <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-foreground">{item.name}</span>
-          {item.contactName && (
-            <span className="text-xs text-muted-foreground">{item.contactName}</span>
-          )}
-        </div>
-      </TableCell>
-      {visibleCols.contact && (
-        <TableCell className="text-sm text-muted-foreground">
-          {item.phone ?? item.email ?? 'Belum ada'}
-        </TableCell>
-      )}
-      {visibleCols.leadTime && (
-        <TableCell className="text-right">
-          <TableStatusBadge
-            tone={item.leadTimeDays <= 2 ? 'active' : item.leadTimeDays <= 5 ? 'info' : 'warn'}
-            label={`${item.leadTimeDays} hari`}
-          />
-        </TableCell>
-      )}
-      {canManage && (
-        <TableCell className="text-right">
-          <TableRowActions rowLabel={item.name} onEdit={onEdit} onDelete={onDelete} />
-        </TableCell>
-      )}
-    </TableRow>
-  )
-}
-
-function renderSupplierHeader(visibleCols: Record<string, boolean>, canManage: boolean) {
-  return (
-    <TableRow>
-      <TableHead>Pemasok</TableHead>
-      {visibleCols.contact && <TableHead>Kontak</TableHead>}
-      {visibleCols.leadTime && <TableHead className="text-right">Lama Kirim</TableHead>}
-      {canManage && (
-        <TableHead className="w-28 text-right">
-          <span className="sr-only">Aksi</span>
-        </TableHead>
-      )}
-    </TableRow>
-  )
-}
-
-function SupplierDeleteDialog({
-  target,
-  pending,
-  onClose,
-  onConfirm
-}: {
-  target: SupplierItem | null
-  pending: boolean
-  onClose: () => void
-  onConfirm: (id: string) => void
-}) {
-  return (
-    <ConfirmActionDialog
-      open={Boolean(target)}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
-      title="Pindahkan pemasok ke Sampah?"
-      description={target ? `${target.name} dapat dikembalikan selama 30 hari.` : ''}
-      confirmLabel="Pindahkan ke Sampah"
-      destructive
-      pending={pending}
-      onConfirm={() => {
-        if (target) onConfirm(target.id)
-      }}
-    />
-  )
-}
-
-export function SuppliersView() {
+function useSuppliersViewState() {
   const meQuery = useAuthMeQuery(true)
-  const routes = useDashboardRoutes()
   const canManage = hasPermission(
     meQuery.data?.activeWorkspace?.effectivePermissions ?? [],
     'suppliers:manage'
   )
   const [search, setSearch] = useUrlSearchValue()
   const debounced = useDebouncedValue(search, 250)
+  const [scope, setScope] = useUrlParamState<string>('scope', 'active')
+  const archived = scope === 'archived'
   const cursor = useCursorStack()
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<SupplierItem | null>(null)
-  const [deleting, setDeleting] = useState<SupplierItem | null>(null)
   const query = useSuppliersQuery({
     q: debounced || undefined,
+    archived,
     cursor: cursor.currentCursor,
     limit: 50
   })
   const mutations = useCatalogMutations()
-  const items = query.data?.items ?? []
+  const { batchSuppliers } = useCatalogBatchMutations()
+  const items = useMemo(() => query.data?.items ?? [], [query.data?.items])
+  const selection = useTableSelection(useMemo(() => items.map((i) => i.id), [items]))
+  const selectedNames = useMemo(
+    () => items.filter((i) => selection.isSelected(i.id)).map((i) => i.name),
+    [items, selection]
+  )
+  const handleBatchArchive = async () => {
+    const ids = [...selection.selectedIds]
+    const res = await batchSuppliers.mutateAsync({
+      action: archived ? 'unarchive' : 'archive',
+      ids
+    })
+    selection.clear()
+    notifyBatchActionResult(
+      res,
+      archived
+        ? `${res.processedCount} pemasok dipulihkan ke daftar aktif.`
+        : `${res.processedCount} pemasok diarsipkan.`,
+      {
+        label: 'Urungkan',
+        onClick: () =>
+          void batchSuppliers.mutateAsync({ action: archived ? 'archive' : 'unarchive', ids })
+      }
+    )
+  }
+  return {
+    canManage,
+    search,
+    setSearch,
+    setScope,
+    archived,
+    cursor,
+    query,
+    mutations,
+    batchSuppliers,
+    items,
+    selection,
+    selectedNames,
+    handleBatchArchive
+  }
+}
+
+function SuppliersTable({
+  s,
+  onEdit,
+  onDelete,
+  onCreateOrder,
+  onBatchEdit,
+  onBatchDelete
+}: {
+  s: ReturnType<typeof useSuppliersViewState>
+  onEdit: (item: SupplierItem) => void
+  onDelete: (item: SupplierItem) => void
+  onCreateOrder: (supplierId: string) => void
+  onBatchEdit: () => void
+  onBatchDelete: () => void
+}) {
+  return (
+    <OwnerDataTable
+      rows={s.items}
+      getRowId={(item) => item.id}
+      searchName="supplier-search"
+      searchPlaceholder="Cari nama pemasok atau nomor telepon…"
+      searchValue={s.search}
+      onSearchValueChange={(v) => {
+        s.setSearch(v)
+        s.cursor.reset()
+      }}
+      matchesSearch={matchesSupplierSearch}
+      filters={SUPPLIER_FILTERS}
+      sortOptions={SUPPLIER_SORTS}
+      defaultSortBy="name"
+      defaultSortDir="asc"
+      columns={SUPPLIER_COLUMNS}
+      hasActionsColumn={s.canManage}
+      selection={s.selection}
+      isLoading={s.query.isPending}
+      isError={s.query.isError}
+      onRetry={() => void s.query.refetch()}
+      isRefreshing={s.query.isFetching && !s.query.isPending}
+      onRefresh={() => void s.query.refetch()}
+      toolbarActions={
+        <ArchiveScopeTabs
+          archived={s.archived}
+          onChange={(next) => {
+            s.setScope(next ? 'archived' : 'active')
+            s.cursor.reset()
+            s.selection.clear()
+          }}
+        />
+      }
+      selectionBar={
+        s.canManage && (
+          <TableBatchBar
+            selectedCount={s.selection.selectedCount}
+            pending={s.batchSuppliers.isPending}
+            archived={s.archived}
+            onClear={s.selection.clear}
+            onBatchUpdate={onBatchEdit}
+            onBatchArchive={() => void s.handleBatchArchive()}
+            onBatchDelete={onBatchDelete}
+          />
+        )
+      }
+      emptyTitle={s.archived ? 'Belum ada pemasok di arsip' : 'Belum ada data pemasok'}
+      emptyDescription={
+        s.archived
+          ? 'Pemasok yang diarsipkan akan tampil di sini.'
+          : 'Catat toko atau distributor langgananmu.'
+      }
+      serverPagination={{
+        hasPrevious: s.cursor.hasPrevious,
+        hasMore: s.query.data?.hasMore ?? false,
+        isLoading: s.query.isFetching,
+        onPrevious: s.cursor.goPrevious,
+        onNext: () => s.cursor.goNext(s.query.data?.nextCursor ?? null)
+      }}
+      renderHeader={(cols) => renderSupplierHeader(cols, s.canManage)}
+      renderRow={(item, visibleCols) => (
+        <SupplierTableRow
+          item={item}
+          visibleCols={visibleCols}
+          canManage={s.canManage}
+          onEdit={() => onEdit(item)}
+          onDelete={() => onDelete(item)}
+          onCreateOrder={() => onCreateOrder(item.id)}
+        />
+      )}
+    />
+  )
+}
+
+export function SuppliersView() {
+  const routes = useDashboardRoutes()
+  const { openQuickAction } = useQuickActions()
+  const s = useSuppliersViewState()
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<SupplierItem | null>(null)
+  const [deleting, setDeleting] = useState<SupplierItem | null>(null)
+  const [batchEditOpen, setBatchEditOpen] = useState(false)
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
 
   return (
     <div className="flex flex-col gap-5">
@@ -175,7 +203,7 @@ export function SuppliersView() {
         description="Simpan kontak pemasok agar belanja stok lebih cepat."
         actions={
           <>
-            {canManage && (
+            {s.canManage && (
               <PageHeaderButton
                 onClick={() => {
                   setEditing(null)
@@ -191,76 +219,34 @@ export function SuppliersView() {
           </>
         }
       />
-
-      <OwnerDataTable
-        rows={items}
-        getRowId={(item) => item.id}
-        searchName="supplier-search"
-        searchPlaceholder="Cari nama pemasok atau nomor telepon…"
-        searchValue={search}
-        onSearchValueChange={(v) => {
-          setSearch(v)
-          cursor.reset()
+      <SuppliersTable
+        s={s}
+        onEdit={(item) => {
+          setEditing(item)
+          setOpen(true)
         }}
-        matchesSearch={matchesSupplierSearch}
-        filters={SUPPLIER_FILTERS}
-        sortOptions={SUPPLIER_SORTS}
-        defaultSortBy="name"
-        defaultSortDir="asc"
-        columns={SUPPLIER_COLUMNS}
-        hasActionsColumn={canManage}
-        isLoading={query.isPending}
-        isError={query.isError}
-        onRetry={() => void query.refetch()}
-        isRefreshing={query.isFetching && !query.isPending}
-        onRefresh={() => void query.refetch()}
-        emptyTitle="Belum ada data pemasok"
-        emptyDescription="Catat toko atau distributor langgananmu."
-        serverPagination={{
-          hasPrevious: cursor.hasPrevious,
-          hasMore: query.data?.hasMore ?? false,
-          isLoading: query.isFetching,
-          onPrevious: cursor.goPrevious,
-          onNext: () => cursor.goNext(query.data?.nextCursor ?? null)
-        }}
-        renderHeader={(cols) => renderSupplierHeader(cols, canManage)}
-        renderRow={(item, visibleCols) => (
-          <SupplierTableRow
-            item={item}
-            visibleCols={visibleCols}
-            canManage={canManage}
-            onEdit={() => {
-              setEditing(item)
-              setOpen(true)
-            }}
-            onDelete={() => setDeleting(item)}
-          />
-        )}
-      />
-
-      <SupplierDiscoveryCard
-        canManage={canManage}
-        saving={mutations.saveSupplier.isPending}
-        onSave={(payload) => mutations.saveSupplier.mutate({ payload })}
-      />
-      <SupplierOffersCard canManage={canManage} />
-
-      <SupplierFormSheet
-        open={open}
-        onOpenChange={setOpen}
-        editing={editing}
-        pending={mutations.saveSupplier.isPending}
-        onSave={async (payload) => {
-          await mutations.saveSupplier.mutateAsync({ id: editing?.id, payload })
-        }}
-      />
-      <SupplierDeleteDialog
-        target={deleting}
-        pending={mutations.removeSupplier.isPending}
-        onClose={() => setDeleting(null)}
-        onConfirm={(id) =>
-          mutations.removeSupplier.mutate(id, { onSuccess: () => setDeleting(null) })
+        onDelete={setDeleting}
+        onCreateOrder={(supplierId) =>
+          openQuickAction({ kind: 'purchase-order', prefill: { supplierId } })
         }
+        onBatchEdit={() => setBatchEditOpen(true)}
+        onBatchDelete={() => setBatchDeleteOpen(true)}
+      />
+      <SupplierModals
+        open={open}
+        setOpen={setOpen}
+        editing={editing}
+        deleting={deleting}
+        setDeleting={setDeleting}
+        batchEditOpen={batchEditOpen}
+        setBatchEditOpen={setBatchEditOpen}
+        batchDeleteOpen={batchDeleteOpen}
+        setBatchDeleteOpen={setBatchDeleteOpen}
+        selectedIds={s.selection.selectedIds}
+        selectedNames={s.selectedNames}
+        onClearSelection={s.selection.clear}
+        mutations={s.mutations}
+        batchSuppliers={s.batchSuppliers}
       />
     </div>
   )

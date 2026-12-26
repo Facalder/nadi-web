@@ -1,5 +1,6 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
+import type { BatchActionResult, CashflowBatchActionInput } from '@/shared/batch-schemas'
 import type { CashflowSummaryPeriod } from '@/shared/enums'
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
@@ -42,6 +43,14 @@ export async function createCashflow(payload: CreateCashflowPayload): Promise<Ca
 
 export async function deleteCashflow(entryId: string): Promise<void> {
   await apiClient.delete(`${BASE}/cashflow/${entryId}`)
+}
+
+export async function batchCashflow(payload: CashflowBatchActionInput): Promise<BatchActionResult> {
+  const response = await apiClient.post<ApiResponse<BatchActionResult>>(
+    `${BASE}/cashflow/batch`,
+    payload
+  )
+  return unwrapApiResponse(response)
 }
 
 export async function fetchShifts(

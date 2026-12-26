@@ -6,12 +6,13 @@ import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Item } from '@/components/ui/item'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { QUICK_UNIT_OPTIONS } from '@/features/onboarding/components/onboarding-preview'
 import type { QuickProductItem } from '@/features/onboarding/types'
 import type { ProductUnit } from '@/shared/enums'
 import { formatIdr } from '@/shared/format'
-import { cn } from 'cn'
 
 export function QuickNameField({
   inputRef,
@@ -95,30 +96,19 @@ export function QuickStockField({
   onBlur: () => void
 }) {
   return (
-    <Field data-invalid={error ? 'true' : undefined}>
-      <FieldLabel htmlFor="quick-stock">Stok</FieldLabel>
-      <Input
-        ref={inputRef}
-        id="quick-stock"
-        name="quickProductStock"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        autoComplete="off"
-        enterKeyHint="done"
-        placeholder="10…"
-        value={value}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? 'quick-stock-error' : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onBlur}
-      />
-      {error && (
-        <FieldError id="quick-stock-error" className="ui-reveal-enter">
-          {error}
-        </FieldError>
-      )}
-    </Field>
+    <NumberStepperField
+      inputRef={inputRef}
+      id="quick-stock"
+      name="quickProductStock"
+      label="Stok"
+      min={0}
+      enterKeyHint="done"
+      placeholder="10…"
+      error={error}
+      value={value === '' ? null : Number(value)}
+      onValueChange={(next) => onChange(next === null ? '' : String(next))}
+      onBlur={onBlur}
+    />
   )
 }
 
@@ -137,9 +127,11 @@ export function QuickProductList({
   return (
     <ul className="flex flex-col gap-2" aria-label="Menu awal ditambahkan">
       {items.map((item) => (
-        <li
+        <Item
           key={item.id}
-          className="ui-reveal-enter flex items-center justify-between gap-3 rounded-xl border border-border bg-popover px-3.5 py-2.5 text-sm"
+          variant="outline"
+          render={<li />}
+          className="ui-reveal-enter justify-between gap-3 px-3.5 py-2.5"
         >
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{item.name}</p>
@@ -147,11 +139,11 @@ export function QuickProductList({
               {formatIdr(item.price)} · Stok {item.stock} {item.unit}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={`Ubah ${item.name}`}
               onClick={() => onEdit(item)}
             >
@@ -160,14 +152,14 @@ export function QuickProductList({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={`Hapus ${item.name}`}
               onClick={() => onRemove(item.id)}
             >
               <TrashIcon aria-hidden="true" />
             </Button>
           </div>
-        </li>
+        </Item>
       ))}
     </ul>
   )
@@ -186,6 +178,8 @@ export function UnitSelector({
         Satuan:
       </span>
       <ToggleGroup
+        variant="outline"
+        size="sm"
         aria-labelledby="quick-unit-label"
         value={[value]}
         onValueChange={(next) => {
@@ -194,23 +188,11 @@ export function UnitSelector({
         }}
         className="flex w-full flex-wrap gap-1.5"
       >
-        {QUICK_UNIT_OPTIONS.map((unit) => {
-          const active = value === unit
-          return (
-            <ToggleGroupItem
-              key={unit}
-              value={unit}
-              className={cn(
-                'h-auto whitespace-normal font-normal h-8 rounded-md border px-2.5 text-[13px] transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:duration-75 active:scale-[0.98]',
-                active
-                  ? 'border-primary/60 bg-primary/[0.08] font-semibold text-primary aria-pressed:bg-primary/[0.08] aria-pressed:text-primary data-pressed:bg-primary/[0.08] data-pressed:text-primary dark:bg-primary/20 dark:text-[#7daeff] dark:aria-pressed:text-[#7daeff] dark:data-pressed:text-[#7daeff]'
-                  : 'border-border bg-popover text-foreground hover:border-foreground/20'
-              )}
-            >
-              {unit}
-            </ToggleGroupItem>
-          )
-        })}
+        {QUICK_UNIT_OPTIONS.map((unit) => (
+          <ToggleGroupItem key={unit} value={unit}>
+            {unit}
+          </ToggleGroupItem>
+        ))}
       </ToggleGroup>
     </div>
   )

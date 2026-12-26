@@ -5,7 +5,8 @@ import {
   ClockIcon,
   PauseCircleIcon,
   ShoppingCartSimpleIcon,
-  SignOutIcon
+  SignOutIcon,
+  WalletIcon
 } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,23 +18,27 @@ import type { PosShiftItem } from '../types'
 
 export function PosShiftStatusBar({
   canShift,
+  canCashflow,
   activeShift,
   heldCount,
   onOpenShift,
   onCloseShift,
   onOpenHeld,
-  onOpenHistory
+  onOpenHistory,
+  onOpenCashOut
 }: {
   canShift: boolean
+  canCashflow: boolean
   activeShift: PosShiftItem | null
   heldCount: number
   onOpenShift: () => void
   onCloseShift: () => void
   onOpenHeld: () => void
   onOpenHistory: () => void
+  onOpenCashOut: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-4 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-4 py-2 inset-shadow-ui-surface">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {canShift && activeShift ? (
           <>
@@ -82,6 +87,17 @@ export function PosShiftStatusBar({
           <ClockCounterClockwiseIcon weight="duotone" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Riwayat</span>
         </Button>
+        {canCashflow && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onOpenCashOut}
+            className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
+          >
+            <WalletIcon weight="duotone" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Kas Keluar</span>
+          </Button>
+        )}
         {canShift && activeShift && (
           <Button type="button" variant="outline" onClick={onCloseShift}>
             <SignOutIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
@@ -147,7 +163,7 @@ export function PosSplitWorkspace({
             <div className="flex h-full min-h-0 flex-col">
               <div className="min-h-0 flex-1">{catalogNode}</div>
               {totalItemsCount > 0 && (
-                <div className="border-t border-border bg-popover px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                <div className="border-t border-border bg-popover px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] inset-shadow-ui-surface">
                   <Button
                     type="button"
                     onClick={() => onMobileTabChange('cart')}

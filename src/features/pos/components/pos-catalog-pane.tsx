@@ -13,7 +13,12 @@ import {
 } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput
+} from '@/components/ui/input-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatIdr, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { cn } from 'cn'
@@ -38,12 +43,11 @@ function PosCatalogSearchBar({
 }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="relative">
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
+      <InputGroup className="h-10">
+        <InputGroupAddon align="inline-start">
+          <MagnifyingGlassIcon aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupInput
           type="search"
           name="pos-catalog-search"
           autoComplete="off"
@@ -51,21 +55,21 @@ function PosCatalogSearchBar({
           aria-label="Cari menu"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="h-10 pr-10 pl-9"
         />
         {search && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Hapus pencarian menu"
-            onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-0.5 -translate-y-1/2"
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Hapus pencarian menu"
+              onClick={() => onSearchChange('')}
+            >
+              <XIcon aria-hidden="true" />
+            </InputGroupButton>
+          </InputGroupAddon>
         )}
-      </div>
+      </InputGroup>
 
       {categories.length > 0 && (
         <Tabs value={activeCategory} onValueChange={(next) => onCategoryChange(String(next))}>
@@ -111,8 +115,8 @@ function PosProductCard({
         'h-auto shrink items-stretch justify-start gap-0 p-0 font-normal whitespace-normal',
         'group flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98] active:duration-75 disabled:cursor-not-allowed disabled:opacity-55',
         inCart > 0
-          ? 'border-primary/50 bg-primary/[0.04] dark:bg-primary/10'
-          : 'border-border bg-card hover:border-primary/35 hover:shadow-[0_4px_12px_-2px_rgb(0_0_0/0.06)] dark:hover:shadow-none'
+          ? 'border-primary/50 bg-primary/[0.04] inset-shadow-ui-surface dark:bg-primary/10'
+          : 'border-border bg-card inset-shadow-ui-surface hover:border-primary/35'
       )}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border/60">
@@ -125,13 +129,13 @@ function PosProductCard({
           imageClassName="transition-transform duration-300 ease-[var(--ease-fluid)] group-hover:scale-[1.03]"
         />
         {inCart > 0 ? (
-          <Badge variant="default" className="type-numeric absolute top-2 right-2 shadow-sm">
+          <Badge variant="default" className="type-numeric absolute top-2 right-2">
             ×{inCart}
           </Badge>
         ) : (
           <span
             aria-hidden="true"
-            className="absolute top-2 right-2 inline-flex size-6 items-center justify-center rounded-md border border-border/80 bg-background/90 shadow-xs backdrop-blur-xs transition-[background-color,border-color,color] duration-150 group-hover:border-primary group-hover:bg-primary group-hover:[&_svg]:text-primary-foreground"
+            className="absolute top-2 right-2 inline-flex size-6 items-center justify-center rounded-md border border-border/80 bg-background/90 inset-shadow-btn-surface backdrop-blur-xs transition-[background-color,border-color,color,box-shadow] duration-150 group-hover:border-primary group-hover:bg-primary group-hover:inset-shadow-btn-default group-hover:[&_svg]:text-primary-foreground"
           >
             <PlusIcon className="size-3.5" aria-hidden="true" />
           </span>
@@ -235,7 +239,7 @@ export function PosCatalogPane({
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-0.5 scroll-contain">
         {isLoading ? (
-          <DataLoadingState rows={5} />
+          <DataLoadingState variant="cards" />
         ) : isError ? (
           <DataErrorState onRetry={onRetry} />
         ) : sellable.length === 0 ? (
@@ -252,6 +256,18 @@ export function PosCatalogPane({
           <DataEmptyState
             title="Menu tidak ditemukan"
             description="Coba kata kunci lain atau pilih kategori Semua."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearch('')
+                  setCategory(ALL_CATEGORY)
+                }}
+              >
+                Reset Pencarian
+              </Button>
+            }
           />
         ) : (
           <div className="grid grid-cols-2 gap-2.5 pb-2 @md:grid-cols-3 @xl:grid-cols-4">

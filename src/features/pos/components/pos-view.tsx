@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { toast } from '@/lib/toast'
+import { useQuickActions } from '@/components/layout/quick-action-context'
 import { useAuthMeQuery } from '@/features/auth'
 import { showApiErrorToast } from '@/lib/api-feedback'
 import { hasPermission, type Permission } from '@/shared/permissions'
@@ -48,6 +49,7 @@ function usePosDataSources(permissions: readonly Permission[]) {
   const canVoid = hasPermission(permissions, 'pos:void')
   const canReadCustomers = hasPermission(permissions, 'customers:read')
   const canManageCustomers = hasPermission(permissions, 'customers:manage')
+  const canCashflow = hasPermission(permissions, 'cashflow:manage')
   const productsQuery = usePosProductsQuery(hasPermission(permissions, 'products:read'))
   const categoriesQuery = usePosCategoriesQuery(hasPermission(permissions, 'products:read'))
   const groupsQuery = usePosOptionGroupsQuery(hasPermission(permissions, 'products:read'))
@@ -60,6 +62,7 @@ function usePosDataSources(permissions: readonly Permission[]) {
     canVoid,
     canReadCustomers,
     canManageCustomers,
+    canCashflow,
     productsQuery,
     categoriesQuery,
     groupsQuery,
@@ -71,6 +74,7 @@ function usePosDataSources(permissions: readonly Permission[]) {
 
 export function PosView() {
   const meQuery = useAuthMeQuery(true)
+  const { openQuickAction } = useQuickActions()
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
   const src = usePosDataSources(permissions)
   const mutations = usePosMutations()
@@ -114,12 +118,20 @@ export function PosView() {
     <div className="flex h-full min-h-0 flex-col">
       <PosShiftStatusBar
         canShift={src.canShift}
+        canCashflow={src.canCashflow}
         activeShift={activeShift}
         heldCount={cart.heldOrders.length}
         onOpenShift={() => ui.setOpenShiftModal(true)}
         onCloseShift={() => ui.setCloseShiftModal(true)}
         onOpenHeld={() => ui.setHeldSheetOpen(true)}
         onOpenHistory={() => ui.setHistorySheetOpen(true)}
+        onOpenCashOut={() =>
+          openQuickAction({
+            kind: 'cashflow',
+            entryType: 'expense',
+            shiftId: activeShift?.id ?? null
+          })
+        }
       />
       <PosSplitWorkspace
         totalItemsCount={cart.totalItemsCount}

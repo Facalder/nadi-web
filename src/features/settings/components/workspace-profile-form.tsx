@@ -8,6 +8,7 @@ import {
   WORKSPACE_TIMEZONES,
   WorkspaceSelectField
 } from '@/components/layout/create-workspace-fields'
+import { PhoneField } from '@/components/layout/phone-input'
 import { Card, CardContent } from '@/components/ui/card'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { workspaceProfileFormSchema } from '@/shared/ops-schemas'
@@ -16,6 +17,7 @@ import type { WorkspaceProfile, WorkspaceProfileFormValues } from '../types'
 import { SettingsFormActions } from './settings-form-actions'
 import { SettingsRow } from './settings-row'
 import { SettingsTextField } from './settings-text-field'
+import { WorkspaceRateField } from './workspace-rate-field'
 
 const formatRate = (bps: number) => String(bps / 100).replace('.', ',')
 
@@ -69,7 +71,7 @@ function useWorkspaceForm(profile: WorkspaceProfile) {
   return { form, pending: saveWorkspace.isPending }
 }
 
-type WorkspaceFormApi = ReturnType<typeof useWorkspaceForm>['form']
+export type WorkspaceFormApi = ReturnType<typeof useWorkspaceForm>['form']
 
 const TEXT_FIELDS = {
   name: {
@@ -83,29 +85,11 @@ const TEXT_FIELDS = {
     placeholder: 'Contoh: Jl. Melati No. 12, Bandung…',
     multiline: true
   },
-  phone: {
-    label: 'Nomor telepon',
-    autoComplete: 'tel',
-    placeholder: 'Contoh: 0812 3456 7890…',
-    type: 'tel'
-  },
   receiptFooter: {
     label: 'Catatan di bawah struk',
     placeholder: 'Contoh: Barang yang sudah dibeli tidak dapat ditukar…',
     description: 'Maksimal 200 karakter. Kosongkan jika tidak perlu.',
     multiline: true
-  },
-  taxRateBps: {
-    label: 'Pajak (%)',
-    placeholder: '10…',
-    description: 'Isi 0 jika tidak memungut. Cek tarif resminya ke pemda setempat.',
-    inputMode: 'decimal'
-  },
-  serviceRateBps: {
-    label: 'Biaya layanan (%)',
-    placeholder: '5…',
-    description: 'Hanya untuk pesanan makan di tempat.',
-    inputMode: 'decimal'
   }
 } as const
 
@@ -149,7 +133,7 @@ function WorkspaceIdentityFields({
   return (
     <>
       <WorkspaceTextField form={form} name="name" disabled={disabled} />
-      <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <form.Field name="businessType">
           {(field) => (
             <WorkspaceSelectField
@@ -241,11 +225,28 @@ export function WorkspaceProfileForm({
           <CardContent className="flex flex-col gap-4">
             <WorkspaceIdentityFields form={form} disabled={!canManage} />
             <WorkspaceTextField form={form} name="address" disabled={!canManage} />
-            <WorkspaceTextField form={form} name="phone" disabled={!canManage} />
+            <form.Field name="phone">
+              {(field) => (
+                <PhoneField
+                  id="ws-phone"
+                  name="phone"
+                  label="Nomor telepon"
+                  placeholder="Contoh: 0812-3456-7890…"
+                  disabled={!canManage}
+                  value={field.state.value}
+                  error={getFirstFieldError(
+                    field.state.meta.errors,
+                    field.state.meta.isBlurred || form.state.submissionAttempts > 0
+                  )}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                />
+              )}
+            </form.Field>
             <WorkspaceTextField form={form} name="receiptFooter" disabled={!canManage} />
-            <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
-              <WorkspaceTextField form={form} name="taxRateBps" disabled={!canManage} />
-              <WorkspaceTextField form={form} name="serviceRateBps" disabled={!canManage} />
+            <div className="grid grid-cols-1 gap-4">
+              <WorkspaceRateField form={form} name="taxRateBps" disabled={!canManage} />
+              <WorkspaceRateField form={form} name="serviceRateBps" disabled={!canManage} />
             </div>
           </CardContent>
           {canManage && (

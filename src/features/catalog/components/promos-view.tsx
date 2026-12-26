@@ -1,149 +1,167 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import {
-  OwnerDataTable,
-  type OwnerTableColumnDef,
-  type OwnerTableFilterDef,
-  type OwnerTableSortDef
-} from '@/components/layout/owner-data-table'
-import { TableCodeChip, TableStatusBadge } from '@/components/layout/owner-table-cells'
+import { OwnerDataTable } from '@/components/layout/owner-data-table'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
-import { ConfirmActionDialog } from '@/components/layout/state-views'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
-import { TableRowActions } from '@/components/ui/table-row-actions'
+import {
+  ArchiveScopeTabs,
+  notifyBatchActionResult,
+  TableBatchBar,
+  useTableSelection
+} from '@/components/layout/table-batch-bar'
 import { useAuthMeQuery } from '@/features/auth'
-import { useCursorStack } from '@/hooks/use-table-state'
-import { formatDateId, formatIdr } from '@/shared/format'
+import { useCursorStack, useUrlParamState } from '@/hooks/use-table-state'
 import { hasPermission } from '@/shared/permissions'
-import { useCatalogMutations, usePromosQuery } from '../hooks/use-catalog'
+import { useCatalogBatchMutations, useCatalogMutations, usePromosQuery } from '../hooks/use-catalog'
 import type { PromoItem } from '../types'
-import { PromoFormSheet } from './promo-form-sheet'
+import {
+  matchesPromoSearch,
+  PROMO_COLUMNS,
+  PROMO_FILTERS,
+  PROMO_SORTS,
+  PromoModals,
+  PromoTableRow,
+  renderPromoHeader
+} from './promos-table-parts'
 
-const PROMO_FILTERS: readonly OwnerTableFilterDef<PromoItem>[] = [
-  {
-    key: 'promoType',
-    label: 'Filter Jenis Promo',
-    options: [
-      { value: 'percentage', label: 'Persen (%)' },
-      { value: 'fixed_amount', label: 'Potongan Rupiah' }
-    ],
-    matches: (row, selected) => selected.includes(row.promoType)
-  },
-  {
-    key: 'status',
-    label: 'Filter Status',
-    options: [
-      { value: 'active', label: 'Aktif' },
-      { value: 'inactive', label: 'Nonaktif' }
-    ],
-    matches: (row, selected) => selected.includes(row.isActive ? 'active' : 'inactive')
-  }
-]
-
-const PROMO_SORTS: readonly OwnerTableSortDef<PromoItem>[] = [
-  { value: 'name', label: 'Nama Promo', compare: (a, b) => a.name.localeCompare(b.name) },
-  {
-    value: 'discount',
-    label: 'Besar Potongan',
-    compare: (a, b) => a.discountValue - b.discountValue
-  },
-  {
-    value: 'startsAt',
-    label: 'Tanggal Mulai',
-    compare: (a, b) => a.startsAt.localeCompare(b.startsAt)
-  }
-]
-
-const PROMO_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'discount', label: 'Potongan' },
-  { id: 'period', label: 'Masa Berlaku' },
-  { id: 'status', label: 'Status' }
-]
-
-const matchesPromoSearch = (row: PromoItem, q: string) =>
-  row.name.toLowerCase().includes(q) || row.code.toLowerCase().includes(q)
-
-function PromoTableRow({
-  item,
-  visibleCols,
-  canManage,
-  onEdit,
-  onDelete
-}: {
-  item: PromoItem
-  visibleCols: Record<string, boolean>
-  canManage: boolean
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  return (
-    <TableRow>
-      <TableCell>
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-foreground">{item.name}</span>
-          <TableCodeChip>{item.code}</TableCodeChip>
-        </div>
-      </TableCell>
-      {visibleCols.discount && (
-        <TableCell className="type-numeric font-medium">
-          {item.promoType === 'percentage'
-            ? `${item.discountValue}%`
-            : formatIdr(item.discountValue)}
-        </TableCell>
-      )}
-      {visibleCols.period && (
-        <TableCell className="text-sm text-muted-foreground">
-          {formatDateId(item.startsAt)} s.d. {formatDateId(item.endsAt)}
-        </TableCell>
-      )}
-      {visibleCols.status && (
-        <TableCell>
-          <TableStatusBadge
-            tone={item.isActive ? 'active' : 'muted'}
-            label={item.isActive ? 'Aktif' : 'Nonaktif'}
-          />
-        </TableCell>
-      )}
-      {canManage && (
-        <TableCell className="text-right">
-          <TableRowActions rowLabel={item.name} onEdit={onEdit} onDelete={onDelete} />
-        </TableCell>
-      )}
-    </TableRow>
+function usePromosViewState() {
+  const meQuery = useAuthMeQuery(true)
+  const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
+  const [scope, setScope] = useUrlParamState<string>('scope', 'active')
+  const archived = scope === 'archived'
+  const cursor = useCursorStack()
+  const query = usePromosQuery({ archived, cursor: cursor.currentCursor, limit: 50 })
+  const mutations = useCatalogMutations()
+  const { batchPromos } = useCatalogBatchMutations()
+  const items = useMemo(() => query.data?.items ?? [], [query.data?.items])
+  const selection = useTableSelection(useMemo(() => items.map((i) => i.id), [items]))
+  const selectedNames = useMemo(
+    () => items.filter((i) => selection.isSelected(i.id)).map((i) => i.name),
+    [items, selection]
   )
+  const handleBatchArchive = async () => {
+    const ids = [...selection.selectedIds]
+    const res = await batchPromos.mutateAsync({ action: archived ? 'unarchive' : 'archive', ids })
+    selection.clear()
+    notifyBatchActionResult(
+      res,
+      archived
+        ? `${res.processedCount} promo dipulihkan ke daftar aktif.`
+        : `${res.processedCount} promo diarsipkan.`,
+      {
+        label: 'Urungkan',
+        onClick: () =>
+          void batchPromos.mutateAsync({ action: archived ? 'archive' : 'unarchive', ids })
+      }
+    )
+  }
+  return {
+    canManage: hasPermission(permissions, 'promos:manage'),
+    canProducts: hasPermission(permissions, 'products:read'),
+    setScope,
+    archived,
+    cursor,
+    query,
+    mutations,
+    batchPromos,
+    items,
+    selection,
+    selectedNames,
+    handleBatchArchive
+  }
 }
 
-function renderPromoHeader(visibleCols: Record<string, boolean>, canManage: boolean) {
+function PromosTable({
+  s,
+  onEdit,
+  onDelete,
+  onBatchEdit,
+  onBatchDelete
+}: {
+  s: ReturnType<typeof usePromosViewState>
+  onEdit: (item: PromoItem) => void
+  onDelete: (item: PromoItem) => void
+  onBatchEdit: () => void
+  onBatchDelete: () => void
+}) {
   return (
-    <TableRow>
-      <TableHead>Promo</TableHead>
-      {visibleCols.discount && <TableHead>Potongan</TableHead>}
-      {visibleCols.period && <TableHead>Masa Berlaku</TableHead>}
-      {visibleCols.status && <TableHead>Status</TableHead>}
-      {canManage && (
-        <TableHead className="w-28 text-right">
-          <span className="sr-only">Aksi</span>
-        </TableHead>
+    <OwnerDataTable
+      rows={s.items}
+      getRowId={(item) => item.id}
+      searchName="promo-search"
+      searchPlaceholder="Cari nama atau kode promo…"
+      matchesSearch={matchesPromoSearch}
+      filters={PROMO_FILTERS}
+      sortOptions={PROMO_SORTS}
+      defaultSortBy="startsAt"
+      defaultSortDir="desc"
+      columns={PROMO_COLUMNS}
+      hasActionsColumn={s.canManage}
+      selection={s.selection}
+      isLoading={s.query.isPending}
+      isError={s.query.isError}
+      onRetry={() => void s.query.refetch()}
+      isRefreshing={s.query.isFetching && !s.query.isPending}
+      onRefresh={() => void s.query.refetch()}
+      toolbarActions={
+        <ArchiveScopeTabs
+          archived={s.archived}
+          onChange={(next) => {
+            s.setScope(next ? 'archived' : 'active')
+            s.cursor.reset()
+            s.selection.clear()
+          }}
+        />
+      }
+      selectionBar={
+        s.canManage && (
+          <TableBatchBar
+            selectedCount={s.selection.selectedCount}
+            pending={s.batchPromos.isPending}
+            archived={s.archived}
+            onClear={s.selection.clear}
+            onBatchUpdate={onBatchEdit}
+            onBatchArchive={() => void s.handleBatchArchive()}
+            onBatchDelete={onBatchDelete}
+          />
+        )
+      }
+      emptyTitle={s.archived ? 'Belum ada promo di arsip' : 'Belum ada promo'}
+      emptyDescription={
+        s.archived
+          ? 'Promo yang diarsipkan akan tampil di sini.'
+          : 'Tambahkan kode promo persen atau potongan Rupiah.'
+      }
+      serverPagination={{
+        hasPrevious: s.cursor.hasPrevious,
+        hasMore: s.query.data?.hasMore ?? false,
+        isLoading: s.query.isFetching,
+        onPrevious: s.cursor.goPrevious,
+        onNext: () => s.cursor.goNext(s.query.data?.nextCursor ?? null)
+      }}
+      renderHeader={(cols) => renderPromoHeader(cols, s.canManage)}
+      renderRow={(item, visibleCols) => (
+        <PromoTableRow
+          item={item}
+          visibleCols={visibleCols}
+          canManage={s.canManage}
+          onEdit={() => onEdit(item)}
+          onDelete={() => onDelete(item)}
+        />
       )}
-    </TableRow>
+    />
   )
 }
 
 export function PromosView() {
-  const meQuery = useAuthMeQuery(true)
   const routes = useDashboardRoutes()
-  const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
-  const canManage = hasPermission(permissions, 'promos:manage')
-  const canProducts = hasPermission(permissions, 'products:read')
-  const cursor = useCursorStack()
+  const s = usePromosViewState()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<PromoItem | null>(null)
   const [deleting, setDeleting] = useState<PromoItem | null>(null)
-  const query = usePromosQuery({ cursor: cursor.currentCursor, limit: 50 })
-  const mutations = useCatalogMutations()
-  const items = query.data?.items ?? []
+  const [batchEditOpen, setBatchEditOpen] = useState(false)
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
 
   return (
     <div className="flex flex-col gap-5">
@@ -151,9 +169,9 @@ export function PromosView() {
         title="Promo"
         description="Atur potongan harga untuk menarik pembeli."
         actions={
-          (canManage || canProducts) && (
+          (s.canManage || s.canProducts) && (
             <>
-              {canManage && (
+              {s.canManage && (
                 <PageHeaderButton
                   onClick={() => {
                     setEditing(null)
@@ -163,7 +181,7 @@ export function PromosView() {
                   Buat Promo
                 </PageHeaderButton>
               )}
-              {canProducts && (
+              {s.canProducts && (
                 <PageHeaderLink href={routes.PRODUCTS} variant="outline">
                   Menu &amp; Stok
                 </PageHeaderLink>
@@ -172,71 +190,31 @@ export function PromosView() {
           )
         }
       />
-
-      <OwnerDataTable
-        rows={items}
-        getRowId={(item) => item.id}
-        searchName="promo-search"
-        searchPlaceholder="Cari nama atau kode promo…"
-        matchesSearch={matchesPromoSearch}
-        filters={PROMO_FILTERS}
-        sortOptions={PROMO_SORTS}
-        defaultSortBy="startsAt"
-        defaultSortDir="desc"
-        columns={PROMO_COLUMNS}
-        hasActionsColumn={canManage}
-        isLoading={query.isPending}
-        isError={query.isError}
-        onRetry={() => void query.refetch()}
-        isRefreshing={query.isFetching && !query.isPending}
-        onRefresh={() => void query.refetch()}
-        emptyTitle="Belum ada promo"
-        emptyDescription="Tambahkan kode promo persen atau potongan Rupiah."
-        serverPagination={{
-          hasPrevious: cursor.hasPrevious,
-          hasMore: query.data?.hasMore ?? false,
-          isLoading: query.isFetching,
-          onPrevious: cursor.goPrevious,
-          onNext: () => cursor.goNext(query.data?.nextCursor ?? null)
+      <PromosTable
+        s={s}
+        onEdit={(item) => {
+          setEditing(item)
+          setOpen(true)
         }}
-        renderHeader={(visibleCols) => renderPromoHeader(visibleCols, canManage)}
-        renderRow={(item, visibleCols) => (
-          <PromoTableRow
-            item={item}
-            visibleCols={visibleCols}
-            canManage={canManage}
-            onEdit={() => {
-              setEditing(item)
-              setOpen(true)
-            }}
-            onDelete={() => setDeleting(item)}
-          />
-        )}
+        onDelete={setDeleting}
+        onBatchEdit={() => setBatchEditOpen(true)}
+        onBatchDelete={() => setBatchDeleteOpen(true)}
       />
-
-      <PromoFormSheet
+      <PromoModals
         open={open}
-        onOpenChange={setOpen}
+        setOpen={setOpen}
         editing={editing}
-        pending={mutations.savePromo.isPending}
-        onSave={async (payload) => {
-          await mutations.savePromo.mutateAsync({ id: editing?.id, payload })
-        }}
-      />
-      <ConfirmActionDialog
-        open={Boolean(deleting)}
-        onOpenChange={(n) => {
-          if (!n) setDeleting(null)
-        }}
-        title="Pindahkan promo ke Sampah?"
-        description="Promo dapat dikembalikan selama 30 hari."
-        confirmLabel="Pindahkan ke Sampah"
-        destructive
-        pending={mutations.removePromo.isPending}
-        onConfirm={() => {
-          if (!deleting) return
-          mutations.removePromo.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-        }}
+        deleting={deleting}
+        setDeleting={setDeleting}
+        batchEditOpen={batchEditOpen}
+        setBatchEditOpen={setBatchEditOpen}
+        batchDeleteOpen={batchDeleteOpen}
+        setBatchDeleteOpen={setBatchDeleteOpen}
+        selectedIds={s.selection.selectedIds}
+        selectedNames={s.selectedNames}
+        onClear={s.selection.clear}
+        mutations={s.mutations}
+        batchPromos={s.batchPromos}
       />
     </div>
   )

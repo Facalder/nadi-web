@@ -183,7 +183,9 @@ export function AuthGuard({ mode, children }: { mode: AuthGuardMode; children: R
     onSignOut: handleSignOut
   })
   if (errorGate) return errorGate
-  if (meQuery.isPending || redirectTo || !me) return <LoadingGate />
+  if (meQuery.isPending || redirectTo || !me) {
+    return <LoadingGate variant={mode === 'require-workspace' ? 'shell' : 'page'} />
+  }
   return (
     renderWorkspaceGate({
       blockedProvisioned: mode === 'require-workspace' && isProvisionedWithoutWorkspace,

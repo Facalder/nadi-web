@@ -3,9 +3,10 @@
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { PhoneField } from '@/components/layout/phone-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -90,26 +91,17 @@ function CustomerFields({
             field.state.meta.isBlurred || form.state.submissionAttempts > 0
           )
           return (
-            <Field data-invalid={Boolean(err)}>
-              <FieldLabel htmlFor="cust-phone">
-                Nomor WhatsApp / HP {isEditing ? '(disarankan)' : '(wajib)'}
-              </FieldLabel>
-              <Input
-                id="cust-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="081234567890 atau +62812…"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-              <FieldDescription>
-                Format +62 dan 08 disamakan otomatis agar pelanggan bernama sama tidak tertukar.
-              </FieldDescription>
-              {err && <FieldError>{err}</FieldError>}
-            </Field>
+            <PhoneField
+              id="cust-phone"
+              name="phone"
+              label={`Nomor WhatsApp / HP ${isEditing ? '(disarankan)' : '(wajib)'}`}
+              placeholder="0812-3456-7890 atau +62…"
+              description="Format +62 dan 08 disamakan otomatis agar pelanggan bernama sama tidak tertukar."
+              error={err}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onValueChange={field.handleChange}
+            />
           )
         }}
       </form.Field>

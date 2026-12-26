@@ -67,14 +67,14 @@ export function MemberOverrideMatrix(props: {
         </span>
       </div>
       {PERMISSION_GROUPS.map((group) => (
-        <FieldSet key={group.id} className="rounded-xl border border-border bg-card p-3 gap-0">
-          <FieldLegend
-            variant="label"
-            className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-          >
+        <FieldSet
+          key={group.id}
+          className="gap-0 rounded-xl border border-border bg-card p-3 inset-shadow-ui-surface"
+        >
+          <FieldLegend variant="label" className="mb-2 text-xs font-semibold text-muted-foreground">
             {group.label}
           </FieldLegend>
-          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1">
             {group.permissions.map((perm) => {
               const allowed = actorIsOwner || hasPermission(actorPermissions, perm)
               return (

@@ -2,9 +2,9 @@
 
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { getFirstFieldError } from '@/lib/form-helpers'
-import { ValidatedInput } from './validated-input'
 
 type NumericFieldApi = {
   Field: <T extends string>(props: {
@@ -35,20 +35,15 @@ function NumberField({
   return (
     <form.Field name={name}>
       {(field) => (
-        <ValidatedInput
+        <NumberStepperField
           id={id}
           name={name}
           label={label}
-          type="number"
           min={0}
           placeholder={placeholder}
-          errors={field.state.meta.errors}
-          value={nullable && field.state.value === null ? '' : Number(field.state.value ?? 0)}
-          onChange={(e) =>
-            field.handleChange(
-              (e.target.value === '' ? emptyValue : Number(e.target.value)) as never
-            )
-          }
+          error={getFirstFieldError(field.state.meta.errors, true)}
+          value={nullable && field.state.value === null ? null : Number(field.state.value ?? 0)}
+          onValueChange={(next) => field.handleChange((next ?? emptyValue) as never)}
         />
       )}
     </form.Field>
@@ -94,7 +89,7 @@ export function ProductPricingFields({
 }) {
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <MoneyField
           form={form}
           name="sellPriceIdr"
@@ -110,7 +105,7 @@ export function ProductPricingFields({
           placeholder="9.000…"
         />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         {showInitialStock && (
           <NumberField
             form={form}

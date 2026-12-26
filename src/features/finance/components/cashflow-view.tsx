@@ -1,126 +1,111 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import {
-  OwnerDataTable,
-  type OwnerTableColumnDef,
-  type OwnerTableFilterDef,
-  type OwnerTableSortDef
-} from '@/components/layout/owner-data-table'
-import { TableStatusBadge } from '@/components/layout/owner-table-cells'
+import { OwnerDataTable } from '@/components/layout/owner-data-table'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
-import { TableRowActions } from '@/components/ui/table-row-actions'
+import {
+  BatchDeleteConfirmDialog,
+  notifyBatchActionResult,
+  TableBatchBar,
+  useTableSelection
+} from '@/components/layout/table-batch-bar'
 import { useAuthMeQuery } from '@/features/auth'
 import { useCursorStack } from '@/hooks/use-table-state'
-import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES, type CashflowEntrySource } from '@/shared/enums'
-import {
-  CASHFLOW_CATEGORY_LABELS,
-  CASHFLOW_TYPE_LABELS,
-  formatDateTimeId,
-  formatIdr
-} from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import { useCashflowQuery, useFinanceMutations, useShiftsQuery } from '../hooks/use-finance'
 import type { CashflowItem } from '../types'
+import { CashflowBatchSheet } from './cashflow-batch-sheet'
 import { CashflowFormSheet } from './cashflow-form-sheet'
 import { CashflowSummaryStrip } from './cashflow-summary-strip'
+import {
+  CASHFLOW_COLUMNS,
+  CASHFLOW_FILTERS,
+  CASHFLOW_SORTS,
+  CashflowTableRow,
+  matchesCashflowSearch,
+  renderCashflowHeader
+} from './cashflow-table-parts'
 
-const CASHFLOW_SOURCE_LABELS: Record<CashflowEntrySource, string> = {
-  manual: 'Catat Manual',
-  csv_import: 'Impor CSV',
-  excel_import: 'Impor Excel',
-  purchase_order: 'Belanja Stok'
-}
-
-const CASHFLOW_FILTERS: readonly OwnerTableFilterDef<CashflowItem>[] = [
-  {
-    key: 'entryType',
-    label: 'Filter Jenis Arus',
-    options: CASHFLOW_ENTRY_TYPES.map((t) => ({ value: t, label: CASHFLOW_TYPE_LABELS[t] })),
-    matches: (row, selected) => selected.includes(row.entryType)
-  },
-  {
-    key: 'category',
-    label: 'Filter Kategori',
-    options: CASHFLOW_CATEGORIES.map((c) => ({ value: c, label: CASHFLOW_CATEGORY_LABELS[c] })),
-    matches: (row, selected) => selected.includes(row.category)
-  }
-]
-
-const CASHFLOW_SORTS: readonly OwnerTableSortDef<CashflowItem>[] = [
-  {
-    value: 'occurredAt',
-    label: 'Waktu',
-    compare: (a, b) => a.occurredAt.localeCompare(b.occurredAt)
-  },
-  { value: 'amountIdr', label: 'Nominal', compare: (a, b) => a.amountIdr - b.amountIdr },
-  {
-    value: 'description',
-    label: 'Keterangan',
-    compare: (a, b) => a.description.localeCompare(b.description)
-  }
-]
-
-const CASHFLOW_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'type', label: 'Jenis' },
-  { id: 'occurredAt', label: 'Waktu' },
-  { id: 'amount', label: 'Nominal' }
-]
-
-const matchesCashflowSearch = (row: CashflowItem, q: string) =>
-  row.description.toLowerCase().includes(q) ||
-  CASHFLOW_CATEGORY_LABELS[row.category].toLowerCase().includes(q)
-
-function CashflowTableRow({
-  item,
-  visibleCols,
-  canManage,
-  onDelete
-}: {
-  item: CashflowItem
-  visibleCols: Record<string, boolean>
-  canManage: boolean
-  onDelete: () => void
+function CashflowModals(props: {
+  open: boolean
+  setOpen: (v: boolean) => void
+  activeShiftId: string | null
+  deleting: CashflowItem | null
+  setDeleting: (v: CashflowItem | null) => void
+  batchEditOpen: boolean
+  setBatchEditOpen: (v: boolean) => void
+  batchDeleteOpen: boolean
+  setBatchDeleteOpen: (v: boolean) => void
+  selectedIds: string[]
+  selectedNames: string[]
+  onClear: () => void
+  mutations: ReturnType<typeof useFinanceMutations>
 }) {
   return (
-    <TableRow>
-      <TableCell>
-        <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-foreground">{item.description}</span>
-          <span className="text-xs text-muted-foreground">
-            {CASHFLOW_CATEGORY_LABELS[item.category]} · {CASHFLOW_SOURCE_LABELS[item.entrySource]}
-            {item.shiftId ? ' · Laci shift' : ''}
-          </span>
-        </div>
-      </TableCell>
-      {visibleCols.type && (
-        <TableCell>
-          <TableStatusBadge
-            tone={item.entryType === 'expense' ? 'danger' : 'active'}
-            label={CASHFLOW_TYPE_LABELS[item.entryType]}
-          />
-        </TableCell>
-      )}
-      {visibleCols.occurredAt && (
-        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-          {formatDateTimeId(item.occurredAt)}
-        </TableCell>
-      )}
-      {visibleCols.amount && (
-        <TableCell className="type-numeric text-right font-semibold">
-          {item.entryType === 'expense' ? '-' : '+'}
-          {formatIdr(item.amountIdr)}
-        </TableCell>
-      )}
-      {canManage && (
-        <TableCell className="text-right">
-          <TableRowActions rowLabel={item.description} onDelete={onDelete} />
-        </TableCell>
-      )}
-    </TableRow>
+    <>
+      <CashflowFormSheet
+        open={props.open}
+        onOpenChange={props.setOpen}
+        activeShiftId={props.activeShiftId}
+        pending={props.mutations.addCashflow.isPending}
+        onSave={async (p) => {
+          await props.mutations.addCashflow.mutateAsync(p)
+        }}
+      />
+      <CashflowBatchSheet
+        open={props.batchEditOpen}
+        onOpenChange={props.setBatchEditOpen}
+        selectedCount={props.selectedIds.length}
+        pending={props.mutations.batchCashflow.isPending}
+        onSubmit={async (patch) => {
+          const res = await props.mutations.batchCashflow.mutateAsync({
+            action: 'update',
+            ids: props.selectedIds,
+            patch
+          })
+          props.onClear()
+          notifyBatchActionResult(res, `${res.processedCount} catatan kas diperbarui.`)
+        }}
+      />
+      <ConfirmActionDialog
+        open={Boolean(props.deleting)}
+        onOpenChange={(n) => {
+          if (!n) props.setDeleting(null)
+        }}
+        title="Pindahkan catatan ke Sampah?"
+        description="Catatan dapat dikembalikan selama 30 hari."
+        confirmLabel="Pindahkan ke Sampah"
+        destructive
+        pending={props.mutations.removeCashflow.isPending}
+        onConfirm={() => {
+          if (!props.deleting) return
+          props.mutations.removeCashflow.mutate(props.deleting.id, {
+            onSuccess: () => props.setDeleting(null)
+          })
+        }}
+      />
+      <BatchDeleteConfirmDialog
+        open={props.batchDeleteOpen}
+        onOpenChange={props.setBatchDeleteOpen}
+        entityLabel="catatan kas"
+        selectedNames={props.selectedNames}
+        pending={props.mutations.batchCashflow.isPending}
+        onConfirm={() => {
+          void props.mutations.batchCashflow
+            .mutateAsync({ action: 'delete', ids: props.selectedIds })
+            .then((res) => {
+              props.setBatchDeleteOpen(false)
+              props.onClear()
+              notifyBatchActionResult(
+                res,
+                `${res.processedCount} catatan kas dipindahkan ke Sampah.`
+              )
+            })
+        }}
+      />
+    </>
   )
 }
 
@@ -133,11 +118,18 @@ export function CashflowView() {
   const cursor = useCursorStack()
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState<CashflowItem | null>(null)
+  const [batchEditOpen, setBatchEditOpen] = useState(false)
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
   const query = useCashflowQuery({ cursor: cursor.currentCursor, limit: 50 })
   const openShiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, canManage && canShifts)
   const activeShiftId = openShiftsQuery.data?.items[0]?.id ?? null
   const mutations = useFinanceMutations()
-  const items = query.data?.items ?? []
+  const items = useMemo(() => query.data?.items ?? [], [query.data?.items])
+  const selection = useTableSelection(useMemo(() => items.map((i) => i.id), [items]))
+  const selectedNames = useMemo(
+    () => items.filter((i) => selection.isSelected(i.id)).map((i) => i.description),
+    [items, selection]
+  )
 
   return (
     <div className="flex flex-col gap-5">
@@ -159,9 +151,7 @@ export function CashflowView() {
           )
         }
       />
-
       <CashflowSummaryStrip />
-
       <OwnerDataTable
         rows={items}
         getRowId={(item) => item.id}
@@ -174,11 +164,23 @@ export function CashflowView() {
         defaultSortDir="desc"
         columns={CASHFLOW_COLUMNS}
         hasActionsColumn={canManage}
+        selection={selection}
         isLoading={query.isPending}
         isError={query.isError}
         onRetry={() => void query.refetch()}
         isRefreshing={query.isFetching && !query.isPending}
         onRefresh={() => void query.refetch()}
+        selectionBar={
+          canManage && (
+            <TableBatchBar
+              selectedCount={selection.selectedCount}
+              pending={mutations.batchCashflow.isPending}
+              onClear={selection.clear}
+              onBatchUpdate={() => setBatchEditOpen(true)}
+              onBatchDelete={() => setBatchDeleteOpen(true)}
+            />
+          )
+        }
         emptyTitle="Belum ada catatan uang masuk atau keluar"
         emptyDescription="Catat belanja bahan, listrik, gaji, atau pemasukan lain."
         serverPagination={{
@@ -188,19 +190,7 @@ export function CashflowView() {
           onPrevious: cursor.goPrevious,
           onNext: () => cursor.goNext(query.data?.nextCursor ?? null)
         }}
-        renderHeader={(visibleCols) => (
-          <TableRow>
-            <TableHead>Keterangan</TableHead>
-            {visibleCols.type && <TableHead>Jenis</TableHead>}
-            {visibleCols.occurredAt && <TableHead>Waktu</TableHead>}
-            {visibleCols.amount && <TableHead className="text-right">Nominal</TableHead>}
-            {canManage && (
-              <TableHead className="w-28 text-right">
-                <span className="sr-only">Aksi</span>
-              </TableHead>
-            )}
-          </TableRow>
-        )}
+        renderHeader={(cols) => renderCashflowHeader(cols, canManage)}
         renderRow={(item, visibleCols) => (
           <CashflowTableRow
             item={item}
@@ -210,30 +200,20 @@ export function CashflowView() {
           />
         )}
       />
-
-      <CashflowFormSheet
+      <CashflowModals
         open={open}
-        onOpenChange={setOpen}
+        setOpen={setOpen}
         activeShiftId={activeShiftId}
-        pending={mutations.addCashflow.isPending}
-        onSave={async (p) => {
-          await mutations.addCashflow.mutateAsync(p)
-        }}
-      />
-      <ConfirmActionDialog
-        open={Boolean(deleting)}
-        onOpenChange={(n) => {
-          if (!n) setDeleting(null)
-        }}
-        title="Pindahkan catatan ke Sampah?"
-        description="Catatan dapat dikembalikan selama 30 hari."
-        confirmLabel="Pindahkan ke Sampah"
-        destructive
-        pending={mutations.removeCashflow.isPending}
-        onConfirm={() => {
-          if (!deleting) return
-          mutations.removeCashflow.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-        }}
+        deleting={deleting}
+        setDeleting={setDeleting}
+        batchEditOpen={batchEditOpen}
+        setBatchEditOpen={setBatchEditOpen}
+        batchDeleteOpen={batchDeleteOpen}
+        setBatchDeleteOpen={setBatchDeleteOpen}
+        selectedIds={selection.selectedIds}
+        selectedNames={selectedNames}
+        onClear={selection.clear}
+        mutations={mutations}
       />
     </div>
   )

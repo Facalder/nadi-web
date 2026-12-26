@@ -7,12 +7,59 @@ import type {
 } from '@/components/layout/owner-data-table'
 import { TableCodeChip, TableStatusBadge } from '@/components/layout/owner-table-cells'
 import { ProductImage } from '@/components/layout/product-image'
+import {
+  BatchDeleteConfirmDialog,
+  notifyBatchActionResult
+} from '@/components/layout/table-batch-bar'
 import { Badge } from '@/components/ui/badge'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions } from '@/components/ui/table-row-actions'
 import { PRODUCT_ITEM_TYPES } from '@/shared/enums'
 import { formatIdr, PRODUCT_ITEM_TYPE_LABELS } from '@/shared/format'
+import type { useCatalogBatchMutations, useCatalogMutations } from '../hooks/use-catalog'
+import { useCategoriesQuery } from '../hooks/use-categories'
 import type { ProductItem } from '../types'
+import { ProductBatchSheet } from './product-batch-sheet'
+import { ProductDialogs, type ProductRowAction } from './product-dialogs'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+
+export const ALL_CATEGORIES = '__all__'
+
+export function ProductCategoryFilter({
+  value,
+  onChange
+}: {
+  value: string
+  onChange: (next: string) => void
+}) {
+  const query = useCategoriesQuery()
+  const names = new Set((query.data ?? []).map((item) => item.name))
+  if (value !== ALL_CATEGORIES) names.add(value)
+  return (
+    <Select value={value} onValueChange={(next) => next && onChange(next)}>
+      <SelectTrigger aria-label="Filter kategori" className="w-44">
+        <SelectValue>{value === ALL_CATEGORIES ? 'Semua kategori' : value}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectItem value={ALL_CATEGORIES}>Semua kategori</SelectItem>
+          {[...names].map((name) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
 
 export const PRODUCT_FILTERS: readonly OwnerTableFilterDef<ProductItem>[] = [
   {
@@ -148,5 +195,66 @@ export function renderProductHeader(visibleCols: Record<string, boolean>, canMan
         </TableHead>
       )}
     </TableRow>
+  )
+}
+
+export function ProductModals(props: {
+  formOpen: boolean
+  setFormOpen: (v: boolean) => void
+  editing: ProductItem | null
+  action: ProductRowAction | null
+  onActionClose: () => void
+  batchEditOpen: boolean
+  setBatchEditOpen: (v: boolean) => void
+  batchDeleteOpen: boolean
+  setBatchDeleteOpen: (v: boolean) => void
+  selectedIds: string[]
+  selectedNames: string[]
+  onClear: () => void
+  mutations: ReturnType<typeof useCatalogMutations>
+  batchProducts: ReturnType<typeof useCatalogBatchMutations>['batchProducts']
+}) {
+  return (
+    <>
+      <ProductDialogs
+        formOpen={props.formOpen}
+        setFormOpen={props.setFormOpen}
+        editing={props.editing}
+        action={props.action}
+        onActionClose={props.onActionClose}
+        mutations={props.mutations}
+      />
+      <ProductBatchSheet
+        open={props.batchEditOpen}
+        onOpenChange={props.setBatchEditOpen}
+        selectedCount={props.selectedIds.length}
+        pending={props.batchProducts.isPending}
+        onSubmit={async (patch) => {
+          const res = await props.batchProducts.mutateAsync({
+            action: 'update',
+            ids: props.selectedIds,
+            patch
+          })
+          props.onClear()
+          notifyBatchActionResult(res, `${res.processedCount} menu diperbarui.`)
+        }}
+      />
+      <BatchDeleteConfirmDialog
+        open={props.batchDeleteOpen}
+        onOpenChange={props.setBatchDeleteOpen}
+        entityLabel="menu"
+        selectedNames={props.selectedNames}
+        pending={props.batchProducts.isPending}
+        onConfirm={() => {
+          void props.batchProducts
+            .mutateAsync({ action: 'delete', ids: props.selectedIds })
+            .then((res) => {
+              props.setBatchDeleteOpen(false)
+              props.onClear()
+              notifyBatchActionResult(res, `${res.processedCount} menu dipindahkan ke Sampah.`)
+            })
+        }}
+      />
+    </>
   )
 }

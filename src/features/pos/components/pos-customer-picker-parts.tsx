@@ -1,8 +1,10 @@
 'use client'
 
+import { PhoneField } from '@/components/layout/phone-input'
 import { Item } from '@/components/ui/item'
 import { useForm } from '@tanstack/react-form'
 import { WarningCircleIcon } from '@phosphor-icons/react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -45,7 +47,7 @@ export function QuickRegisterForm({
           }}
         />
       }
-      className="flex-nowrap items-stretch flex flex-col gap-3 rounded-xl border border-border bg-card p-3"
+      className="flex-col flex-nowrap items-stretch gap-3 p-3"
     >
       <p className="text-xs font-semibold text-foreground">Daftar Pelanggan Baru (CRM)</p>
       <form.Field name="fullName">
@@ -78,21 +80,17 @@ export function QuickRegisterForm({
             field.state.meta.isBlurred || form.state.submissionAttempts > 0
           )
           return (
-            <Field data-invalid={Boolean(err)}>
-              <FieldLabel htmlFor="pos-quick-cust-phone">No. WA/HP (wajib)</FieldLabel>
-              <Input
-                id="pos-quick-cust-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
-                placeholder="081234567890…"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-              {err && <FieldError>{err}</FieldError>}
-            </Field>
+            <PhoneField
+              id="pos-quick-cust-phone"
+              name="phone"
+              label="No. WA/HP (wajib)"
+              autoComplete="off"
+              placeholder="0812-3456-7890…"
+              error={err}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onValueChange={field.handleChange}
+            />
           )
         }}
       </form.Field>
@@ -128,14 +126,12 @@ export function CustomerOptionList({
   return (
     <div className="flex flex-col gap-1.5">
       {hasDuplicateNames && (
-        <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs text-foreground">
-          <WarningCircleIcon
-            weight="duotone"
-            className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-            aria-hidden="true"
-          />
-          <span>Ada nama yang sama. Cocokkan 4 digit terakhir No. WA atau riwayat kunjungan.</span>
-        </div>
+        <Alert variant="warning">
+          <WarningCircleIcon weight="duotone" aria-hidden="true" />
+          <AlertDescription className="py-2 text-xs text-foreground">
+            Ada nama yang sama. Cocokkan 4 digit terakhir No. WA atau riwayat kunjungan.
+          </AlertDescription>
+        </Alert>
       )}
       <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto scroll-contain">
         {matches.map((customer) => {

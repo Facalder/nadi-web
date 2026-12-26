@@ -23,7 +23,7 @@ export function WorkspaceDangerSection() {
 
   return (
     <SettingsRow title="Hapus Toko" description="Hanya pemilik utama yang bisa menghapus toko.">
-      <Card className="border-destructive/30">
+      <Card>
         <CardContent className="flex flex-col items-start gap-4">
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-foreground">Hapus {query.data.name}</p>

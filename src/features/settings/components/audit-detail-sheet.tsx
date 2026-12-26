@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -31,7 +32,7 @@ export function AuditDetailSheet({
 }) {
   return (
     <Sheet open={Boolean(log)} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent side="right" size="lg">
         <SheetHeader>
           <SheetTitle>{log ? formatAuditAction(log.action) : 'Detail aktivitas'}</SheetTitle>
           <SheetDescription>
@@ -39,8 +40,8 @@ export function AuditDetailSheet({
           </SheetDescription>
         </SheetHeader>
         {log && (
-          <div className="flex flex-col gap-4 px-4 pb-6 text-sm">
-            <Card className="grid grid-cols-2 gap-3 p-4">
+          <SheetBody>
+            <Card className="grid grid-cols-1 gap-3 p-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs text-muted-foreground">Kategori</span>
                 <div>
@@ -61,14 +62,14 @@ export function AuditDetailSheet({
                 <span className="text-xs text-muted-foreground">Jabatan pelaku</span>
                 <span className="text-muted-foreground">{log.actorRole ?? 'Sistem'}</span>
               </div>
-              <div className="col-span-2 flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5">
                 <span className="text-xs text-muted-foreground">Data terkait</span>
                 <span className="type-mono text-xs break-all text-foreground">
                   {log.entityType} · {log.entityId}
                 </span>
               </div>
               {log.requestId && (
-                <div className="col-span-2 flex flex-col gap-0.5">
+                <div className="flex flex-col gap-0.5">
                   <span className="text-xs text-muted-foreground">Kode referensi</span>
                   <span className="type-mono text-xs break-all text-muted-foreground">
                     {log.requestId}
@@ -82,7 +83,7 @@ export function AuditDetailSheet({
                 <Item
                   variant="outline"
                   render={<pre />}
-                  className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground block gap-0"
+                  className="type-mono block gap-0 overflow-x-auto p-3 text-xs"
                 >
                   {formatJsonBlock(log.humanDiff)}
                 </Item>
@@ -94,13 +95,13 @@ export function AuditDetailSheet({
                 <Item
                   variant="outline"
                   render={<pre />}
-                  className="type-mono overflow-x-auto rounded-xl border border-border bg-card p-3 text-xs text-foreground block gap-0"
+                  className="type-mono block gap-0 overflow-x-auto p-3 text-xs"
                 >
                   {formatJsonBlock(log.initialDraft)}
                 </Item>
               </div>
             )}
-          </div>
+          </SheetBody>
         )}
       </SheetContent>
     </Sheet>

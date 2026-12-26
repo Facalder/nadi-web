@@ -71,7 +71,7 @@ export function WizardFooter({
                 ? 'Coba lagi'
                 : workspaceCreated
                   ? 'Lengkapi & buka'
-                  : 'Buat toko & buka dashboard'}
+                  : 'Buat toko & mulai'}
           </Button>
         ) : (
           <Button type="button" onClick={onNext} disabled={isSubmitting}>

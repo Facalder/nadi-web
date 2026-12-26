@@ -156,6 +156,20 @@ export function RolesView() {
         <DataEmptyState
           title="Belum ada jabatan"
           description="Buat jabatan kustom jika perlu pembagian tugas khusus."
+          action={
+            canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setEditing(null)
+                  setOpen(true)
+                }}
+              >
+                Buat Jabatan
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
         <RolesGrid

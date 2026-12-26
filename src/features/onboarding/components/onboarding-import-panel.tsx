@@ -22,7 +22,6 @@ import {
 } from '@/features/onboarding/components/onboarding-import-helpers'
 import { formatFileSize } from '@/features/onboarding/components/onboarding-preview'
 import type { ImportFilePreview, OnboardingDraft } from '@/features/onboarding/types'
-import { cn } from 'cn'
 
 function ImportPreviewCard({
   preview,
@@ -32,7 +31,7 @@ function ImportPreviewCard({
   onClear: () => void
 }) {
   return (
-    <div className="ui-reveal-enter overflow-hidden rounded-xl border border-border bg-popover">
+    <Card className="ui-reveal-enter block gap-0 overflow-hidden p-0">
       <div className="flex items-center justify-between gap-3 border-b border-border bg-[var(--surface-footer)] px-3.5 py-2.5 text-sm">
         <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
           <FileCsvIcon
@@ -75,7 +74,7 @@ function ImportPreviewCard({
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -112,7 +111,7 @@ function ImportDropzone({
   }
 
   return (
-    <div
+    <Card
       onDragEnter={(event) => {
         event.preventDefault()
         dragDepthRef.current += 1
@@ -121,14 +120,9 @@ function ImportDropzone({
       onDragOver={(event) => event.preventDefault()}
       onDragLeave={handleDragLeave}
       onDrop={(event) => void handleDrop(event)}
-      className={cn(
-        'flex flex-col gap-2 rounded-xl border p-3.5 transition-[border-color,background-color] duration-150',
-        dragging
-          ? 'border-dashed border-primary bg-primary/[0.06] dark:bg-primary/15'
-          : 'border-border bg-popover'
-      )}
+      className="flex flex-col gap-2 p-3.5"
     >
-      <span className="text-[13px] font-semibold text-foreground">2. Pilih atau tarik berkas</span>
+      <span className="text-[13px] font-semibold text-foreground">Pilih atau tarik berkas</span>
       <p className="text-[13px] text-muted-foreground">
         {dragging
           ? 'Lepaskan berkas di sini untuk memproses.'
@@ -153,7 +147,7 @@ function ImportDropzone({
         <UploadSimpleIcon data-icon="inline-start" aria-hidden="true" />
         {hasPreview ? 'Ganti berkas' : 'Pilih berkas'}
       </Button>
-    </div>
+    </Card>
   )
 }
 
@@ -191,9 +185,9 @@ export function ImportPanel({
 
   return (
     <Card className="flex flex-col gap-3 rounded-2xl p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-popover p-3.5">
-          <span className="text-[13px] font-semibold text-foreground">1. Unduh contoh berkas</span>
+      <div className="grid grid-cols-1 gap-3">
+        <Card className="flex flex-col gap-2 p-3.5">
+          <span className="text-[13px] font-semibold text-foreground">Unduh contoh berkas</span>
           <p className="text-[13px] text-muted-foreground">
             Kolomnya sudah sesuai format (kode, nama, kategori, harga_jual, stok).
           </p>
@@ -206,7 +200,7 @@ export function ImportPanel({
             <DownloadSimpleIcon data-icon="inline-start" aria-hidden="true" />
             Unduh contoh CSV
           </Button>
-        </div>
+        </Card>
         <ImportDropzone
           fileInputRef={fileInputRef}
           hasPreview={Boolean(preview)}

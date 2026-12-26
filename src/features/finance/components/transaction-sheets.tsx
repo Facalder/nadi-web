@@ -52,8 +52,8 @@ export function TransactionDetailSheet({
         if (!n) onClose()
       }}
     >
-      <SheetContent side="right" className="sm:max-w-md">
-        <SheetHeader className="border-b border-border">
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>
             {detail ? `${formatQueueNumber(detail.queueNumber, detail.receiptNo)} · ` : ''}
             Struk {detail?.receiptNo ?? ''}
@@ -68,7 +68,7 @@ export function TransactionDetailSheet({
             <Item
               variant="outline"
               render={<ul />}
-              className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+              className="flex-col flex-nowrap items-stretch gap-0 divide-y divide-border p-0"
             >
               {detail.items.map((line) => (
                 <li key={line.id} className="flex items-center justify-between gap-3 p-3.5 text-sm">

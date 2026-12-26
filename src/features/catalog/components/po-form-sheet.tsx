@@ -1,8 +1,10 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { Label } from '@/components/ui/label'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -18,7 +20,6 @@ import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { purchaseOrderFormSchema } from '@/shared/catalog-schemas'
 import type { PoPrefill } from '../hooks/use-po-draft'
 import type { CreatePoPayload, ProductItem, SupplierItem } from '../types'
-import { ValidatedInput } from './validated-input'
 
 function usePoForm(
   onCreate: (p: CreatePoPayload) => Promise<void>,
@@ -187,6 +188,29 @@ export function PoFormSheet({
   onCreate: (p: CreatePoPayload) => Promise<void>
 }) {
   const form = usePoForm(onCreate, () => onOpenChange(false), prefill)
+  const wasOpenRef = useRef(false)
+  const hasPrefill = Boolean(prefill)
+  const supplierId = prefill?.supplierId ?? ''
+  const productId = prefill?.productId ?? ''
+  const qtyOrdered = prefill?.qtyOrdered ?? 10
+  const unitCostIdr = prefill?.unitCostIdr ?? 0
+
+  useEffect(() => {
+    const justOpened = open && !wasOpenRef.current
+    wasOpenRef.current = open
+    if (!open || !hasPrefill) return
+    if (justOpened || !form.state.isDirty) {
+      form.reset({
+        supplierId,
+        expectedAt: '',
+        notes: '',
+        issueNow: true,
+        productId,
+        qtyOrdered,
+        unitCostIdr
+      })
+    }
+  }, [form, hasPrefill, open, productId, qtyOrdered, supplierId, unitCostIdr])
 
   return (
     <FormSheetFrame
@@ -205,21 +229,18 @@ export function PoFormSheet({
         products={products}
         productsStatus={productsStatus}
       />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-4">
         <form.Field name="qtyOrdered">
           {(field) => (
-            <ValidatedInput
+            <NumberStepperField
               label="Jumlah"
-              errors={field.state.meta.errors}
+              error={getFirstFieldError(field.state.meta.errors, true)}
               id="po-qty"
               name="qtyOrdered"
-              type="number"
               min={1}
               placeholder="10…"
               value={field.state.value}
-              onChange={(e) =>
-                field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
-              }
+              onValueChange={(next) => field.handleChange(next ?? 1)}
             />
           )}
         </form.Field>

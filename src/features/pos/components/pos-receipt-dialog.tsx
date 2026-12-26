@@ -112,13 +112,11 @@ function ReceiptPaper({
   store: WorkspaceProfile | undefined
 }) {
   return (
-    <Card size="sm" data-thermal-receipt="" className="bg-popover py-4 text-sm">
+    <Card size="sm" data-thermal-receipt="" className="py-4 text-sm">
       <CardContent className="flex flex-col items-stretch gap-3">
         {store && <ReceiptStoreHeader store={store} />}
         <div className="flex flex-col items-center gap-1 text-center">
-          <span className="text-xs tracking-wide text-muted-foreground uppercase">
-            Nomor Antrean
-          </span>
+          <span className="text-xs font-medium text-muted-foreground">Nomor Antrean</span>
           <span className="type-heading type-mono text-2xl font-bold text-foreground">
             {formatQueueNumber(transaction.queueNumber, transaction.receiptNo)}
           </span>

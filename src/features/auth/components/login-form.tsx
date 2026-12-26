@@ -195,11 +195,10 @@ export function LoginForm({
       setNotice({
         variant: 'warning',
         title: 'Email belum diaktifkan',
-        message: 'Masukkan kode 6 angka dari email kamu sebelum masuk ke dashboard.',
+        message: 'Masukkan kode 6 angka dari email kamu sebelum masuk ke toko.',
         action: (
           <Button
             type="button"
-            size="sm"
             disabled={sendOtpMutation.isPending}
             onClick={() => void handleVerifyRedirect(values.email)}
           >

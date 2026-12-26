@@ -65,19 +65,13 @@ export function AssistantSettingsView() {
                 {halted ? (
                   <Button
                     type="button"
-                    size="sm"
                     disabled={mutations.resumeAssistant.isPending}
                     onClick={() => mutations.resumeAssistant.mutate()}
                   >
                     Aktifkan Kembali
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setHaltOpen(true)}
-                  >
+                  <Button type="button" variant="destructive" onClick={() => setHaltOpen(true)}>
                     Hentikan Asisten
                   </Button>
                 )}

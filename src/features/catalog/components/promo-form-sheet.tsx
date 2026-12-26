@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { promoFormSchema } from '@/shared/catalog-schemas'
@@ -74,7 +75,7 @@ function usePromoForm(
 
 function PromoDateFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-4">
       <form.Field name="startsAt">
         {(field) => (
           <ValidatedInput
@@ -114,19 +115,16 @@ function PromoValueField({ form }: { form: ReturnType<typeof usePromoForm> }) {
         <form.Field name="discountValue">
           {(field) =>
             isPercent ? (
-              <ValidatedInput
+              <NumberStepperField
                 label="Potongan (%)"
-                errors={field.state.meta.errors}
+                error={getFirstFieldError(field.state.meta.errors, true)}
                 id="promo-val"
                 name="discountValue"
-                type="number"
                 min={1}
                 max={100}
                 placeholder="10…"
                 value={field.state.value}
-                onChange={(e) =>
-                  field.handleChange(e.target.value === '' ? 1 : Number(e.target.value))
-                }
+                onValueChange={(next) => field.handleChange(next ?? 1)}
               />
             ) : (
               <RupiahField
@@ -175,7 +173,7 @@ function PromoFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
           />
         )}
       </form.Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-4">
         <form.Field name="promoType">
           {(field) => (
             <Field>

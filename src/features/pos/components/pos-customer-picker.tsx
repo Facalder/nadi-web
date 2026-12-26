@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { MagnifyingGlassIcon, UserCircleIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useDebouncedValue } from '@/hooks/use-table-state'
 import { maskPhoneLast4 } from '@/shared/phone'
@@ -43,21 +43,19 @@ function PickerSearchPanel({
 }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="relative">
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
+      <InputGroup>
+        <InputGroupAddon align="inline-start">
+          <MagnifyingGlassIcon aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupInput
           name="pos-customer-search"
           autoComplete="off"
           placeholder="Cari nama, 4 digit WA, atau PLG…"
           aria-label="Cari pelanggan"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="pl-8"
         />
-      </div>
+      </InputGroup>
       {query.trim().length > 0 && (
         <Button
           type="button"

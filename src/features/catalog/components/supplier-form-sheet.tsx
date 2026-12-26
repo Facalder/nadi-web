@@ -3,6 +3,8 @@
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
+import { PhoneField } from '@/components/layout/phone-input'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { getFirstFieldError } from '@/lib/form-helpers'
@@ -103,36 +105,27 @@ export function SupplierFormSheet({
       </form.Field>
       <form.Field name="phone">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="sup-phone">Nomor WhatsApp / Telepon</FieldLabel>
-            <Input
-              id="sup-phone"
-              name="phone"
-              autoComplete="tel"
-              placeholder="08123456789…"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-            />
-          </Field>
+          <PhoneField
+            id="sup-phone"
+            name="phone"
+            label="Nomor WhatsApp / Telepon"
+            placeholder="0812-3456-7890…"
+            value={field.state.value}
+            onValueChange={field.handleChange}
+          />
         )}
       </form.Field>
       <form.Field name="leadTimeDays">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="sup-lead">Lama kirim (hari)</FieldLabel>
-            <Input
-              id="sup-lead"
-              name="leadTimeDays"
-              type="number"
-              min={0}
-              autoComplete="off"
-              placeholder="2…"
-              value={field.state.value}
-              onChange={(e) =>
-                field.handleChange(e.target.value === '' ? 0 : Number(e.target.value))
-              }
-            />
-          </Field>
+          <NumberStepperField
+            id="sup-lead"
+            name="leadTimeDays"
+            label="Lama kirim (hari)"
+            min={0}
+            placeholder="2…"
+            value={field.state.value}
+            onValueChange={(next) => field.handleChange(next ?? 0)}
+          />
         )}
       </form.Field>
     </FormSheetFrame>

@@ -18,7 +18,6 @@ import type { OnboardingDraft } from '@/features/onboarding/types'
 import { createWorkspaceFormSchema } from '@/shared/auth-schemas'
 import { BUSINESS_TYPES } from '@/shared/enums'
 import { BUSINESS_TYPE_LABELS, formatBusinessType } from '@/shared/format'
-import { cn } from 'cn'
 
 function BusinessPrefsEditor({
   draft,
@@ -28,12 +27,13 @@ function BusinessPrefsEditor({
   onChange: (patch: Partial<OnboardingDraft>) => void
 }) {
   return (
-    <div className="flex flex-col gap-4 border-t border-border bg-popover/60 px-4 py-4">
+    <div className="flex flex-col gap-4 border-t border-border bg-popover/60 px-4 py-4 inset-shadow-ui-surface">
       <div className="flex flex-col gap-2">
         <span id="prefs-business-label" className="text-[13px] font-medium text-foreground">
           Jenis usaha
         </span>
         <ToggleGroup
+          variant="outline"
           aria-labelledby="prefs-business-label"
           value={[draft.businessType]}
           onValueChange={(next) => {
@@ -45,16 +45,7 @@ function BusinessPrefsEditor({
           {BUSINESS_TYPES.map((type) => {
             const active = draft.businessType === type
             return (
-              <ToggleGroupItem
-                key={type}
-                value={type}
-                className={cn(
-                  'h-auto whitespace-normal font-normal inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:duration-75 active:scale-[0.98]',
-                  active
-                    ? 'border-primary/60 bg-primary/[0.08] font-semibold text-primary aria-pressed:bg-primary/[0.08] aria-pressed:text-primary data-pressed:bg-primary/[0.08] data-pressed:text-primary dark:bg-primary/20 dark:text-[#7daeff] dark:aria-pressed:text-[#7daeff] dark:data-pressed:text-[#7daeff]'
-                    : 'border-border bg-popover font-medium text-foreground hover:border-foreground/20'
-                )}
-              >
+              <ToggleGroupItem key={type} value={type} className="gap-1.5">
                 {active && (
                   <CheckIcon weight="bold" className="size-3.5 shrink-0" aria-hidden="true" />
                 )}
@@ -70,6 +61,7 @@ function BusinessPrefsEditor({
           Zona waktu otomatis
         </span>
         <ToggleGroup
+          variant="outline"
           aria-labelledby="prefs-timezone-label"
           value={[draft.timezone]}
           onValueChange={(next) => {
@@ -78,24 +70,16 @@ function BusinessPrefsEditor({
           }}
           className="grid w-full grid-cols-3 gap-2"
         >
-          {TIMEZONE_OPTIONS.map((tz) => {
-            const active = draft.timezone === tz.value
-            return (
-              <ToggleGroupItem
-                key={tz.value}
-                value={tz.value}
-                className={cn(
-                  'h-auto whitespace-normal font-normal flex min-h-12 flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-center leading-tight transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:duration-75 active:scale-[0.98] sm:min-h-9 sm:flex-row sm:gap-1.5 sm:py-0',
-                  active
-                    ? 'border-primary/60 bg-primary/[0.08] font-semibold text-primary aria-pressed:bg-primary/[0.08] aria-pressed:text-primary data-pressed:bg-primary/[0.08] data-pressed:text-primary dark:bg-primary/20 dark:text-[#7daeff] dark:aria-pressed:text-[#7daeff] dark:data-pressed:text-[#7daeff]'
-                    : 'border-border bg-popover text-foreground hover:border-foreground/20'
-                )}
-              >
-                <span className="text-sm font-semibold">{tz.short}</span>
-                <span className="text-[13px] opacity-75">{tz.city}</span>
-              </ToggleGroupItem>
-            )
-          })}
+          {TIMEZONE_OPTIONS.map((tz) => (
+            <ToggleGroupItem
+              key={tz.value}
+              value={tz.value}
+              className="h-auto min-h-12 flex-col py-1.5 text-center leading-tight sm:min-h-9 sm:flex-row sm:gap-1.5 sm:py-0"
+            >
+              <span className="text-sm font-semibold">{tz.short}</span>
+              <span className="text-[13px] opacity-75">{tz.city}</span>
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
       </div>
     </div>
@@ -253,7 +237,6 @@ export function IdentityStep({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             aria-expanded={editingPrefs}
             onClick={() => setEditingPrefs((current) => !current)}
           >

@@ -11,6 +11,9 @@ import {
 import { OrderLineDetails } from '@/components/layout/order-line-details'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
+import { FieldError } from '@/components/ui/field'
+import { Item } from '@/components/ui/item'
 import { leaveThen } from '@/lib/motion'
 import { formatIdr } from '@/shared/format'
 import type { StockShortage } from '@/shared/pos-stock'
@@ -21,11 +24,11 @@ import { PosCheckoutForm } from './pos-checkout-form'
 function LineStockWarning({ cart, line }: { cart: PosCart; line: PosCartLine }) {
   if (!cart.shortProductIds.includes(line.product.id)) return null
   return (
-    <p className="text-xs font-medium text-destructive">
+    <FieldError className="text-xs font-medium">
       {line.product.availableQty > 0
         ? `Hanya sisa ${line.product.availableQty}. Kurangi jumlahnya.`
         : 'Stok habis. Hapus dari keranjang.'}
-    </p>
+    </FieldError>
   )
 }
 
@@ -42,22 +45,24 @@ function PosCartItemsList({
   const { lines } = cart
   if (lines.length === 0) {
     return (
-      <div className="flex h-full min-h-36 flex-col items-center justify-center gap-1.5 text-center">
-        <p className="text-sm font-medium text-foreground">Keranjang masih kosong</p>
-        <p className="max-w-xs text-xs text-muted-foreground">
+      <Empty className="min-h-36 gap-1.5 p-4">
+        <EmptyTitle className="font-sans text-sm font-medium">Keranjang masih kosong</EmptyTitle>
+        <EmptyDescription className="max-w-xs text-xs">
           Pilih menu dari katalog untuk mulai mencatat pesanan.
-        </p>
-      </div>
+        </EmptyDescription>
+      </Empty>
     )
   }
 
   return (
     <ul className="flex flex-col gap-2">
       {lines.map((line) => (
-        <li
+        <Item
           key={line.key}
-          data-cart-line
-          className="list-item-enter flex flex-col gap-1.5 rounded-xl border border-border bg-popover p-2.5"
+          variant="outline"
+          size="sm"
+          render={<li data-cart-line />}
+          className="list-item-enter flex-col items-stretch gap-1.5 p-2.5"
         >
           <div className="min-w-0">
             <p className="text-sm font-medium break-words text-foreground">{line.product.name}</p>
@@ -95,7 +100,7 @@ function PosCartItemsList({
                 <PlusIcon aria-hidden="true" />
               </Button>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -119,7 +124,7 @@ function PosCartItemsList({
               </Button>
             </div>
           </div>
-        </li>
+        </Item>
       ))}
     </ul>
   )

@@ -78,7 +78,7 @@ export function HealthStatusCard() {
           <p className="text-sm text-muted-foreground">Belum ada data kesehatan yang diterima.</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-2 rounded-xl border border-black/4 bg-background p-3 shadow-(--shadow-float) dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Database D1</span>
                 <Badge variant={getBadgeVariant(data.checks.d1)}>
@@ -92,9 +92,9 @@ export function HealthStatusCard() {
               >
                 binding: DB (SQLite)
               </p>
-            </div>
+            </Card>
 
-            <div className="flex flex-col gap-2 rounded-xl border border-black/[0.04] bg-background p-3 shadow-[var(--shadow-float)] dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Cache Store</span>
                 <Badge variant={getBadgeVariant(data.checks.cache.status)}>
@@ -108,9 +108,9 @@ export function HealthStatusCard() {
               >
                 driver: {data.checks.cache.driver}
               </p>
-            </div>
+            </Card>
 
-            <div className="flex flex-col gap-2 rounded-xl border border-black/[0.04] bg-background p-3 shadow-[var(--shadow-float)] dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">AI Gateway Pool</span>
                 <Badge variant="secondary">
@@ -127,7 +127,7 @@ export function HealthStatusCard() {
               >
                 service: {data.service}
               </p>
-            </div>
+            </Card>
           </div>
         )}
       </CardContent>

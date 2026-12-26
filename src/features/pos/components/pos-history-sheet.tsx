@@ -17,8 +17,10 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -144,7 +146,7 @@ function PosHistoryRow({
     <Item
       variant="outline"
       render={<li />}
-      className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 flex-nowrap items-stretch"
+      className="flex-col flex-nowrap items-stretch gap-2 p-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -220,29 +222,27 @@ export function PosHistorySheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
-          <SheetHeader className="border-b border-border">
+        <SheetContent side="right" size="lg">
+          <SheetHeader>
             <SheetTitle>Riwayat Transaksi Kasir</SheetTitle>
             <SheetDescription>
               Cari nomor antrean, nomor struk, atau nama pemesan untuk cetak ulang atau batalkan.
             </SheetDescription>
           </SheetHeader>
-          <div className="flex flex-1 flex-col gap-3 p-5">
-            <div className="relative">
-              <MagnifyingGlassIcon
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
+          <SheetBody className="gap-3">
+            <InputGroup>
+              <InputGroupAddon align="inline-start">
+                <MagnifyingGlassIcon aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
                 name="pos-history-search"
                 autoComplete="off"
                 placeholder="Cari no. antrean, struk, atau nama pemesan…"
                 aria-label="Cari riwayat transaksi"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
               />
-            </div>
+            </InputGroup>
 
             {query.isPending ? (
               <DataLoadingState rows={4} />
@@ -266,7 +266,7 @@ export function PosHistorySheet({
                 ))}
               </ul>
             )}
-          </div>
+          </SheetBody>
         </SheetContent>
       </Sheet>
       <PosVoidDialog

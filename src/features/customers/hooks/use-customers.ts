@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import {
+  batchCustomers,
   createCustomer,
   deleteCustomer,
   fetchCustomers,
@@ -18,6 +19,7 @@ export const customersQueryKeys = {
 export function useCustomersQuery(params: {
   q?: string
   segmentTag?: string
+  archived?: boolean
   cursor?: string
   limit?: number
 }) {
@@ -44,6 +46,12 @@ export function useCustomerMutations() {
       mutationFn: deleteCustomer,
       onSuccess: async () => {
         toast.success('Pelanggan dipindahkan ke Tempat Sampah.')
+        await queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
+      }
+    }),
+    batchCustomers: useMutation({
+      mutationFn: batchCustomers,
+      onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
       }
     })

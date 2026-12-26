@@ -31,7 +31,7 @@ export function MediaAssetCard({
     <Item
       variant="outline"
       render={<li />}
-      className="group/media flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+      className="group/media min-w-0 flex-col flex-nowrap items-stretch gap-0 overflow-hidden p-0"
     >
       <a
         href={asset.url}
@@ -75,7 +75,7 @@ export function MediaAssetCard({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={`Hapus ${asset.originalName}`}
               onClick={() => onDelete(asset)}
             >

@@ -31,7 +31,7 @@ function WorkspaceMetaRow({ profile }: { profile: WorkspaceProfile }) {
       <Item
         variant="outline"
         render={<dl />}
-        className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-5 text-sm @lg/settings:grid-cols-3"
+        className="grid grid-cols-1 gap-4 p-5 @lg/settings:grid-cols-3"
       >
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-muted-foreground">Kode toko</dt>

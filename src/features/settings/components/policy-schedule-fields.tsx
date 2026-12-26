@@ -21,8 +21,8 @@ import {
   resolveScanIntervalMinutes,
   type ScanSchedulePreset
 } from '@/shared/scan-schedule'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import type { PolicyFormApi } from './policy-form-card'
-import { SettingsTextField } from './settings-text-field'
 
 const INTERVAL_OPTIONS: readonly { value: ScanSchedulePreset; label: string }[] = [
   { value: '360', label: 'Setiap 6 jam' },
@@ -38,10 +38,18 @@ const UNIT_OPTIONS: readonly { value: ScanIntervalUnit; label: string }[] = [
   { value: 'days', label: 'Hari' }
 ]
 
-const UNIT_META: Record<ScanIntervalUnit, { placeholder: string; description: string }> = {
-  minutes: { placeholder: 'Contoh: 15…', description: 'Isi 5 sampai 43.200 menit.' },
-  hours: { placeholder: 'Contoh: 12…', description: 'Isi 1 sampai 720 jam.' },
-  days: { placeholder: 'Contoh: 5…', description: 'Isi 1 sampai 30 hari.' }
+const UNIT_META: Record<
+  ScanIntervalUnit,
+  { placeholder: string; description: string; min: number; max: number }
+> = {
+  minutes: {
+    placeholder: 'Contoh: 15…',
+    description: 'Isi 5 sampai 43.200 menit.',
+    min: 5,
+    max: 43200
+  },
+  hours: { placeholder: 'Contoh: 12…', description: 'Isi 1 sampai 720 jam.', min: 1, max: 720 },
+  days: { placeholder: 'Contoh: 5…', description: 'Isi 1 sampai 30 hari.', min: 1, max: 30 }
 }
 
 function CustomIntervalFields({
@@ -60,24 +68,25 @@ function CustomIntervalFields({
   const meta = UNIT_META[unit]
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <form.Field name="customIntervalValue">
           {(field) => (
-            <SettingsTextField
+            <NumberStepperField
               id="pol-customIntervalValue"
               name="customIntervalValue"
               label="Setiap"
-              inputMode="numeric"
+              min={meta.min}
+              max={meta.max}
               disabled={!canGovern}
               placeholder={meta.placeholder}
               description={meta.description}
-              value={field.state.value}
+              value={field.state.value.trim() === '' ? null : Number(field.state.value)}
               error={getFirstFieldError(
                 field.state.meta.errors,
                 field.state.meta.isBlurred || form.state.submissionAttempts > 0
               )}
               onBlur={field.handleBlur}
-              onChange={field.handleChange}
+              onValueChange={(next) => field.handleChange(next === null ? '' : String(next))}
             />
           )}
         </form.Field>

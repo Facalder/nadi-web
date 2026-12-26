@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { RupiahField } from '@/components/layout/rupiah-input'
@@ -21,17 +22,18 @@ import { cashflowFormSchema } from '@/shared/ops-schemas'
 import type { CreateCashflowPayload } from '../types'
 
 function useCashflowForm(
+  defaultEntryType: 'expense' | 'other_income',
   activeShiftId: string | null,
   onSave: (p: CreateCashflowPayload) => Promise<void>,
   onClose: () => void
 ) {
   return useForm({
     defaultValues: {
-      entryType: 'expense' as 'expense' | 'other_income',
+      entryType: defaultEntryType,
       category: 'operasional' as (typeof CASHFLOW_CATEGORIES)[number],
       description: '',
       amountIdr: 0,
-      useActiveShift: false
+      useActiveShift: Boolean(activeShiftId)
     },
     validators: { onSubmit: cashflowFormSchema },
     onSubmit: async ({ value, formApi }) => {
@@ -173,17 +175,29 @@ function ActiveShiftField({ form }: { form: ReturnType<typeof useCashflowForm> }
 export function CashflowFormSheet({
   open,
   onOpenChange,
+  defaultEntryType = 'expense',
   activeShiftId = null,
   pending,
   onSave
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
+  defaultEntryType?: 'expense' | 'other_income'
   activeShiftId?: string | null
   pending: boolean
   onSave: (p: CreateCashflowPayload) => Promise<void>
 }) {
-  const form = useCashflowForm(activeShiftId, onSave, () => onOpenChange(false))
+  const form = useCashflowForm(defaultEntryType, activeShiftId, onSave, () => onOpenChange(false))
+  useEffect(() => {
+    if (!open) return
+    form.reset({
+      entryType: defaultEntryType,
+      category: 'operasional',
+      description: '',
+      amountIdr: 0,
+      useActiveShift: Boolean(activeShiftId)
+    })
+  }, [activeShiftId, defaultEntryType, form, open])
   return (
     <FormSheetFrame
       open={open}

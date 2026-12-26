@@ -31,11 +31,11 @@ export function VerifyHeader({
             Masukkan 6 angka yang dikirim ke{' '}
             <span className="font-semibold text-foreground">{email}</span>.{' '}
             <Button
-              variant="ghost"
+              variant="link"
               ref={editButtonRef}
               type="button"
               onClick={onEditEmail}
-              className="h-auto gap-0 hover:bg-transparent inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+              className="h-auto px-0.5 text-foreground"
             >
               Ganti email
             </Button>
@@ -101,7 +101,7 @@ export function EmailChangeDrawer({
               }}
             />
           }
-          className="motion-safe-shift flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
+          className="motion-safe-shift flex-col items-stretch gap-3 p-4 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
         >
           <form.Field name="email">
             {(field) => {
@@ -149,10 +149,10 @@ export function EmailChangeDrawer({
             }}
           </form.Field>
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
+            <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
               Batal
             </Button>
-            <Button type="submit" size="sm" disabled={saving}>
+            <Button type="submit" disabled={saving}>
               {saving ? 'Mengirim…' : 'Kirim kode'}
             </Button>
           </div>
@@ -231,13 +231,7 @@ export function VerifyFooter({
   return (
     <div className="flex flex-col items-center gap-2 text-center text-[13px] text-muted-foreground">
       <p>Belum masuk? Cek juga folder Spam atau Promosi.</p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={cooldown > 0 || resending}
-        onClick={onResend}
-      >
+      <Button type="button" variant="ghost" disabled={cooldown > 0 || resending} onClick={onResend}>
         {resending
           ? 'Mengirim ulang…'
           : cooldown > 0

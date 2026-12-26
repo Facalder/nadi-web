@@ -102,8 +102,8 @@ export function StockHistorySheet({
 }) {
   return (
     <Sheet open={Boolean(product)} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="sm:max-w-md">
-        <SheetHeader className="border-b border-border">
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>Riwayat stok: {product?.name ?? ''}</SheetTitle>
           <SheetDescription>
             {product && product.ingredients.length > 0

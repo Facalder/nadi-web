@@ -133,7 +133,7 @@ export function PosCheckoutForm(props: {
   const { cart, promos, canTransact, pending } = props
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-popover p-3">
+    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-popover p-3 inset-shadow-ui-surface">
       <Tabs value={cart.orderType} onValueChange={(v) => cart.setOrderType(v as PosOrderType)}>
         <TabsList aria-label="Tipe pesanan" className="w-full">
           {SERVICE_ORDER_TYPES.map((type) => (
@@ -177,7 +177,7 @@ export function PosCheckoutForm(props: {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <Select
           disabled={promos.length === 0}
           value={cart.promoId ?? NONE_VALUE}

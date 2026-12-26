@@ -4,15 +4,9 @@ import { useEffect } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { Button } from '@/components/ui/button'
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldSet,
-  FieldLegend
-} from '@/components/ui/field'
+import { Field, FieldError, FieldLabel, FieldSet, FieldLegend } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import { optionGroupFormSchema, type OptionGroupInput } from '@/shared/menu-options'
@@ -150,30 +144,24 @@ export function OptionGroupFormSheet({
           )
         }}
       </form.Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {SELECT_LIMITS.map((limit) => (
           <form.Field key={limit.name} name={limit.name}>
             {(field) => {
               const err = getFirstFieldError(field.state.meta.errors, true)
               return (
-                <Field data-invalid={Boolean(err)}>
-                  <FieldLabel htmlFor={limit.name}>{limit.label}</FieldLabel>
-                  <Input
-                    id={limit.name}
-                    name={limit.name}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={30}
-                    autoComplete="off"
-                    placeholder="1…"
-                    aria-invalid={Boolean(err)}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(Number(e.target.value))}
-                  />
-                  <FieldDescription>{limit.hint}</FieldDescription>
-                  {err && <FieldError>{err}</FieldError>}
-                </Field>
+                <NumberStepperField
+                  id={limit.name}
+                  name={limit.name}
+                  label={limit.label}
+                  description={limit.hint}
+                  error={err}
+                  min={0}
+                  max={30}
+                  placeholder="1…"
+                  value={field.state.value}
+                  onValueChange={(next) => field.handleChange(next ?? 0)}
+                />
               )
             }}
           </form.Field>

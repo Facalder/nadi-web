@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { useRef, useState, type DragEvent } from 'react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -13,7 +14,6 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { MEDIA_ASSET_CATEGORIES, type MediaAssetCategory } from '@/shared/enums'
-import { cn } from 'cn'
 import { MEDIA_CATEGORY_LABELS } from './media-asset-card'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
@@ -41,7 +41,7 @@ export function MediaUploadZone({
   }
 
   return (
-    <div
+    <Card
       onDragOver={(event) => {
         event.preventDefault()
         setDragging(true)
@@ -49,10 +49,7 @@ export function MediaUploadZone({
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
       data-dragging={dragging ? 'true' : undefined}
-      className={cn(
-        'flex flex-col gap-3 rounded-xl border border-dashed border-border bg-card p-4 transition-colors duration-150 sm:flex-row sm:items-center sm:justify-between',
-        'data-[dragging=true]:border-primary data-[dragging=true]:bg-primary/[0.04]'
-      )}
+      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="text-sm font-medium text-foreground">Unggah berkas baru</p>
@@ -103,6 +100,6 @@ export function MediaUploadZone({
           <span>{pending ? 'Mengunggah…' : 'Pilih Berkas'}</span>
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }

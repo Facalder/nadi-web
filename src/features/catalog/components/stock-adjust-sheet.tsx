@@ -2,8 +2,9 @@
 
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Sheet,
@@ -44,8 +45,8 @@ export function StockAdjustSheet({
 
   return (
     <Sheet open={Boolean(product)} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="sm:max-w-md">
-        <SheetHeader className="border-b border-border">
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>Ubah stok: {product?.name ?? ''}</SheetTitle>
           <SheetDescription>
             Stok saat ini: {product?.stockQty ?? 0} {product?.unit ?? 'pcs'}. Pakai angka positif
@@ -70,22 +71,15 @@ export function StockAdjustSheet({
                   field.state.meta.isTouched || form.state.submissionAttempts > 0
                 )
                 return (
-                  <Field data-invalid={Boolean(err)}>
-                    <FieldLabel htmlFor="adj-delta">Perubahan jumlah</FieldLabel>
-                    <Input
-                      id="adj-delta"
-                      name="qtyDelta"
-                      type="number"
-                      autoComplete="off"
-                      placeholder="Contoh: 10 atau -3…"
-                      value={field.state.value}
-                      onChange={(e) =>
-                        field.handleChange(e.target.value === '' ? 0 : Number(e.target.value))
-                      }
-                      aria-invalid={Boolean(err)}
-                    />
-                    {err && <FieldError>{err}</FieldError>}
-                  </Field>
+                  <NumberStepperField
+                    id="adj-delta"
+                    name="qtyDelta"
+                    label="Perubahan jumlah"
+                    placeholder="Contoh: 10 atau -3…"
+                    error={err}
+                    value={field.state.value}
+                    onValueChange={(next) => field.handleChange(next ?? 0)}
+                  />
                 )
               }}
             </form.Field>

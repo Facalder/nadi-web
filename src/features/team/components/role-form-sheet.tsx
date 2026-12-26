@@ -82,12 +82,12 @@ function RolePermissionsGroups({
               return (
                 <FieldSet
                   key={group.id}
-                  className="rounded-xl border border-border bg-card p-3 gap-0"
+                  className="gap-0 rounded-xl border border-border bg-card p-3 inset-shadow-ui-surface"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <FieldLegend
                       variant="label"
-                      className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                      className="text-xs font-semibold text-muted-foreground"
                     >
                       {group.label}
                     </FieldLegend>
@@ -109,7 +109,7 @@ function RolePermissionsGroups({
                       </Button>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-1">
                     {group.permissions.map((perm) => (
                       <Label
                         key={perm}

@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { governancePolicyFormSchema } from '@/shared/ops-schemas'
@@ -12,7 +13,6 @@ import { resolveScanIntervalMinutes, splitScanIntervalMinutes } from '@/shared/s
 import type { GovernancePolicy, GovernancePolicyPayload } from '../types'
 import { PolicyScheduleFields } from './policy-schedule-fields'
 import { SettingsFormActions } from './settings-form-actions'
-import { SettingsTextField } from './settings-text-field'
 
 function toPolicyDefaults(policy: GovernancePolicy) {
   return {
@@ -98,7 +98,7 @@ function PolicyFieldsGrid({
   canGovern: boolean
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4">
       {LIMIT_FIELDS.map((config) => (
         <form.Field key={config.name} name={config.name}>
           {(field) => {
@@ -119,12 +119,12 @@ function PolicyFieldsGrid({
                 onValueChange={(next) => field.handleChange(next ?? 0)}
               />
             ) : (
-              <SettingsTextField
+              <NumberStepperField
                 {...shared}
-                type="number"
-                inputMode="numeric"
+                min={0}
+                max={100}
                 value={field.state.value}
-                onChange={(value) => field.handleChange(value === '' ? 0 : Number(value))}
+                onValueChange={(next) => field.handleChange(next ?? 0)}
               />
             )
           }}
@@ -174,7 +174,7 @@ function AutoRestockFields({
         hari. Dicatat di Belanja Stok dan bisa dibatalkan.
       </p>
       {enabled && (
-        <div className="grid grid-cols-1 gap-4 @lg/settings:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           {AUTO_RESTOCK_LIMITS.map((config) => (
             <form.Field key={config.name} name={config.name}>
               {(field) => (

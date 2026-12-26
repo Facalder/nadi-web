@@ -166,7 +166,6 @@ export function RegisterForm() {
           action: (
             <Button
               type="button"
-              size="sm"
               variant="outline"
               onClick={() => {
                 safeStorage.set(PENDING_VERIFY_EMAIL_KEY, trimmedEmail, 'session')

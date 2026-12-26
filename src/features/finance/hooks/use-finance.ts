@@ -5,6 +5,7 @@ import { toast } from '@/lib/toast'
 import type { CashflowSummaryPeriod } from '@/shared/enums'
 import { formatIdr } from '@/shared/format'
 import {
+  batchCashflow,
   closeShift,
   createCashflow,
   deleteCashflow,
@@ -60,16 +61,20 @@ export function useShiftsQuery(
   })
 }
 
-export function useTransactionsQuery(params: {
-  q?: string
-  status?: string
-  cursor?: string
-  limit?: number
-}) {
+export function useTransactionsQuery(
+  params: {
+    q?: string
+    status?: string
+    cursor?: string
+    limit?: number
+  },
+  enabled = true
+) {
   return useQuery({
     queryKey: financeQueryKeys.transactions(params),
     queryFn: ({ signal }) => fetchTransactions(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
     meta: SUPPRESS_TOAST
   })
 }
@@ -88,6 +93,12 @@ export function useFinanceMutations() {
       mutationFn: deleteCashflow,
       onSuccess: async () => {
         toast.success('Catatan uang dipindahkan ke Tempat Sampah.')
+        await queryClient.invalidateQueries({ queryKey: financeQueryKeys.all })
+      }
+    }),
+    batchCashflow: useMutation({
+      mutationFn: batchCashflow,
+      onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: financeQueryKeys.all })
       }
     }),

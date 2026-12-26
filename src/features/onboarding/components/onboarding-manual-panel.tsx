@@ -163,7 +163,7 @@ export function ManualQuickPanel({
         }}
         className="flex flex-col gap-3"
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_8.5rem_6rem]">
+        <div className="grid grid-cols-1 gap-3">
           <quick.form.Field name="name">
             {(field) => (
               <QuickNameField
@@ -213,7 +213,7 @@ export function ManualQuickPanel({
           </quick.form.Field>
           <div className="flex items-center gap-2">
             {quick.editingId && (
-              <Button type="button" variant="ghost" size="sm" onClick={quick.handleReset}>
+              <Button type="button" variant="ghost" onClick={quick.handleReset}>
                 Batal
               </Button>
             )}

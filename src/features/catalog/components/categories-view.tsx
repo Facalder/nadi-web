@@ -37,7 +37,7 @@ function MoveButton({
     <Button
       type="button"
       variant="ghost"
-      size="icon-sm"
+      size="icon"
       aria-label={`${direction === 'up' ? 'Naikkan' : 'Turunkan'} ${name}`}
       aria-disabled={disabled}
       onClick={() => {
@@ -178,13 +178,16 @@ export function CategoriesView() {
         <DataEmptyState
           title="Belum ada kategori"
           description="Kelompokkan menu, misalnya Kopi, Makanan, dan Camilan."
+          action={
+            canManage ? (
+              <Button type="button" variant="outline" onClick={() => openForm(null)}>
+                Tambah Kategori
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <Item
-          variant="outline"
-          render={<ol />}
-          className="overflow-hidden rounded-xl border border-border bg-card block gap-0 px-0 py-0"
-        >
+        <Item variant="outline" render={<ol />} className="block gap-0 overflow-hidden p-0">
           {items.map((item, index) => (
             <CategoryRow
               key={item.id}

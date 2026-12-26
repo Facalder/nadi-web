@@ -25,7 +25,7 @@ export function AccountWorkspacesSection() {
   return (
     <SettingsRow
       title="Daftar Toko"
-      description="Semua toko yang bisa kamu buka. Memilih toko lain mengganti toko aktif di seluruh dashboard."
+      description="Semua toko yang bisa kamu buka. Memilih toko lain mengganti toko aktif di seluruh halaman."
       actions={
         me.user.emailVerified && (
           <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
@@ -39,6 +39,14 @@ export function AccountWorkspacesSection() {
         <DataEmptyState
           title="Belum ada toko"
           description="Toko yang kamu buat atau yang menambahkanmu sebagai karyawan akan tampil di sini."
+          action={
+            me.user.emailVerified ? (
+              <Button type="button" onClick={() => setCreateOpen(true)}>
+                <PlusIcon aria-hidden="true" />
+                <span>Tambah Toko</span>
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
         <Card>

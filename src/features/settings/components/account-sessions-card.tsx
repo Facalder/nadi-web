@@ -84,7 +84,7 @@ export function AccountSessionsSection() {
         <Item
           variant="outline"
           render={<ul />}
-          className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card flex-nowrap items-stretch gap-0 px-0 py-0"
+          className="flex-col flex-nowrap items-stretch gap-0 divide-y divide-border p-0"
         >
           {items.map((sess) => {
             const isCurrent = sess.isCurrent

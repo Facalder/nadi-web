@@ -1,11 +1,13 @@
 'use client'
 
 import { TrashIcon } from '@phosphor-icons/react'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Item } from '@/components/ui/item'
 import {
   Select,
   SelectContent,
@@ -33,7 +35,7 @@ function OptionIngredientFields({
 }) {
   const material = materials.find((item) => item.id === row.ingredientId)
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3">
       <Field>
         <FieldLabel htmlFor={`${idPrefix}-ingredient`}>Bahan terpakai</FieldLabel>
         <Select
@@ -62,24 +64,15 @@ function OptionIngredientFields({
         </Select>
       </Field>
       {row.ingredientId && (
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-qty`}>
-            Jumlah{material ? ` (${material.unit})` : ''}
-          </FieldLabel>
-          <Input
-            id={`${idPrefix}-qty`}
-            name={`${idPrefix}-qty`}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            autoComplete="off"
-            placeholder="30…"
-            value={row.ingredientQty ?? ''}
-            onChange={(e) =>
-              onChange({ ingredientQty: e.target.value === '' ? null : Number(e.target.value) })
-            }
-          />
-        </Field>
+        <NumberStepperField
+          id={`${idPrefix}-qty`}
+          name={`${idPrefix}-qty`}
+          label={`Jumlah${material ? ` (${material.unit})` : ''}`}
+          min={1}
+          placeholder="30…"
+          value={row.ingredientQty}
+          onValueChange={(next) => onChange({ ingredientQty: next })}
+        />
       )}
     </div>
   )
@@ -100,8 +93,8 @@ export function OptionRowFields({
 }) {
   const idPrefix = `option-${index}`
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <Item variant="outline" render={<li />} className="flex-col items-stretch gap-3 p-3">
+      <div className="grid grid-cols-1 gap-3">
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-name`}>Nama pilihan</FieldLabel>
           <Input
@@ -142,13 +135,13 @@ export function OptionRowFields({
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={`Hapus pilihan ${row.name || index + 1}`}
           onClick={onRemove}
         >
           <TrashIcon aria-hidden="true" />
         </Button>
       </div>
-    </li>
+    </Item>
   )
 }

@@ -1,10 +1,10 @@
 'use client'
 
+import { NumberStepperInput } from '@/components/layout/number-stepper-field'
 import { Label } from '@/components/ui/label'
 import { TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -40,31 +40,28 @@ function RecipeRow({
   const inputId = `recipe-${item.ingredientId}`
   return (
     <li className="flex flex-col gap-1.5 border-b border-border px-3 py-2.5 last:border-b-0">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Label
           htmlFor={inputId}
           className="min-w-0 flex-1 text-sm font-medium break-words leading-snug"
         >
           {name}
         </Label>
-        <Input
+        <NumberStepperInput
           id={inputId}
           name={inputId}
-          type="number"
-          inputMode="numeric"
           min={1}
           step={1}
-          autoComplete="off"
           placeholder="150…"
-          value={item.qtyRequired || ''}
-          onChange={(e) => onQtyChange(Number(e.target.value))}
-          className="w-24 text-right"
+          value={item.qtyRequired || null}
+          onValueChange={(next) => onQtyChange(next ?? 0)}
+          className="w-40 shrink-0"
         />
-        <span className="w-10 text-sm text-muted-foreground">{material?.unit}</span>
+        <span className="shrink-0 text-sm text-muted-foreground">{material?.unit}</span>
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={`Hapus ${name} dari resep`}
           onClick={onRemove}
         >

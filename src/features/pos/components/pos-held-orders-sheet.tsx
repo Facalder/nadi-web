@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -32,7 +33,7 @@ function HeldOrderCard({
     <Item
       variant="outline"
       render={<li />}
-      className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 flex-nowrap items-stretch"
+      className="flex-col flex-nowrap items-stretch gap-2.5 p-3.5"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -93,14 +94,14 @@ export function PosHeldOrdersSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader className="border-b border-border">
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>Pesanan Tertahan ({orders.length})</SheetTitle>
           <SheetDescription>
             Tersimpan di perangkat ini. Lanjutkan pesanan kapan saja tanpa mengetik ulang.
           </SheetDescription>
         </SheetHeader>
-        <div className="flex flex-1 flex-col gap-3 p-5">
+        <SheetBody className="gap-3">
           {orders.length === 0 ? (
             <DataEmptyState
               title="Belum ada pesanan tertahan"
@@ -124,7 +125,7 @@ export function PosHeldOrdersSheet({
               ))}
             </ul>
           )}
-        </div>
+        </SheetBody>
         <ConfirmActionDialog
           open={confirmingDelete}
           onOpenChange={setConfirmingDelete}

@@ -1,5 +1,6 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
+import type { BatchActionResult, CustomerBatchActionInput } from '@/shared/batch-schemas'
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type { CustomerItem, CustomerSavePayload } from '../types'
@@ -7,7 +8,7 @@ import type { CustomerItem, CustomerSavePayload } from '../types'
 const BASE = API_ROUTES.CUSTOMERS
 
 export async function fetchCustomers(
-  params: { q?: string; segmentTag?: string; cursor?: string; limit?: number },
+  params: { q?: string; segmentTag?: string; archived?: boolean; cursor?: string; limit?: number },
   signal?: AbortSignal
 ): Promise<CursorPage<CustomerItem>> {
   const response = await apiClient.get<ApiResponse<CursorPage<CustomerItem>>>(BASE, {
@@ -32,4 +33,11 @@ export async function updateCustomer(
 
 export async function deleteCustomer(id: string): Promise<void> {
   await apiClient.delete(`${BASE}/${id}`)
+}
+
+export async function batchCustomers(
+  payload: CustomerBatchActionInput
+): Promise<BatchActionResult> {
+  const response = await apiClient.post<ApiResponse<BatchActionResult>>(`${BASE}/batch`, payload)
+  return unwrapApiResponse(response)
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { Item } from '@/components/ui/item'
 import { useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
@@ -99,13 +100,16 @@ export function OptionGroupsView() {
         <DataEmptyState
           title="Belum ada pilihan menu"
           description="Buat grup seperti Ukuran atau Topping, lalu pasang ke menu lewat formulir di Menu & Stok."
+          action={
+            canManage ? (
+              <Button type="button" variant="outline" onClick={() => openForm(null)}>
+                Tambah Pilihan
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <Item
-          variant="outline"
-          render={<ul />}
-          className="overflow-hidden rounded-xl border border-border bg-card block gap-0 px-0 py-0"
-        >
+        <Item variant="outline" render={<ul />} className="block gap-0 overflow-hidden p-0">
           {query.data.map((item) => (
             <OptionGroupRow
               key={item.id}

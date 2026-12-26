@@ -4,6 +4,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from '@/lib/toast'
 import {
   adjustProductStock,
+  batchProducts,
+  batchPromos,
+  batchSuppliers,
   createProduct,
   createPromo,
   createPurchaseOrder,
@@ -41,37 +44,47 @@ export function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>
     queryClient.invalidateQueries({ queryKey: catalogQueryKeys.all }),
     queryClient.invalidateQueries({ queryKey: ['pos'] }),
     queryClient.invalidateQueries({ queryKey: ['finance'] }),
-    queryClient.invalidateQueries({ queryKey: ['overview'] })
+    queryClient.invalidateQueries({ queryKey: ['overview'] }),
+    queryClient.invalidateQueries({ queryKey: ['planning'] })
   ])
 }
 
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
 
-export function useProductsQuery(params: {
-  q?: string
-  category?: string
-  itemType?: string
-  cursor?: string
-  limit?: number
-}) {
+export function useProductsQuery(
+  params: {
+    q?: string
+    category?: string
+    itemType?: string
+    archived?: boolean
+    cursor?: string
+    limit?: number
+  },
+  enabled = true
+) {
   return useQuery({
     queryKey: catalogQueryKeys.products(params),
     queryFn: ({ signal }) => fetchProducts(params, signal),
+    enabled,
     placeholderData: keepPreviousData,
     meta: SUPPRESS_TOAST
   })
 }
 
-export function useSuppliersQuery(params: { q?: string; cursor?: string; limit?: number }) {
+export function useSuppliersQuery(
+  params: { q?: string; archived?: boolean; cursor?: string; limit?: number },
+  enabled = true
+) {
   return useQuery({
     queryKey: catalogQueryKeys.suppliers(params),
     queryFn: ({ signal }) => fetchSuppliers(params, signal),
+    enabled,
     placeholderData: keepPreviousData,
     meta: SUPPRESS_TOAST
   })
 }
 
-export function usePromosQuery(params: { cursor?: string; limit?: number }) {
+export function usePromosQuery(params: { archived?: boolean; cursor?: string; limit?: number }) {
   return useQuery({
     queryKey: catalogQueryKeys.promos(params),
     queryFn: ({ signal }) => fetchPromos(params, signal),
@@ -191,6 +204,30 @@ export function useCatalogMutations() {
       mutationFn: deletePurchaseOrder,
       onSuccess: async () => {
         toast.success('Belanja stok dipindahkan ke Tempat Sampah.')
+        await invalidateCatalog(queryClient)
+      }
+    })
+  }
+}
+
+export function useCatalogBatchMutations() {
+  const queryClient = useQueryClient()
+  return {
+    batchProducts: useMutation({
+      mutationFn: batchProducts,
+      onSuccess: async () => {
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    batchSuppliers: useMutation({
+      mutationFn: batchSuppliers,
+      onSuccess: async () => {
+        await invalidateCatalog(queryClient)
+      }
+    }),
+    batchPromos: useMutation({
+      mutationFn: batchPromos,
+      onSuccess: async () => {
         await invalidateCatalog(queryClient)
       }
     })

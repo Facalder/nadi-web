@@ -1,5 +1,11 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
+import type {
+  BatchActionResult,
+  ProductBatchActionInput,
+  PromoBatchActionInput,
+  SupplierBatchActionInput
+} from '@/shared/batch-schemas'
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type {
@@ -21,6 +27,7 @@ export async function fetchProducts(
     category?: string
     itemType?: string
     activeOnly?: boolean
+    archived?: boolean
     cursor?: string
     limit?: number
   },
@@ -71,6 +78,14 @@ export async function deleteProduct(id: string): Promise<void> {
   await apiClient.delete(`${BASE}/products/${id}`)
 }
 
+export async function batchProducts(payload: ProductBatchActionInput): Promise<BatchActionResult> {
+  const response = await apiClient.post<ApiResponse<BatchActionResult>>(
+    `${BASE}/products/batch`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
 export async function seedStarterProducts(): Promise<{
   insertedCount: number
   skippedCount: number
@@ -82,7 +97,7 @@ export async function seedStarterProducts(): Promise<{
 }
 
 export async function fetchSuppliers(
-  params: { q?: string; cursor?: string; limit?: number },
+  params: { q?: string; archived?: boolean; cursor?: string; limit?: number },
   signal?: AbortSignal
 ): Promise<CursorPage<SupplierItem>> {
   const response = await apiClient.get<ApiResponse<CursorPage<SupplierItem>>>(`${BASE}/suppliers`, {
@@ -112,8 +127,18 @@ export async function deleteSupplier(id: string): Promise<void> {
   await apiClient.delete(`${BASE}/suppliers/${id}`)
 }
 
+export async function batchSuppliers(
+  payload: SupplierBatchActionInput
+): Promise<BatchActionResult> {
+  const response = await apiClient.post<ApiResponse<BatchActionResult>>(
+    `${BASE}/suppliers/batch`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
 export async function fetchPromos(
-  params: { cursor?: string; limit?: number },
+  params: { archived?: boolean; cursor?: string; limit?: number },
   signal?: AbortSignal
 ): Promise<CursorPage<PromoItem>> {
   const response = await apiClient.get<ApiResponse<CursorPage<PromoItem>>>(`${BASE}/promos`, {
@@ -135,6 +160,14 @@ export async function updatePromo(id: string, payload: PromoSavePayload): Promis
 
 export async function deletePromo(id: string): Promise<void> {
   await apiClient.delete(`${BASE}/promos/${id}`)
+}
+
+export async function batchPromos(payload: PromoBatchActionInput): Promise<BatchActionResult> {
+  const response = await apiClient.post<ApiResponse<BatchActionResult>>(
+    `${BASE}/promos/batch`,
+    payload
+  )
+  return unwrapApiResponse(response)
 }
 
 export async function fetchPurchaseOrders(

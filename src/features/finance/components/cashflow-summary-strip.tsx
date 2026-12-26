@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Panel } from '@/components/ui/panel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { CashflowSummaryPeriod } from '@/shared/enums'
@@ -15,7 +15,7 @@ const PERIOD_OPTIONS: ReadonlyArray<{ value: CashflowSummaryPeriod; label: strin
   { value: 'all', label: 'Semua' }
 ]
 
-function SummaryCard({
+function SummaryCell({
   label,
   value,
   hint,
@@ -35,19 +35,15 @@ function SummaryCard({
         ? 'text-destructive'
         : 'text-foreground'
   return (
-    <Card className="py-4">
-      <CardContent className="flex flex-col gap-1 px-4">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        {loading ? (
-          <Skeleton className="h-7 w-32 rounded-md" />
-        ) : (
-          <span className={`type-numeric text-xl font-semibold tracking-tight ${valueTone}`}>
-            {value}
-          </span>
-        )}
-        <span className="text-xs text-muted-foreground">{hint}</span>
-      </CardContent>
-    </Card>
+    <div className="flex min-w-0 flex-col gap-1 bg-card p-5">
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      {loading ? (
+        <Skeleton className="h-7 w-32 rounded-md" />
+      ) : (
+        <span className={`type-heading type-numeric ${valueTone}`}>{value}</span>
+      )}
+      <span className="text-sm text-muted-foreground">{hint}</span>
+    </div>
   )
 }
 
@@ -82,34 +78,12 @@ export function CashflowSummaryStrip() {
           ))}
         </ToggleGroup>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard
-          label="Penjualan Kasir"
-          value={formatIdr(data?.posSalesTotalIdr ?? 0)}
-          hint={
-            data
-              ? `Tunai ${formatIdr(data.posSalesCashIdr)} · Non-tunai ${formatIdr(data.posSalesNonCashIdr)}`
-              : 'Otomatis dari transaksi kasir'
-          }
-          loading={loading}
-        />
-        <SummaryCard
-          label="Pemasukan Lain"
-          value={formatIdr(data?.otherIncomeIdr ?? 0)}
-          hint="Di luar transaksi penjualan kasir"
-          loading={loading}
-        />
-        <SummaryCard
-          label="Total Pengeluaran"
-          value={formatIdr(data?.expenseIdr ?? 0)}
-          hint={
-            data && data.poExpenseIdr > 0
-              ? `Termasuk belanja stok ${formatIdr(data.poExpenseIdr)}`
-              : 'Belanja stok, operasional, dan gaji'
-          }
-          loading={loading}
-        />
-        <SummaryCard
+      <Panel
+        variant="muted"
+        aria-label="Ringkasan arus kas"
+        className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <SummaryCell
           label="Arus Kas Bersih"
           value={netLabel}
           hint={
@@ -120,7 +94,33 @@ export function CashflowSummaryStrip() {
           tone={net > 0 ? 'positive' : net < 0 ? 'negative' : 'default'}
           loading={loading}
         />
-      </div>
+        <SummaryCell
+          label="Penjualan Kasir"
+          value={formatIdr(data?.posSalesTotalIdr ?? 0)}
+          hint={
+            data
+              ? `Tunai ${formatIdr(data.posSalesCashIdr)} · Non-tunai ${formatIdr(data.posSalesNonCashIdr)}`
+              : 'Otomatis dari transaksi kasir'
+          }
+          loading={loading}
+        />
+        <SummaryCell
+          label="Pemasukan Lain"
+          value={formatIdr(data?.otherIncomeIdr ?? 0)}
+          hint="Di luar transaksi penjualan kasir"
+          loading={loading}
+        />
+        <SummaryCell
+          label="Total Pengeluaran"
+          value={formatIdr(data?.expenseIdr ?? 0)}
+          hint={
+            data && data.poExpenseIdr > 0
+              ? `Termasuk belanja stok ${formatIdr(data.poExpenseIdr)}`
+              : 'Belanja stok, operasional, dan gaji'
+          }
+          loading={loading}
+        />
+      </Panel>
     </div>
   )
 }
