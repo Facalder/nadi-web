@@ -19,7 +19,7 @@ export function requireDb(bindings: RuntimeBindings): AppDatabase {
 
 export function requireActiveWorkspace(actor: AuthActor): WorkspaceAccessContext {
   if (!actor.workspace) {
-    throw new ForbiddenError('Workspace aktif tidak ditemukan', 'WORKSPACE_REQUIRED')
+    throw new ForbiddenError('Toko aktif tidak ditemukan', 'WORKSPACE_REQUIRED')
   }
   return actor.workspace
 }

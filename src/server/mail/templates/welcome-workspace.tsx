@@ -32,7 +32,7 @@ export function WelcomeWorkspaceEmail({
 }: WelcomeWorkspaceEmailProps) {
   const displayName = ownerName.trim() || 'Pemilik Usaha'
   const productSummary =
-    initialProductCount > 0 ? `${initialProductCount} barang siap jual` : 'Belum ada barang awal'
+    initialProductCount > 0 ? `${initialProductCount} menu siap jual` : 'Belum ada menu awal'
 
   return (
     <EmailLayout

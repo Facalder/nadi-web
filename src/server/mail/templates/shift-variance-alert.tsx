@@ -71,7 +71,7 @@ export function ShiftVarianceAlertEmail({
         title={isShort ? 'Kas fisik lebih kecil dari sistem' : 'Kas fisik lebih besar dari sistem'}
       >
         {notes ||
-          'Periksa kembali catatan pengeluaran tunai kecil dan transaksi void pada shift ini.'}
+          'Periksa kembali catatan pengeluaran tunai kecil dan transaksi yang dibatalkan pada shift ini.'}
       </EmailCallout>
       <EmailButton href={shiftUrl}>Tinjau detail shift</EmailButton>
     </EmailLayout>

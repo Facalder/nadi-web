@@ -26,7 +26,7 @@ async function ensureAuthenticatedActor(
   }
   if (actor.mustChangePassword && !allowMustChangePassword) {
     throw new ForbiddenError(
-      'Anda wajib mengganti password sementara sebelum mengakses fitur ini',
+      'Kamu wajib mengganti kata sandi sementara sebelum mengakses fitur ini',
       'PASSWORD_CHANGE_REQUIRED'
     )
   }
@@ -36,7 +36,7 @@ async function ensureAuthenticatedActor(
 function assertActiveWorkspace(actor: AuthActor) {
   if (!actor.workspace) {
     throw new ForbiddenError(
-      'Toko aktif belum dipilih atau akses Anda telah dicabut',
+      'Toko aktif belum dipilih atau aksesmu telah dicabut',
       'WORKSPACE_REQUIRED'
     )
   }
@@ -71,7 +71,7 @@ export function requireVerifiedEmail(): MiddlewareHandler<AppEnv> {
     const actor = await ensureAuthenticatedActor(c)
     if (!actor.emailVerified) {
       throw new ForbiddenError(
-        'Aktifkan email Anda terlebih dahulu sebelum melakukan tindakan ini',
+        'Aktifkan emailmu terlebih dahulu sebelum melakukan tindakan ini',
         'EMAIL_VERIFICATION_REQUIRED'
       )
     }
@@ -102,7 +102,7 @@ export function requireWorkspacePermission(permission: Permission): MiddlewareHa
     const actor = await ensureAuthenticatedActor(c)
     const workspace = assertActiveWorkspace(actor)
     if (!hasPermission(workspace.effectivePermissions, permission)) {
-      throw new ForbiddenError('Anda tidak memiliki izin untuk melakukan tindakan ini')
+      throw new ForbiddenError('Kamu tidak memiliki izin untuk melakukan tindakan ini')
     }
     await next()
   }

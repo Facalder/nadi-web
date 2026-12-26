@@ -165,7 +165,7 @@ export async function buildLowStockAlertEmail(
   const brand = resolveEmailBrandUrls(appUrl)
   return renderEmailMessage({
     to,
-    subject: `${rest.items.length} produk di ${rest.workspaceName} perlu restock`,
+    subject: `${rest.items.length} bahan/menu di ${rest.workspaceName} perlu dibeli ulang`,
     element: createElement(LowStockAlertEmail, { ...rest, ...brand })
   })
 }
@@ -182,7 +182,7 @@ export async function buildPurchaseOrderEmail(
   }
   return renderEmailMessage({
     to,
-    subject: `PO ${rest.poNumber} ${labelByStatus[rest.status]} (${rest.workspaceName})`,
+    subject: `Belanja Stok ${rest.poNumber} ${labelByStatus[rest.status]} (${rest.workspaceName})`,
     element: createElement(PurchaseOrderEmail, { ...rest, ...brand })
   })
 }

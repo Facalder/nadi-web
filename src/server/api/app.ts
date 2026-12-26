@@ -14,11 +14,13 @@ import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAdminController } from '@/server/modules/admin/admin.controller'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
+import { createChatController } from '@/server/modules/chat/chat.controller'
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
 import { createDashboardController } from '@/server/modules/dashboard/dashboard.controller'
 import { createForecastController } from '@/server/modules/forecast/forecast.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
+import { createCronController } from '@/server/modules/hitl/hitl-cron.controller'
 import { createHitlController } from '@/server/modules/hitl/hitl.controller'
 import { createImportsController } from '@/server/modules/imports/imports.controller'
 import { createMediaController } from '@/server/modules/media/media.controller'
@@ -49,7 +51,7 @@ export function createApiApp() {
   const jsonBodyLimit = bodyLimit({
     maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
     onError: () => {
-      throw new BadRequestError('Ukuran payload melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
+      throw new BadRequestError('Ukuran data melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
     }
   })
   app.use('*', async (c, next) => {
@@ -97,7 +99,9 @@ export function createApiApp() {
     .route(API_ROUTES.IMPORTS, createImportsController())
     .route(API_ROUTES.FORECAST, createForecastController())
     .route(API_ROUTES.HITL, createHitlController())
+    .route(API_ROUTES.CHAT, createChatController())
     .route(API_ROUTES.ADMIN, createAdminController())
+    .route(API_ROUTES.INTERNAL, createCronController())
 }
 
 const app = createApiApp()

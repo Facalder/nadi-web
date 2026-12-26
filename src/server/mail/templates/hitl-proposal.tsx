@@ -79,7 +79,7 @@ HitlProposalEmail.PreviewProps = {
   recipientName: 'Raka Pratama',
   workspaceName: 'Kopi Nadi Pusat',
   proposalTitle: 'Restock Biji Kopi Arabika Gayo sebanyak 10 kg',
-  actionTypeLabel: 'Penerbitan PO',
+  actionTypeLabel: 'Belanja Stok',
   riskTier: 2,
   rationaleSummary:
     'Stok saat ini (0 kg) berada di bawah batas minimum (5 kg) dengan pemasok aktif tersedia.',

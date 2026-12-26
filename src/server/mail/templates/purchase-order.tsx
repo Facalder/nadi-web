@@ -37,22 +37,22 @@ const PO_COPY: Record<
   { title: string; statusLabel: string; tone: 'info' | 'success' | 'destructive'; intro: string }
 > = {
   issued: {
-    title: 'Pesanan pembelian diterbitkan',
-    statusLabel: 'Diterbitkan',
+    title: 'Belanja stok dikirim ke pemasok',
+    statusLabel: 'Dikirim',
     tone: 'info',
-    intro: 'Pesanan pembelian berikut telah resmi diterbitkan dan menunggu pengiriman pemasok.'
+    intro: 'Catatan belanja stok berikut sudah dikirim dan menunggu kiriman dari pemasok.'
   },
   received: {
-    title: 'Barang pesanan telah diterima',
+    title: 'Stok belanja telah diterima',
     statusLabel: 'Diterima',
     tone: 'success',
-    intro: 'Seluruh item pesanan pembelian berikut sudah dicatat masuk ke stok katalog toko.'
+    intro: 'Seluruh isi belanja stok berikut sudah dicatat masuk ke stok toko.'
   },
   cancelled: {
-    title: 'Pesanan pembelian dibatalkan',
+    title: 'Belanja stok dibatalkan',
     statusLabel: 'Dibatalkan',
     tone: 'destructive',
-    intro: 'Pesanan pembelian berikut telah dibatalkan dan tidak akan memengaruhi stok toko.'
+    intro: 'Catatan belanja stok berikut telah dibatalkan dan tidak memengaruhi stok toko.'
   }
 }
 
@@ -73,11 +73,11 @@ export function PurchaseOrderEmail({
   const displayName = recipientName.trim() || 'Mitra Nadi'
   const copy = PO_COPY[status]
   const details = [
-    { label: 'Nomor PO', value: poNumber, mono: true },
+    { label: 'Nomor belanja', value: poNumber, mono: true },
     { label: 'Pemasok', value: supplierName },
     { label: 'Status', value: copy.statusLabel },
     ...(expectedAt ? [{ label: 'Perkiraan tiba', value: formatEmailDateTime(expectedAt) }] : []),
-    { label: 'Total pesanan', value: formatIdr(totalIdr), mono: true }
+    { label: 'Total belanja', value: formatIdr(totalIdr), mono: true }
   ]
   const rows = items
     .slice(0, 12)
@@ -100,20 +100,20 @@ export function PurchaseOrderEmail({
       <EmailParagraph>{copy.intro}</EmailParagraph>
       <EmailKeyValuePanel items={details} />
       <EmailDataTable
-        caption={`Rincian barang untuk ${poNumber}`}
+        caption={`Rincian bahan untuk ${poNumber}`}
         columns={[
-          { header: 'Barang', align: 'left' },
+          { header: 'Bahan / Menu', align: 'left' },
           { header: 'Jumlah', align: 'right', mono: true },
           { header: 'Subtotal', align: 'right', mono: true }
         ]}
         rows={rows}
       />
       {notes ? (
-        <EmailCallout tone={copy.tone} title="Catatan pesanan">
+        <EmailCallout tone={copy.tone} title="Catatan belanja">
           {notes}
         </EmailCallout>
       ) : null}
-      <EmailButton href={actionUrl}>Buka rincian PO</EmailButton>
+      <EmailButton href={actionUrl}>Buka rincian belanja stok</EmailButton>
     </EmailLayout>
   )
 }
