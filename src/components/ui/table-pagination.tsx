@@ -144,7 +144,7 @@ function TablePagination({
             <SelectTrigger
               size="sm"
               aria-label="Jumlah baris per halaman"
-              className="h-8 min-w-16 rounded-lg border-border px-2.5"
+              className="h-9 min-w-16 rounded-lg border-border px-2.5"
             >
               <SelectValue />
             </SelectTrigger>
