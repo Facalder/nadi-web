@@ -70,7 +70,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-action"
       className={cn(
-        'col-span-full flex items-center justify-end gap-2 border-t border-border/60 bg-background/65 px-4 py-2.5 group-data-[variant=destructive]/alert:border-destructive/15 group-data-[variant=info]/alert:border-primary/15 group-data-[variant=success]/alert:border-emerald-500/20 group-data-[variant=warning]/alert:border-amber-500/20 dark:bg-black/15',
+        'col-span-full flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-background/65 px-4 py-2.5 group-data-[variant=destructive]/alert:border-destructive/15 group-data-[variant=info]/alert:border-primary/15 group-data-[variant=success]/alert:border-emerald-500/20 group-data-[variant=warning]/alert:border-amber-500/20 dark:bg-black/15',
         className
       )}
       {...props}
