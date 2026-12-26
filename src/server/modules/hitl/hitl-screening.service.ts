@@ -135,7 +135,8 @@ async function runScreening(
   const findings = buildStoreFindings({
     products: (products?.rows ?? []).map((row) => ({
       ...row,
-      unitsSold30d: row.itemType === 'raw_material' ? 1 : (products?.sales.get(row.id) ?? 0),
+      unitsSold30d: products?.sales.get(row.id) ?? 0,
+      isIngredient: row.itemType === 'raw_material',
       ageDays: Math.floor((now.getTime() - row.createdAt.getTime()) / DAY_MS)
     })),
     expense7dIdr: can('cashflow:read') ? money.expense7dIdr : 0,

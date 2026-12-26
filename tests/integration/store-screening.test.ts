@@ -42,6 +42,26 @@ describe('Pemeriksaan toko', () => {
     ).toHaveLength(1)
   })
 
+  it('tidak menilai harga jual bahan baku', async () => {
+    const { owner } = await createStore('Kedai Bahan')
+    await owner('POST', '/catalog/products', {
+      sku: 'BAHAN-01',
+      name: 'Biji Kopi',
+      category: 'Bahan',
+      itemType: 'raw_material',
+      unit: 'gram',
+      sellPriceIdr: 0,
+      costPriceIdr: 220,
+      stockQty: 500,
+      minStockThreshold: 100,
+      requiresKitchen: false
+    })
+
+    const screening = await owner<ScreeningDto>('GET', '/hitl/screening')
+
+    expect(screening.data.findings).toEqual([])
+  })
+
   it('menolak temuan yang tidak ada', async () => {
     const { owner } = await createStore('Kedai Kosong')
 

@@ -24,6 +24,7 @@ export type ScreeningProduct = {
   minStockThreshold: number
   catalogVersion: number
   unitsSold30d: number
+  isIngredient: boolean
   ageDays: number
 }
 
@@ -68,7 +69,8 @@ const roundPrice = (value: number) => Math.floor(value / 500) * 500
 
 function marginFinding(product: ScreeningProduct): Finding[] {
   const { costPriceIdr, sellPriceIdr } = product
-  if (costPriceIdr <= 0 || sellPriceIdr >= costPriceIdr * THIN_MARGIN) return []
+  if (product.isIngredient || costPriceIdr <= 0) return []
+  if (sellPriceIdr >= costPriceIdr * THIN_MARGIN) return []
   const below = sellPriceIdr < costPriceIdr
   const detail = `Harga jual ${formatIdr(sellPriceIdr)}, modal ${formatIdr(costPriceIdr)}.`
   const target = roundPrice(Math.min(costPriceIdr * TARGET_MARKUP, sellPriceIdr * 1.2))
@@ -89,7 +91,13 @@ function marginFinding(product: ScreeningProduct): Finding[] {
 }
 
 function slowFinding(product: ScreeningProduct): Finding[] {
-  if (product.unitsSold30d > 0 || product.stockQty <= 0 || product.ageDays < 30) return []
+  if (
+    product.isIngredient ||
+    product.unitsSold30d > 0 ||
+    product.stockQty <= 0 ||
+    product.ageDays < 30
+  )
+    return []
   if (product.sellPriceIdr <= 0) return []
   const detail = `Tidak terjual dalam 30 hari, sisa stok ${formatNumberId(product.stockQty)}.`
   const draft = priceDraft(product, roundPrice(product.sellPriceIdr * SLOW_DISCOUNT), detail)
