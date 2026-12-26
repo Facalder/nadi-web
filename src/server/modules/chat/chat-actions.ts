@@ -3,10 +3,12 @@ import { withTimeout } from '@/server/api/async-handler'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import { generateLlmText } from '@/server/llm/gateway'
-import type { LlmGenerateTextInput } from '@/server/llm/types'
+import type { LlmGenerateTextInput, LlmWebSearchResult } from '@/server/llm/types'
 import { searchWebGrounding } from '@/server/llm/web-search'
 import { getLogger } from '@/server/logging/logger'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
+import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { findSupplierLeads } from '@/server/modules/catalog/catalog-discovery.service'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import { buildChatActionArtifacts } from './chat-artifacts'
 import { buildDeterministicChatReply, type ChatStoreContext } from './chat-context'
@@ -106,7 +108,8 @@ export async function resolveAssistantReply(
   bindings: RuntimeBindings,
   deps?: ChatServiceDeps,
   recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> = [],
-  attachments: readonly ChatAttachmentInput[] = []
+  attachments: readonly ChatAttachmentInput[] = [],
+  localSources: readonly LlmWebSearchResult[] = []
 ): Promise<{
   reply: string
   followups: string[]
@@ -128,12 +131,13 @@ export async function resolveAssistantReply(
 
   if (llmFn) {
     try {
-      const webResults = wantsWebSearch
+      const searched = wantsWebSearch
         ? await searchFn(
             `${redactFreeTextPii(cleanMessage)} ${ctx.businessLabel} Indonesia`,
             envRecord
           )
         : []
+      const webResults = [...localSources, ...searched]
       const prompt = buildChatLlmPrompt({
         roleName,
         ctx,
@@ -152,7 +156,7 @@ export async function resolveAssistantReply(
           system: CHAT_SYSTEM_PROMPT,
           prompt,
           maxOutputTokens: CHAT_OUTPUT_TOKENS,
-          enableWebSearch: wantsWebSearch && webResults.length === 0,
+          enableWebSearch: wantsWebSearch && searched.length === 0,
           ...(images.length > 0 ? { images } : {})
         },
         envRecord,
@@ -195,4 +199,36 @@ export async function resolveAssistantReply(
         : { title: 'Layanan AI sedang sibuk, coba kirim ulang sebentar lagi', status: 'error' }
     ]
   }
+}
+
+export async function askWithLocalData(
+  actor: AuthActor,
+  roleName: string,
+  ctx: ChatStoreContext,
+  bindings: RuntimeBindings,
+  turn: {
+    cleanMessage: string
+    recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>
+    attachments: readonly ChatAttachmentInput[]
+  },
+  deps?: ChatServiceDeps
+) {
+  const leads = await findSupplierLeads(
+    actor,
+    turn.cleanMessage,
+    ctx.products,
+    bindings,
+    deps?.discovery
+  )
+  const resolved = await resolveAssistantReply(
+    turn.cleanMessage,
+    roleName,
+    ctx,
+    bindings,
+    deps,
+    turn.recentConversation,
+    turn.attachments,
+    leads.sources
+  )
+  return { resolved, leadNote: leads.note }
 }

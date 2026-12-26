@@ -1,4 +1,5 @@
 import 'server-only'
+import type { DiscoveryDeps } from '@/server/modules/catalog/catalog-discovery.service'
 import type {
   LlmGenerateTextInput,
   LlmGenerateTextOutput,
@@ -103,4 +104,5 @@ export type ChatServiceDeps = {
     query: string,
     envOverrides?: Record<string, unknown>
   ) => Promise<LlmWebSearchResult[]>
+  discovery?: DiscoveryDeps
 }

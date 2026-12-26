@@ -3,7 +3,7 @@ import { ConflictError, NotFoundError } from '@/server/api/errors'
 import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
+import { buildChatActionArtifacts, askWithLocalData } from './chat-actions'
 import { loadChatStoreContext } from './chat-context'
 import {
   findOwnedChatThread,
@@ -201,14 +201,13 @@ export async function sendChatMessage(
       ? `${cleanMessage}\n\n[Lampiran: ${attachments.map((item) => item.name).join(', ')}]`
       : cleanMessage
   const traces: ChatTraceStep[] = [{ title: `Memeriksa data ${ctx.workspaceName}`, status: 'done' }]
-  const resolved = await resolveAssistantReply(
-    cleanMessage,
+  const { resolved, leadNote } = await askWithLocalData(
+    actor,
     workspace.roleName,
     ctx,
     bindings,
-    deps,
-    recentConversation,
-    attachments
+    { cleanMessage, recentConversation, attachments },
+    deps
   )
   traces.push(...resolved.traces)
   const artifacts = buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
@@ -229,7 +228,7 @@ export async function sendChatMessage(
       status: 'done'
     })
   }
-  const finalReply = [resolved.reply, resolved.actionNote, artifacts.extraNote]
+  const finalReply = [resolved.reply, resolved.actionNote, leadNote, artifacts.extraNote]
     .filter(Boolean)
     .join('\n\n')
 
