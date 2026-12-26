@@ -7,10 +7,13 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { workspaceAiPolicies } from '@/server/db/schema'
 import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import {
+  hasPendingProposalsForRun,
+  markEntityNotificationsReadSafe
+} from '@/server/modules/notifications/notification-read-sync'
 import { mapProposalDto, parseJsonObjectSafe } from './hitl-analyzer'
 import { buildProposalExecutionPlan } from './hitl-execution-builders'
-import { updateProposalStatusBatch } from './hitl-mutations'
+import { buildProposalStatusGuard, updateProposalStatusBatch } from './hitl-mutations'
 import { resolveActorApprovalLimits } from './hitl-pii-redactor'
 import { findProposalById, findProposalByIdempotency } from './hitl-queries'
 import type { DecideProposalInput, ProposalDto } from './hitl.types'
@@ -18,72 +21,20 @@ import type { DecideProposalInput, ProposalDto } from './hitl.types'
 type ProposalRow = NonNullable<Awaited<ReturnType<typeof findProposalById>>>
 type PolicyRow = typeof workspaceAiPolicies.$inferSelect
 
-export async function promoteDraftProposal(
-  actor: AuthActor,
-  proposalId: string,
-  bindings: RuntimeBindings,
-  requestId?: string
-): Promise<ProposalDto> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const existing = await findProposalById(db, workspace.workspaceId, proposalId)
-  if (!existing) {
-    throw new NotFoundError('Proposal tidak ditemukan')
+async function runOnPendingProposal(
+  db: AppDatabase,
+  existing: ProposalRow,
+  write: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await write()
+  } catch (error) {
+    const current = await findProposalById(db, existing.workspaceId, existing.id)
+    if (current && current.status !== 'pending_approval') {
+      throw new ConflictError('Saran ini sudah diputuskan', 'PROPOSAL_ALREADY_DECIDED')
+    }
+    throw error
   }
-  if (existing.status !== 'draft') {
-    throw new ConflictError(
-      'Hanya proposal berstatus draft yang dapat diajukan ke antrean persetujuan'
-    )
-  }
-  const now = new Date()
-  const expiresAt = new Date(now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
-  await updateProposalStatusBatch(db, {
-    workspaceId: workspace.workspaceId,
-    proposalId,
-    nextStatus: 'pending_approval',
-    action: 'ai_proposal.promoted',
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    expiresAt,
-    requestId,
-    now
-  })
-  await bumpModuleCache('hitl', bindings)
-  const updated = await findProposalById(db, workspace.workspaceId, proposalId)
-  return mapProposalDto(updated ?? existing)
-}
-
-export async function dismissDraftProposal(
-  actor: AuthActor,
-  proposalId: string,
-  bindings: RuntimeBindings,
-  decisionNote?: string,
-  requestId?: string
-): Promise<ProposalDto> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const existing = await findProposalById(db, workspace.workspaceId, proposalId)
-  if (!existing) {
-    throw new NotFoundError('Proposal tidak ditemukan')
-  }
-  if (existing.status !== 'draft') {
-    throw new ConflictError('Hanya proposal berstatus draft yang dapat diabaikan')
-  }
-  const now = new Date()
-  await updateProposalStatusBatch(db, {
-    workspaceId: workspace.workspaceId,
-    proposalId,
-    nextStatus: 'dismissed',
-    action: 'ai_proposal.dismissed',
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    decisionNote,
-    requestId,
-    now
-  })
-  await bumpModuleCache('hitl', bindings)
-  const updated = await findProposalById(db, workspace.workspaceId, proposalId)
-  return mapProposalDto(updated ?? existing)
 }
 
 async function expireIfPastDeadline(
@@ -98,22 +49,21 @@ async function expireIfPastDeadline(
   if (!existing.expiresAt || existing.expiresAt.getTime() > now.getTime()) {
     return
   }
-  await updateProposalStatusBatch(db, {
-    workspaceId: existing.workspaceId,
-    proposalId: existing.id,
-    nextStatus: 'expired',
-    action: 'ai_proposal.expired',
-    actorId,
-    actorRole,
-    decisionNote: 'Masa tunggu persetujuan telah kedaluwarsa',
-    requestId,
-    now
-  })
-  await bumpModuleCache('hitl', bindings)
-  throw new ConflictError(
-    'Proposal sudah kedaluwarsa dan tidak dapat dieksekusi',
-    'PROPOSAL_EXPIRED'
+  await runOnPendingProposal(db, existing, () =>
+    updateProposalStatusBatch(db, {
+      workspaceId: existing.workspaceId,
+      proposalId: existing.id,
+      nextStatus: 'expired',
+      action: 'ai_proposal.expired',
+      actorId,
+      actorRole,
+      decisionNote: 'Masa tunggu persetujuan telah kedaluwarsa',
+      requestId,
+      now
+    })
   )
+  await bumpModuleCache('hitl', bindings)
+  throw new ConflictError('Saran sudah kedaluwarsa dan tidak dapat dijalankan', 'PROPOSAL_EXPIRED')
 }
 
 async function executeApprovedProposalPlan(
@@ -129,7 +79,7 @@ async function executeApprovedProposalPlan(
 ): Promise<ProposalDto> {
   const proposedPayload = parseJsonObjectSafe(existing.proposedPayloadJson)
   if (!proposedPayload) {
-    throw new BadRequestError('Payload proposal tidak valid')
+    throw new BadRequestError('Isi saran tidak valid')
   }
   const effectivePayload = input.modifiedPayload
     ? { ...proposedPayload, ...input.modifiedPayload }
@@ -141,6 +91,7 @@ async function executeApprovedProposalPlan(
     payload: effectivePayload,
     actorId,
     actorRole: workspace.roleSlug,
+    actorPermissions: workspace.effectivePermissions,
     limits: resolveActorApprovalLimits(workspace, policy),
     isModified: Boolean(input.modifiedPayload),
     decisionNote: input.decisionNote,
@@ -150,26 +101,33 @@ async function executeApprovedProposalPlan(
   })
 
   if (plan.kind === 'stale_conflict') {
-    await updateProposalStatusBatch(db, {
-      workspaceId: workspace.workspaceId,
-      proposalId: existing.id,
-      nextStatus: 'stale_conflict',
-      action: 'ai_proposal.stale_conflict',
-      actorId,
-      actorRole: workspace.roleSlug,
-      decisionNote: plan.reason,
-      requestId,
-      now
-    })
+    await runOnPendingProposal(db, existing, () =>
+      updateProposalStatusBatch(db, {
+        workspaceId: workspace.workspaceId,
+        proposalId: existing.id,
+        nextStatus: 'stale_conflict',
+        action: 'ai_proposal.stale_conflict',
+        actorId,
+        actorRole: workspace.roleSlug,
+        decisionNote: plan.reason,
+        requestId,
+        now
+      })
+    )
     await bumpModuleCache('hitl', bindings)
     throw new ConflictError(`Konflik versi data saat eksekusi: ${plan.reason}`, 'STALE_CONFLICT')
   }
 
-  await db.batch(plan.statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
-  const cacheBumps = [bumpModuleCache('hitl', bindings)]
-  if (plan.bumpCatalog) cacheBumps.push(bumpModuleCache('catalog', bindings))
-  if (plan.bumpPos) cacheBumps.push(bumpModuleCache('pos', bindings))
-  await Promise.all(cacheBumps)
+  await runOnPendingProposal(db, existing, () =>
+    db.batch([
+      buildProposalStatusGuard(db, workspace.workspaceId, existing.id),
+      ...plan.statements
+    ] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+  )
+  const modulesToBump = new Set<string>(['hitl', ...(plan.bumpModules ?? [])])
+  if (plan.bumpCatalog) modulesToBump.add('catalog')
+  if (plan.bumpPos) modulesToBump.add('pos')
+  await Promise.all(Array.from(modulesToBump, (mod) => bumpModuleCache(mod, bindings)))
 
   const executed = await findProposalById(db, workspace.workspaceId, existing.id)
   return mapProposalDto(executed ?? existing)
@@ -198,7 +156,7 @@ export async function decidePendingProposal(
 
   const existing = await findProposalById(db, workspace.workspaceId, proposalId)
   if (!existing) {
-    throw new NotFoundError('Proposal tidak ditemukan')
+    throw new NotFoundError('Saran tidak ditemukan')
   }
   if (existing.status === 'executed') {
     return mapProposalDto(existing)
@@ -211,16 +169,16 @@ export async function decidePendingProposal(
     .limit(1)
   const policy = policyRows[0]
   if (!policy) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   }
   if (policy.killSwitchActive && input.decision === 'approve') {
     throw new ConflictError(
-      'Kill switch AI sedang aktif; eksekusi proposal ditangguhkan',
+      'Asisten sedang dihentikan sementara; saran belum bisa dijalankan',
       'KILL_SWITCH_ACTIVE'
     )
   }
   if (existing.status !== 'pending_approval') {
-    throw new ConflictError(`Proposal tidak berada pada antrean persetujuan (${existing.status})`)
+    throw new ConflictError(`Saran tidak berada pada antrean persetujuan (${existing.status})`)
   }
 
   const now = new Date()
@@ -235,23 +193,32 @@ export async function decidePendingProposal(
   )
 
   if (input.decision === 'reject') {
-    await updateProposalStatusBatch(db, {
-      workspaceId: workspace.workspaceId,
-      proposalId,
-      nextStatus: 'rejected',
-      action: 'ai_proposal.rejected',
-      actorId: actor.userId,
-      actorRole: workspace.roleSlug,
-      decisionNote: input.decisionNote,
-      requestId,
-      now
-    })
+    await runOnPendingProposal(db, existing, () =>
+      updateProposalStatusBatch(db, {
+        workspaceId: workspace.workspaceId,
+        proposalId,
+        nextStatus: 'rejected',
+        action: 'ai_proposal.rejected',
+        actorId: actor.userId,
+        actorRole: workspace.roleSlug,
+        decisionNote: input.decisionNote,
+        requestId,
+        now
+      })
+    )
     await bumpModuleCache('hitl', bindings)
+    if (!(await hasPendingProposalsForRun(db, workspace.workspaceId, existing.runId))) {
+      await markEntityNotificationsReadSafe(
+        actor,
+        { entityType: 'ai_agent_run', entityId: existing.runId },
+        bindings
+      )
+    }
     const updated = await findProposalById(db, workspace.workspaceId, proposalId)
     return mapProposalDto(updated ?? existing)
   }
 
-  return executeApprovedProposalPlan(
+  const executed = await executeApprovedProposalPlan(
     db,
     bindings,
     workspace,
@@ -262,4 +229,12 @@ export async function decidePendingProposal(
     requestId,
     now
   )
+  if (!(await hasPendingProposalsForRun(db, workspace.workspaceId, existing.runId))) {
+    await markEntityNotificationsReadSafe(
+      actor,
+      { entityType: 'ai_agent_run', entityId: existing.runId },
+      bindings
+    )
+  }
+  return executed
 }

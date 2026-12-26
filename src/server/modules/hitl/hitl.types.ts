@@ -57,6 +57,7 @@ export type ProposalDto = {
   executedEntityType: string | null
   executedEntityId: string | null
   idempotencyKey: string | null
+  customerName: string | null
   createdAt: string
 }
 
@@ -81,6 +82,8 @@ export type MessageSimulationDto = {
   workspaceId: string
   proposalId: string
   customerId: string | null
+  customerName: string | null
+  whatsappUrl: string | null
   channel: MessageSimulationChannel
   renderedMessage: string
   status: MessageSimulationStatus
@@ -132,6 +135,7 @@ export type DecideProposalInput = {
 }
 
 export type GeneratedInsightDraft = {
+  id?: string
   insightType: AiInsightType
   healthStatus: BusinessHealthStatus
   severity: AiInsightSeverity
@@ -153,6 +157,7 @@ export type GeneratedProposalDraft = {
   targetEntityType?: AiTargetEntityType | null
   targetEntityId?: string | null
   expectedTargetVersion?: number | null
+  autoRestock?: boolean
 }
 
 export type ScanResultDto = {
@@ -162,6 +167,7 @@ export type ScanResultDto = {
   approvalsCreated: number
   proposalsSkippedDedupe: number
   autoSnoozed: boolean
+  latestInsight: InsightDto | null
 }
 
 export type ScheduledCronResultDto = {

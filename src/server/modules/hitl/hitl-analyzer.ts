@@ -11,9 +11,8 @@ import {
   type AiTargetEntityType,
   type BusinessHealthStatus
 } from '@/shared/enums'
-import { redactFreeTextPii, type MaskedScanContext } from './hitl-pii-redactor'
+import { redactFreeTextPii } from './hitl-pii-redactor'
 import type { aiActionProposals } from '@/server/db/schema'
-import { formatIdr } from '@/shared/format'
 import type { GeneratedInsightDraft, GeneratedProposalDraft, ProposalDto } from './hitl.types'
 
 type ProposalRow = typeof aiActionProposals.$inferSelect
@@ -69,6 +68,7 @@ export function mapProposalDto(row: ProposalRow): ProposalDto {
     executedEntityType: row.executedEntityType,
     executedEntityId: row.executedEntityId,
     idempotencyKey: row.idempotencyKey,
+    customerName: null,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -132,12 +132,7 @@ function parseSingleProposal(entry: unknown): GeneratedProposalDraft | null {
     return null
   }
   const item = entry as Record<string, unknown>
-  if (
-    typeof item.title !== 'string' ||
-    typeof item.rationaleSummary !== 'string' ||
-    typeof item.dedupeKey !== 'string' ||
-    !isEnumValue(AI_ACTION_TYPES, item.actionType)
-  ) {
+  if (typeof item.rationaleSummary !== 'string' || !isEnumValue(AI_ACTION_TYPES, item.actionType)) {
     return null
   }
   const riskTier: 1 | 2 = item.riskTier === 2 ? 2 : 1
@@ -150,8 +145,8 @@ function parseSingleProposal(entry: unknown): GeneratedProposalDraft | null {
   return {
     riskTier,
     actionType: item.actionType as AiActionType,
-    dedupeKey: item.dedupeKey.slice(0, 120),
-    title: redactFreeTextPii(item.title).slice(0, 140),
+    dedupeKey: typeof item.dedupeKey === 'string' ? item.dedupeKey.slice(0, 120) : '',
+    title: typeof item.title === 'string' ? redactFreeTextPii(item.title).slice(0, 140) : '',
     rationaleSummary: redactFreeTextPii(item.rationaleSummary).slice(0, 500),
     maskedEvidenceRefs: Array.isArray(item.maskedEvidenceRefs)
       ? item.maskedEvidenceRefs.filter((v): v is string => typeof v === 'string').slice(0, 10)
@@ -190,74 +185,6 @@ export function parseLlmScanOutput(rawText: string): {
   const proposals = rawProposals
     .map(parseSingleProposal)
     .filter((item): item is GeneratedProposalDraft => item !== null)
-
-  return { insights, proposals }
-}
-
-export function buildDeterministicScanFindings(context: MaskedScanContext): {
-  insights: GeneratedInsightDraft[]
-  proposals: GeneratedProposalDraft[]
-} {
-  const lowStockProducts = context.products.filter(
-    (product) => product.stockQty <= product.minStockThreshold
-  )
-  const totalRevenueIdr = context.recentRollups.reduce((acc, r) => acc + r.netRevenueIdr, 0)
-  const healthStatus: BusinessHealthStatus =
-    lowStockProducts.length >= 3
-      ? 'critical'
-      : lowStockProducts.length > 0
-        ? 'attention'
-        : 'healthy'
-
-  const insights: GeneratedInsightDraft[] = [
-    {
-      insightType: lowStockProducts.length > 0 ? 'stockout_warning' : 'business_health_pulse',
-      healthStatus,
-      severity: lowStockProducts.length > 0 ? 'warning' : 'info',
-      title:
-        lowStockProducts.length > 0
-          ? `${lowStockProducts.length} produk mendekati atau di bawah batas minimum stok`
-          : 'Kondisi operasional harian toko terpantau stabil',
-      summaryText:
-        lowStockProducts.length > 0
-          ? `Perlu perhatian stok untuk ${lowStockProducts
-              .slice(0, 3)
-              .map((p) => p.name)
-              .join(', ')}.`
-          : `Ringkasan omzet 7 hari terakhir tercatat ${formatIdr(totalRevenueIdr)}.`,
-      metrics: {
-        lowStockCount: lowStockProducts.length,
-        recentRevenueIdr: totalRevenueIdr,
-        expenseSummaryIdr: context.expenseSummaryIdr
-      },
-      productId: lowStockProducts[0]?.id ?? null
-    }
-  ]
-
-  const proposals: GeneratedProposalDraft[] = []
-  const topLowStock = lowStockProducts[0]
-  const defaultSupplier = context.suppliers[0]
-  if (topLowStock && defaultSupplier) {
-    const qtyOrdered = Math.max(10, topLowStock.minStockThreshold * 2 - topLowStock.stockQty)
-    const unitCostIdr = Math.max(1000, topLowStock.costPriceIdr || 5000)
-    proposals.push({
-      riskTier: 2,
-      actionType: 'po_issue',
-      dedupeKey: `po_restock:${topLowStock.id}`,
-      title: `Restock ${topLowStock.name} sebanyak ${qtyOrdered} unit`,
-      rationaleSummary: `Stok saat ini (${topLowStock.stockQty}) <= batas minimum (${topLowStock.minStockThreshold}).`,
-      maskedEvidenceRefs: [`product:${topLowStock.id}`, `supplier:${defaultSupplier.id}`],
-      estimatedImpactIdr: qtyOrdered * unitCostIdr,
-      proposedPayload: {
-        supplierId: defaultSupplier.id,
-        items: [{ productId: topLowStock.id, qtyOrdered, unitCostIdr }],
-        notes: `Draft otomatis restock ${topLowStock.name}`
-      },
-      targetEntityType: 'purchase_order',
-      targetEntityId: null,
-      expectedTargetVersion: topLowStock.catalogVersion
-    })
-  }
 
   return { insights, proposals }
 }

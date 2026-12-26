@@ -1,12 +1,15 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   aiActionProposals,
   aiAgentRuns,
   aiInsights,
-  customerMessageSimulations
+  customerMessageSimulations,
+  customers
 } from '@/server/db/schema'
+import { CUSTOMER_ACTION_TYPES } from '@/shared/enums'
 import type {
   ListInsightsQuery,
   ListProposalsQuery,
@@ -76,12 +79,16 @@ export async function listProposalsCursor(
   workspaceId: string,
   query: ListProposalsQuery,
   limit: number,
-  cursor: TimestampCursor | null
+  cursor: TimestampCursor | null,
+  includeCustomerActions: boolean
 ) {
   const conditions = [
     eq(aiActionProposals.workspaceId, workspaceId),
     isNull(aiActionProposals.deletedAt)
   ]
+  if (!includeCustomerActions) {
+    conditions.push(notInArray(aiActionProposals.actionType, [...CUSTOMER_ACTION_TYPES]))
+  }
   if (query.riskTier !== undefined) {
     conditions.push(eq(aiActionProposals.riskTier, query.riskTier))
   }
@@ -188,10 +195,59 @@ export async function listSimulationsCursor(
     )
     if (cond) conditions.push(cond)
   }
-  return db
-    .select()
-    .from(customerMessageSimulations)
+  return selectSimulations(db)
     .where(and(...conditions))
     .orderBy(desc(customerMessageSimulations.createdAt), desc(customerMessageSimulations.id))
     .limit(limit + 1)
+}
+
+function selectSimulations(db: AppDatabase) {
+  return db
+    .select({
+      ...getTableColumns(customerMessageSimulations),
+      customerName: customers.fullName,
+      customerPhone: customers.phone,
+      doNotContact: customers.doNotContact
+    })
+    .from(customerMessageSimulations)
+    .leftJoin(
+      customers,
+      and(eq(customers.id, customerMessageSimulations.customerId), isNull(customers.deletedAt))
+    )
+}
+
+export async function findSimulationById(
+  db: AppDatabase,
+  workspaceId: string,
+  simulationId: string
+) {
+  const rows = await selectSimulations(db)
+    .where(
+      and(
+        eq(customerMessageSimulations.workspaceId, workspaceId),
+        eq(customerMessageSimulations.id, simulationId),
+        isNull(customerMessageSimulations.deletedAt)
+      )
+    )
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function findCustomerNamesByMaskCodes(
+  db: AppDatabase,
+  workspaceId: string,
+  maskCodes: string[]
+): Promise<Map<string, string>> {
+  if (maskCodes.length === 0) return new Map()
+  const rows = await db
+    .select({ maskCode: customers.maskCode, fullName: customers.fullName })
+    .from(customers)
+    .where(
+      and(
+        eq(customers.workspaceId, workspaceId),
+        inIds(customers.maskCode, maskCodes),
+        isNull(customers.deletedAt)
+      )
+    )
+  return new Map(rows.map((row) => [row.maskCode, row.fullName]))
 }

@@ -10,13 +10,16 @@ import {
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { emitWorkspaceNotificationSafe } from '@/server/modules/notifications/notifications.service'
+import { markEntityNotificationsReadSafe } from '@/server/modules/notifications/notifications.service'
 import type { CursorPage } from '@/shared/api-contract'
-import { ROUTES } from '@/shared/routes'
+import { hasPermission } from '@/shared/permissions'
+import { buildWhatsAppUrl } from '@/shared/whatsapp'
 import { mapProposalDto } from './hitl-analyzer'
-import { acknowledgeInsightBatch } from './hitl-mutations'
+import { acknowledgeInsightBatch, markSimulationOpened } from './hitl-record-mutations'
 import {
+  findCustomerNamesByMaskCodes,
   findInsightById,
+  findSimulationById,
   listInsightsCursor,
   listProposalsCursor,
   listRunsCursor,
@@ -37,11 +40,8 @@ import type {
   TriggerScanInput
 } from './hitl.types'
 
-export {
-  decidePendingProposal,
-  dismissDraftProposal,
-  promoteDraftProposal
-} from './hitl-execution.service'
+export { runAutoWorkspaceScanSafe } from './hitl-cron.service'
+export { decidePendingProposal } from './hitl-execution.service'
 
 type InsightRow = Awaited<ReturnType<typeof listInsightsCursor>>[number]
 type RunRow = Awaited<ReturnType<typeof listRunsCursor>>[number]
@@ -96,12 +96,19 @@ function mapRunDto(row: RunRow): AgentRunDto {
   }
 }
 
+const readMaskCode = (proposal: ProposalDto): string => {
+  const code = proposal.proposedPayload.customerMaskCode
+  return typeof code === 'string' ? code : ''
+}
+
 function mapSimulationDto(row: SimulationRow): MessageSimulationDto {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     proposalId: row.proposalId,
     customerId: row.customerId,
+    customerName: row.customerName,
+    whatsappUrl: row.doNotContact ? null : buildWhatsAppUrl(row.customerPhone, row.renderedMessage),
     channel: row.channel,
     renderedMessage: row.renderedMessage,
     status: row.status,
@@ -153,7 +160,14 @@ export async function acknowledgeWorkspaceInsight(
     requestId,
     now
   })
-  await bumpModuleCache('hitl', bindings)
+  await Promise.all([
+    bumpModuleCache('hitl', bindings),
+    markEntityNotificationsReadSafe(
+      actor,
+      { entityType: 'ai_agent_run', entityId: existing.runId },
+      bindings
+    )
+  ])
   const updated = await findInsightById(db, workspace.workspaceId, insightId)
   return mapInsightDto(updated ?? existing)
 }
@@ -166,18 +180,30 @@ export async function listWorkspaceProposals(
   const workspace = requireActiveWorkspace(actor)
   const limit = resolvePageLimit(query.limit, bindings)
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
+  const db = requireDb(bindings)
+  const canReadCustomers = hasPermission(workspace.effectivePermissions, 'customers:read')
   const rows = await listProposalsCursor(
-    requireDb(bindings),
+    db,
     workspace.workspaceId,
     query,
     limit,
-    cursor
+    cursor,
+    canReadCustomers
   )
   const page = buildCursorPage(rows, limit, (item) => ({
     timestamp: item.createdAt,
     id: item.id
   }))
-  return { ...page, items: page.items.map(mapProposalDto) }
+  const items = page.items.map(mapProposalDto)
+  const names = await findCustomerNamesByMaskCodes(
+    db,
+    workspace.workspaceId,
+    canReadCustomers ? items.map(readMaskCode).filter((code) => code !== '') : []
+  )
+  return {
+    ...page,
+    items: items.map((item) => ({ ...item, customerName: names.get(readMaskCode(item)) ?? null }))
+  }
 }
 
 export async function listWorkspaceAgentRuns(
@@ -247,21 +273,22 @@ export async function triggerWorkspaceScan(
     },
     deps
   )
-  if (result.proposalsCreated > 0) {
-    await emitWorkspaceNotificationSafe(
-      {
-        workspaceId: workspace.workspaceId,
-        permissionScope: 'ai:read',
-        category: 'ai_approval',
-        severity: 'warning',
-        title: `${result.proposalsCreated} saran asisten perlu ditinjau`,
-        body: `Pemeriksaan menemukan ${result.insightsCreated} catatan dan ${result.proposalsCreated} saran baru.`,
-        actionUrl: result.approvalsCreated > 0 ? ROUTES.APPROVALS : ROUTES.APPROVAL_SUGGESTIONS,
-        entityType: 'ai_agent_run',
-        entityId: result.run.id
-      },
-      bindings
-    )
-  }
   return result
+}
+
+export async function openWorkspaceMessage(
+  actor: AuthActor,
+  simulationId: string,
+  bindings: RuntimeBindings
+): Promise<MessageSimulationDto> {
+  const workspace = requireActiveWorkspace(actor)
+  const db = requireDb(bindings)
+  const existing = await findSimulationById(db, workspace.workspaceId, simulationId)
+  if (!existing) {
+    throw new NotFoundError('Pesan tidak ditemukan')
+  }
+  const now = new Date()
+  await markSimulationOpened(db, workspace.workspaceId, simulationId, now)
+  await bumpModuleCache('hitl', bindings)
+  return mapSimulationDto({ ...existing, status: 'opened', simulatedAt: now })
 }

@@ -1,0 +1,239 @@
+import 'server-only'
+import type { BatchItem } from 'drizzle-orm/batch'
+import { eq } from 'drizzle-orm'
+import { BadRequestError, ForbiddenError } from '@/server/api/errors'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
+import {
+  buildEnsureCategoryStatements,
+  loadCategoryNameResolver,
+  type CategoryNameResolver
+} from '@/server/db/product-category-helpers'
+import {
+  productIngredients,
+  products,
+  stockMovements,
+  suppliers,
+  workspaceAiPolicies
+} from '@/server/db/schema'
+import { hasPermission } from '@/shared/permissions'
+import {
+  starterDataSeedPayloadSchema,
+  type StarterDataSeedPayload
+} from '@/shared/starter-seed-schemas'
+import type { BuildExecutionContext, ExecutionActionDraft } from './hitl-execution-ops'
+import { findExistingCatalogIdentifiers } from './hitl-execution-queries'
+import { redactFreeTextPii } from './hitl-pii-redactor'
+
+type ExistingCatalog = Awaited<ReturnType<typeof findExistingCatalogIdentifiers>>
+
+function prepareStarterSeedData(
+  data: StarterDataSeedPayload,
+  existing: ExistingCatalog,
+  resolveCategory: CategoryNameResolver
+) {
+  const existingSkus = new Set(
+    existing.products.map((p) => p.sku?.trim().toUpperCase()).filter((s): s is string => Boolean(s))
+  )
+  const existingNames = new Set(existing.products.map((p) => p.name.trim().toLowerCase()))
+  const existingSuppliers = new Set(existing.supplierNames.map((n) => n.trim().toLowerCase()))
+  const skuToId = new Map<string, string>()
+  for (const row of existing.products) {
+    if (row.itemType === 'raw_material' && row.sku) {
+      skuToId.set(row.sku.trim().toUpperCase(), row.id)
+    }
+  }
+
+  const seenSkus = new Set<string>()
+  const seenNames = new Set<string>()
+  const newProducts = data.products
+    .map((item) => ({
+      ...item,
+      sku: item.sku.toUpperCase(),
+      name: redactFreeTextPii(item.name).slice(0, 100),
+      category: resolveCategory(redactFreeTextPii(item.category).slice(0, 60)),
+      sellPriceIdr: item.itemType === 'raw_material' ? 0 : item.sellPriceIdr
+    }))
+    .filter((item) => {
+      const nameKey = item.name.toLowerCase()
+      if (
+        existingSkus.has(item.sku) ||
+        existingNames.has(nameKey) ||
+        seenSkus.has(item.sku) ||
+        seenNames.has(nameKey)
+      ) {
+        return false
+      }
+      seenSkus.add(item.sku)
+      seenNames.add(nameKey)
+      return true
+    })
+    .map((item) => {
+      const id = crypto.randomUUID()
+      skuToId.set(item.sku, id)
+      return { ...item, id }
+    })
+
+  const newFinishedSkus = new Set(
+    newProducts.filter((item) => item.itemType === 'finished_good').map((item) => item.sku)
+  )
+  const seenPairs = new Set<string>()
+  const newRecipes: Array<{ productId: string; ingredientId: string; qtyRequired: number }> = []
+  for (const recipe of data.recipes) {
+    if (!newFinishedSkus.has(recipe.productSku)) continue
+    const productId = skuToId.get(recipe.productSku)
+    const ingredientId = skuToId.get(recipe.ingredientSku)
+    const pairKey = `${productId}:${ingredientId}`
+    if (!productId || !ingredientId || productId === ingredientId || seenPairs.has(pairKey)) {
+      continue
+    }
+    seenPairs.add(pairKey)
+    newRecipes.push({ productId, ingredientId, qtyRequired: recipe.qtyRequired })
+  }
+
+  const seenSuppliers = new Set<string>()
+  const newSuppliers = data.suppliers
+    .map((sup) => ({
+      name: redactFreeTextPii(sup.name).slice(0, 100),
+      contactName: sup.contactName ? sup.contactName.trim().slice(0, 80) : null,
+      phone: sup.phone ? sup.phone.trim().slice(0, 30) : null,
+      email: sup.email && sup.email.trim().length > 0 ? sup.email.trim().slice(0, 120) : null,
+      leadTimeDays: sup.leadTimeDays,
+      notes: sup.notes ? redactFreeTextPii(sup.notes).slice(0, 240) : null
+    }))
+    .filter((sup) => {
+      const key = sup.name.toLowerCase()
+      if (existingSuppliers.has(key) || seenSuppliers.has(key)) return false
+      seenSuppliers.add(key)
+      return true
+    })
+
+  return { newProducts, newRecipes, newSuppliers }
+}
+
+function assertStarterPermissions(ctx: BuildExecutionContext, data: StarterDataSeedPayload): void {
+  if (!ctx.actorPermissions) return
+  if (data.products.length > 0 && !hasPermission(ctx.actorPermissions, 'products:manage')) {
+    throw new ForbiddenError('Jabatanmu belum memiliki izin mengelola menu dan stok')
+  }
+  if (data.suppliers.length > 0 && !hasPermission(ctx.actorPermissions, 'suppliers:manage')) {
+    throw new ForbiddenError('Jabatanmu belum memiliki izin mengelola pemasok')
+  }
+}
+
+function buildSeedBatchStatements(
+  ctx: BuildExecutionContext,
+  prepared: ReturnType<typeof prepareStarterSeedData>
+): BatchItem<'sqlite'>[] {
+  const { newProducts, newRecipes, newSuppliers } = prepared
+  const statements: BatchItem<'sqlite'>[] = []
+  if (newProducts.length > 0) {
+    statements.push(
+      ...buildEnsureCategoryStatements(
+        ctx.db,
+        ctx.workspaceId,
+        newProducts.map((item) => item.category),
+        ctx.now
+      ),
+      ...buildInsertStatements(
+        ctx.db,
+        products,
+        newProducts.map((item) => ({
+          ...item,
+          workspaceId: ctx.workspaceId,
+          isActive: true,
+          createdAt: ctx.now,
+          updatedAt: ctx.now
+        }))
+      )
+    )
+    const withStock = newProducts.filter((item) => item.stockQty > 0)
+    if (withStock.length > 0) {
+      statements.push(
+        ...buildInsertStatements(
+          ctx.db,
+          stockMovements,
+          withStock.map((item) => ({
+            workspaceId: ctx.workspaceId,
+            productId: item.id,
+            movementType: 'ai_approved_adjustment' as const,
+            qtyDelta: item.stockQty,
+            qtyAfter: item.stockQty,
+            referenceType: 'ai_starter_seed',
+            referenceId: ctx.proposal.id,
+            actorId: ctx.actorId,
+            createdAt: ctx.now
+          }))
+        )
+      )
+    }
+  }
+  if (newRecipes.length > 0) {
+    statements.push(
+      ...buildInsertStatements(
+        ctx.db,
+        productIngredients,
+        newRecipes.map((item) => ({
+          workspaceId: ctx.workspaceId,
+          productId: item.productId,
+          ingredientId: item.ingredientId,
+          qtyRequired: item.qtyRequired,
+          createdAt: ctx.now,
+          updatedAt: ctx.now
+        }))
+      )
+    )
+  }
+  if (newSuppliers.length > 0) {
+    statements.push(
+      ...buildInsertStatements(
+        ctx.db,
+        suppliers,
+        newSuppliers.map((sup) => ({
+          workspaceId: ctx.workspaceId,
+          name: sup.name,
+          contactName: sup.contactName,
+          phone: sup.phone,
+          email: sup.email,
+          leadTimeDays: sup.leadTimeDays,
+          notes: sup.notes,
+          createdAt: ctx.now,
+          updatedAt: ctx.now
+        }))
+      )
+    )
+  }
+  statements.push(
+    ctx.db
+      .update(workspaceAiPolicies)
+      .set({ lastDataMutatedAt: ctx.now, updatedAt: ctx.now })
+      .where(eq(workspaceAiPolicies.workspaceId, ctx.workspaceId))
+  )
+  return statements
+}
+
+export async function buildStarterDataSeedStatements(
+  ctx: BuildExecutionContext
+): Promise<ExecutionActionDraft> {
+  const parsed = starterDataSeedPayloadSchema.safeParse(ctx.payload)
+  if (!parsed.success) {
+    throw new BadRequestError('Isi data awal pada saran tidak valid')
+  }
+  assertStarterPermissions(ctx, parsed.data)
+
+  const [existing, resolveCategory] = await Promise.all([
+    findExistingCatalogIdentifiers(ctx.db, ctx.workspaceId),
+    loadCategoryNameResolver(ctx.db, ctx.workspaceId)
+  ])
+  const prepared = prepareStarterSeedData(parsed.data, existing, resolveCategory)
+  if (prepared.newProducts.length === 0 && prepared.newSuppliers.length === 0) {
+    throw new BadRequestError('Semua data contoh yang dipilih sudah ada di tokomu')
+  }
+
+  return {
+    statements: buildSeedBatchStatements(ctx, prepared),
+    executedEntityType: 'workspace',
+    executedEntityId: ctx.workspaceId,
+    bumpCatalog: true,
+    bumpPos: false
+  }
+}

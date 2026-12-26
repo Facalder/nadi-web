@@ -20,12 +20,14 @@ import {
   type BuildExecutionContext,
   type ExecutionActionDraft
 } from './hitl-execution-ops'
-import { redactFreeTextPii } from './hitl-pii-redactor'
 import {
   findActiveProductsForExecution,
   findPromoForExecution,
   findSupplierForExecution
-} from './hitl-scan-queries'
+} from './hitl-execution-queries'
+import { buildModuleActionStatements } from './hitl-module-execution'
+import { redactFreeTextPii } from './hitl-pii-redactor'
+import { buildStarterDataSeedStatements } from './hitl-starter-execution'
 
 const promoPayloadSchema = z.object({
   promoId: z.string().min(1).optional(),
@@ -52,13 +54,8 @@ const poPayloadSchema = z.object({
 })
 
 export type ProposalExecutionPlan =
-  | {
-      kind: 'stale_conflict'
-      reason: string
-    }
-  | ({
-      kind: 'ready'
-    } & ExecutionActionDraft)
+  | { kind: 'stale_conflict'; reason: string }
+  | ({ kind: 'ready' } & ExecutionActionDraft)
 
 async function buildPromoStatements(
   ctx: BuildExecutionContext
@@ -142,12 +139,10 @@ async function buildPromoStatements(
 async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionActionDraft> {
   const parsed = poPayloadSchema.parse(ctx.payload)
   const supplier = await findSupplierForExecution(ctx.db, ctx.workspaceId, parsed.supplierId)
-  if (!supplier) {
-    throw new BadRequestError('Supplier pada proposal PO tidak ditemukan')
-  }
+  if (!supplier) throw new BadRequestError('Pemasok pada saran belanja stok tidak ditemukan')
   const uniqueProductIds = Array.from(new Set(parsed.items.map((item) => item.productId)))
   if (uniqueProductIds.length !== parsed.items.length) {
-    throw new BadRequestError('Item produk pada proposal PO tidak boleh duplikat')
+    throw new BadRequestError('Bahan atau menu pada saran belanja stok tidak boleh duplikat')
   }
   const foundProducts = await findActiveProductsForExecution(
     ctx.db,
@@ -155,15 +150,14 @@ async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionA
     uniqueProductIds
   )
   if (foundProducts.length !== uniqueProductIds.length) {
-    throw new BadRequestError('Sebagian produk pada proposal PO tidak ditemukan di workspace ini')
+    throw new BadRequestError(
+      'Sebagian bahan atau menu pada saran belanja stok tidak ditemukan di toko ini'
+    )
   }
-  let totalIdr = 0
-  for (const item of parsed.items) {
-    totalIdr += item.qtyOrdered * item.unitCostIdr
-  }
+  const totalIdr = parsed.items.reduce((sum, item) => sum + item.qtyOrdered * item.unitCostIdr, 0)
   if (totalIdr > ctx.limits.maxPoAmountIdr) {
     throw new ForbiddenError(
-      `Total PO ${formatIdr(totalIdr)} melebihi batas delegasi peran (${formatIdr(ctx.limits.maxPoAmountIdr)})`
+      `Total belanja stok ${formatIdr(totalIdr)} melebihi batas delegasi jabatan (${formatIdr(ctx.limits.maxPoAmountIdr)})`
     )
   }
   const poId = crypto.randomUUID()
@@ -238,13 +232,23 @@ export async function buildProposalExecutionPlan(
     case 'expense_categorization':
       result = buildExpenseCategorizationStatements(ctx)
       break
+    case 'starter_data_seed':
+      result = await buildStarterDataSeedStatements(ctx)
+      break
+    case 'role_create':
+    case 'customer_create':
+    case 'cashflow_create':
+    case 'calendar_event_create':
+      result = (await buildModuleActionStatements(ctx))!
+      break
   }
 
-  if ('conflict' in result) {
-    return { kind: 'stale_conflict', reason: result.conflict }
-  }
+  if ('conflict' in result) return { kind: 'stale_conflict', reason: result.conflict }
 
   const approvedPayloadJson = JSON.stringify(ctx.payload)
+  const approval = ctx.isModified
+    ? 'ai_proposal.modified_approved'
+    : 'ai_proposal.approved_executed'
   const proposalUpdateStmt = ctx.db
     .update(aiActionProposals)
     .set({
@@ -270,7 +274,7 @@ export async function buildProposalExecutionPlan(
     workspaceId: ctx.workspaceId,
     requestId: ctx.requestId ?? null,
     eventCategory: 'hitl',
-    action: ctx.isModified ? 'ai_proposal.modified_approved' : 'ai_proposal.approved_executed',
+    action: ctx.actorId === null ? 'ai_proposal.auto_executed' : approval,
     entityType: 'ai_action_proposal',
     entityId: ctx.proposal.id,
     actorId: ctx.actorId,
@@ -287,6 +291,7 @@ export async function buildProposalExecutionPlan(
     executedEntityType: result.executedEntityType,
     executedEntityId: result.executedEntityId,
     bumpCatalog: result.bumpCatalog,
-    bumpPos: result.bumpPos
+    bumpPos: result.bumpPos,
+    bumpModules: result.bumpModules
   }
 }

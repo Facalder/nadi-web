@@ -25,12 +25,11 @@ import type { AppEnv } from '@/server/api/types'
 import {
   acknowledgeWorkspaceInsight,
   decidePendingProposal,
-  dismissDraftProposal,
   listWorkspaceAgentRuns,
   listWorkspaceInsights,
   listWorkspaceMessageSimulations,
   listWorkspaceProposals,
-  promoteDraftProposal,
+  openWorkspaceMessage,
   triggerWorkspaceScan
 } from './hitl.service'
 
@@ -68,10 +67,6 @@ const triggerScanSchema = z.object({
   triggerType: z.enum(AI_AGENT_TRIGGER_TYPES).optional(),
   reportPeriod: z.enum(AI_REPORT_PERIODS).optional(),
   force: z.boolean().optional()
-})
-
-const dismissProposalSchema = z.object({
-  decisionNote: z.string().trim().max(400).optional()
 })
 
 const decideProposalSchema = z.object({
@@ -127,6 +122,7 @@ function registerReadRoutes(app: Hono<AppEnv>) {
   app.get(
     '/simulations',
     requireWorkspacePermission('ai:read'),
+    requireWorkspacePermission('customers:read'),
     zValidator('query', listSimulationsQuerySchema, zodValidationHook),
     async (c) => {
       const result = await listWorkspaceMessageSimulations(
@@ -167,31 +163,14 @@ function registerMutationRoutes(app: Hono<AppEnv>) {
   )
 
   app.post(
-    '/proposals/:proposalId/promote',
-    requireWorkspacePermission('ai:approve_draft'),
+    '/simulations/:simulationId/open',
+    requireWorkspacePermission('ai:read'),
+    requireWorkspacePermission('customers:read'),
     async (c) => {
-      const result = await promoteDraftProposal(
+      const result = await openWorkspaceMessage(
         getActorOrThrow(c),
-        c.req.param('proposalId'),
-        getBindings(c),
-        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
-      )
-      return jsonOk(c, result)
-    }
-  )
-
-  app.post(
-    '/proposals/:proposalId/dismiss',
-    requireWorkspacePermission('ai:approve_draft'),
-    zValidator('json', dismissProposalSchema, zodValidationHook),
-    async (c) => {
-      const body = c.req.valid('json')
-      const result = await dismissDraftProposal(
-        getActorOrThrow(c),
-        c.req.param('proposalId'),
-        getBindings(c),
-        body.decisionNote,
-        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+        c.req.param('simulationId'),
+        getBindings(c)
       )
       return jsonOk(c, result)
     }
