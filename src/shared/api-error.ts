@@ -52,32 +52,32 @@ function resolveFriendlyError(
 ): { message: string; description: string } {
   if (code === 'NETWORK_ERROR' || status === 0) {
     return {
-      message: 'Tidak dapat terhubung ke server.',
-      description: 'Periksa koneksi internet Anda lalu coba kembali.'
+      message: 'Tidak bisa terhubung.',
+      description: 'Periksa koneksi internetmu lalu coba lagi.'
     }
   }
   if (code === 'REQUEST_TIMEOUT' || status === 408 || status === 504) {
     return {
-      message: 'Permintaan membutuhkan waktu terlalu lama.',
-      description: 'Koneksi sedang lambat atau server sibuk. Coba ulangi sesaat lagi.'
+      message: 'Permintaan memakan waktu terlalu lama.',
+      description: 'Koneksi sedang lambat atau layanan sibuk. Coba ulangi sebentar lagi.'
     }
   }
   if (status >= 500) {
     return {
       message: 'Layanan sedang mengalami kendala sementara.',
-      description: 'Tenang, data Anda tetap aman. Silakan coba kembali beberapa saat lagi.'
+      description: 'Tenang, datamu tetap aman. Coba lagi beberapa saat lagi.'
     }
   }
   if (status === 401) {
     return {
-      message: pickSafeMessage(rawMessage, 'Sesi masuk Anda telah berakhir.'),
-      description: 'Silakan masuk kembali untuk melanjutkan aktivitas Anda.'
+      message: pickSafeMessage(rawMessage, 'Sesi masukmu sudah berakhir.'),
+      description: 'Masuk kembali untuk melanjutkan pekerjaanmu.'
     }
   }
   if (status === 403) {
     return {
-      message: pickSafeMessage(rawMessage, 'Anda tidak memiliki izin untuk tindakan ini.'),
-      description: 'Hubungi pemilik toko jika Anda memerlukan akses tambahan.'
+      message: pickSafeMessage(rawMessage, 'Kamu tidak punya izin untuk tindakan ini.'),
+      description: 'Hubungi pemilik toko jika kamu memerlukan akses tambahan.'
     }
   }
   if (status === 404) {
@@ -89,7 +89,7 @@ function resolveFriendlyError(
   if (status === 409) {
     return {
       message: pickSafeMessage(rawMessage, 'Data sudah digunakan atau bentrok dengan data lain.'),
-      description: 'Periksa kembali isian Anda lalu coba simpan ulang.'
+      description: 'Periksa kembali isianmu lalu simpan ulang.'
     }
   }
   if (status === 413) {
@@ -140,7 +140,7 @@ export function normalizeOperationalError(error: unknown): NormalizedApiError {
     status: 500,
     code: 'UNKNOWN_ERROR',
     message: 'Koneksi atau layanan sedang tidak dapat dijangkau.',
-    description: 'Periksa koneksi internet Anda lalu coba ulangi sesaat lagi.',
+    description: 'Periksa koneksi internetmu lalu coba ulangi sebentar lagi.',
     isServerError: true
   }
 }

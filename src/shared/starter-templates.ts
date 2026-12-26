@@ -167,80 +167,118 @@ export const STARTER_PRODUCT_TEMPLATES: Record<BusinessType, readonly StarterPro
       minStockThreshold: 20
     }
   ],
-  fashion: [
+  bakery: [
     {
-      sku: 'KAOS-OVS',
-      name: 'Kaos Cotton Combed 24s',
-      category: 'Atasan',
+      sku: 'ROTI-COKLAT',
+      name: 'Roti Cokelat',
+      category: 'Roti',
       itemType: 'finished_good',
       unit: 'pcs',
       requiresKitchen: false,
-      sellPriceIdr: 89000,
-      costPriceIdr: 45000,
+      sellPriceIdr: 9000,
+      costPriceIdr: 4000,
+      stockQty: 30,
+      minStockThreshold: 10
+    },
+    {
+      sku: 'CROISSANT',
+      name: 'Butter Croissant',
+      category: 'Pastry',
+      itemType: 'finished_good',
+      unit: 'pcs',
+      requiresKitchen: false,
+      sellPriceIdr: 20000,
+      costPriceIdr: 10000,
+      stockQty: 15,
+      minStockThreshold: 5
+    },
+    {
+      sku: 'KUE-SUS',
+      name: 'Kue Sus Vla',
+      category: 'Kue',
+      itemType: 'finished_good',
+      unit: 'pcs',
+      requiresKitchen: false,
+      sellPriceIdr: 7000,
+      costPriceIdr: 3000,
+      stockQty: 24,
+      minStockThreshold: 8
+    }
+  ],
+  beverage_snack: [
+    {
+      sku: 'ES-TEH-JUMBO',
+      name: 'Es Teh Jumbo',
+      category: 'Minuman',
+      itemType: 'finished_good',
+      unit: 'pcs',
+      requiresKitchen: true,
+      sellPriceIdr: 8000,
+      costPriceIdr: 2500,
+      stockQty: 60,
+      minStockThreshold: 20
+    },
+    {
+      sku: 'ES-COKLAT',
+      name: 'Es Cokelat',
+      category: 'Minuman',
+      itemType: 'finished_good',
+      unit: 'pcs',
+      requiresKitchen: true,
+      sellPriceIdr: 15000,
+      costPriceIdr: 6000,
+      stockQty: 30,
+      minStockThreshold: 10
+    },
+    {
+      sku: 'CIRENG',
+      name: 'Cireng Isi',
+      category: 'Jajanan',
+      itemType: 'finished_good',
+      unit: 'porsi',
+      requiresKitchen: true,
+      sellPriceIdr: 12000,
+      costPriceIdr: 5000,
+      stockQty: 25,
+      minStockThreshold: 8
+    }
+  ],
+  other_fnb: [
+    {
+      sku: 'MENU-ANDALAN',
+      name: 'Menu Andalan',
+      category: 'Makanan',
+      itemType: 'finished_good',
+      unit: 'porsi',
+      requiresKitchen: true,
+      sellPriceIdr: 20000,
+      costPriceIdr: 10000,
       stockQty: 30,
       minStockThreshold: 8
     },
     {
-      sku: 'KEMEJA-LIN',
-      name: 'Kemeja Linen Lengan Pendek',
-      category: 'Atasan',
-      itemType: 'finished_good',
-      unit: 'pcs',
-      requiresKitchen: false,
-      sellPriceIdr: 149000,
-      costPriceIdr: 78000,
-      stockQty: 20,
-      minStockThreshold: 5
-    },
-    {
-      sku: 'CELANA-CHN',
-      name: 'Celana Chino Slim',
-      category: 'Bawahan',
-      itemType: 'finished_good',
-      unit: 'pcs',
-      requiresKitchen: false,
-      sellPriceIdr: 169000,
-      costPriceIdr: 90000,
-      stockQty: 18,
-      minStockThreshold: 5
-    }
-  ],
-  retail: [
-    {
-      sku: 'BERAS-5KG',
-      name: 'Beras Premium 5 Kg',
-      category: 'Sembako',
-      itemType: 'finished_good',
-      unit: 'pcs',
-      requiresKitchen: false,
-      sellPriceIdr: 75000,
-      costPriceIdr: 65000,
-      stockQty: 24,
-      minStockThreshold: 6
-    },
-    {
-      sku: 'MINYAK-1L',
-      name: 'Minyak Goreng 1 Liter',
-      category: 'Sembako',
-      itemType: 'finished_good',
-      unit: 'pcs',
-      requiresKitchen: false,
-      sellPriceIdr: 18500,
-      costPriceIdr: 15500,
-      stockQty: 40,
-      minStockThreshold: 10
-    },
-    {
-      sku: 'AIR-600ML',
-      name: 'Air Mineral 600ml',
+      sku: 'ES-TEH',
+      name: 'Es Teh Manis',
       category: 'Minuman',
       itemType: 'finished_good',
       unit: 'pcs',
-      requiresKitchen: false,
-      sellPriceIdr: 4000,
-      costPriceIdr: 2200,
-      stockQty: 72,
-      minStockThreshold: 24
+      requiresKitchen: true,
+      sellPriceIdr: 6000,
+      costPriceIdr: 1500,
+      stockQty: 50,
+      minStockThreshold: 15
+    },
+    {
+      sku: 'CAMILAN',
+      name: 'Camilan Hari Ini',
+      category: 'Camilan',
+      itemType: 'finished_good',
+      unit: 'porsi',
+      requiresKitchen: true,
+      sellPriceIdr: 10000,
+      costPriceIdr: 4000,
+      stockQty: 20,
+      minStockThreshold: 5
     }
   ]
 }

@@ -14,7 +14,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
   },
   {
     id: 'catalog',
-    label: 'Barang, Pemasok & Promo',
+    label: 'Menu, Pemasok & Promo',
     permissions: [
       'products:read',
       'products:manage',
@@ -79,11 +79,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   pos_transaction_voided: 'Batalkan transaksi kasir',
   'ai_proposal.promoted': 'Ajukan saran ke persetujuan',
   'ai_proposal.dismissed': 'Abaikan saran ringan',
-  'ai_proposal.rejected': 'Tolak proposal asisten',
-  'ai_proposal.approved_executed': 'Setujui & jalankan proposal asisten',
-  'ai_proposal.modified_approved': 'Ubah, setujui & jalankan proposal asisten',
-  'ai_proposal.expired': 'Proposal kedaluwarsa',
-  'ai_proposal.stale_conflict': 'Proposal batal karena data berubah',
+  'ai_proposal.rejected': 'Tolak saran asisten',
+  'ai_proposal.approved_executed': 'Setujui & jalankan saran asisten',
+  'ai_proposal.modified_approved': 'Ubah, setujui & jalankan saran asisten',
+  'ai_proposal.expired': 'Saran kedaluwarsa',
+  'ai_proposal.stale_conflict': 'Saran batal karena data berubah',
   'platform.workspace_suspended': 'Toko dinonaktifkan administrator',
   'platform.workspace_reactivated': 'Toko diaktifkan kembali administrator'
 }

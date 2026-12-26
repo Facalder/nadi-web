@@ -18,7 +18,6 @@ import type {
   TrashEntityType,
   WorkspaceStatus
 } from './enums'
-import type { Permission } from './permissions'
 
 const idrFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
 
@@ -110,13 +109,15 @@ export function cleanParams<T extends Record<string, unknown>>(params: T): Parti
 
 export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
   coffee_shop: 'Kedai Kopi',
-  fashion: 'Fesyen',
+  culinary: 'Restoran & Warung Makan',
   catering: 'Katering',
-  retail: 'Toko Ritel',
-  culinary: 'Kuliner'
+  bakery: 'Toko Roti & Kue',
+  beverage_snack: 'Minuman & Jajanan',
+  other_fnb: 'F&B Lainnya'
 }
 
-export function formatBusinessType(value: string): string {
+export function formatBusinessType(value: string, customLabel?: string | null): string {
+  if (value === 'other_fnb' && customLabel?.trim()) return customLabel.trim()
   return BUSINESS_TYPE_LABELS[value as BusinessType] ?? value
 }
 
@@ -133,14 +134,12 @@ export const PRODUCT_ITEM_TYPE_LABELS: Record<ProductItemType, string> = {
   finished_good: 'Produk Jual',
   raw_material: 'Bahan Baku'
 }
-
 export const CUSTOMER_SEGMENT_LABELS: Record<CustomerSegment, string> = {
   new: 'Baru',
   regular: 'Rutin',
   vip: 'VIP',
   dormant: 'Lama Tidak Belanja'
 }
-
 export const PAYMENT_METHOD_LABELS: Record<PosPaymentMethod, string> = {
   cash: 'Tunai',
   qris: 'QRIS',
@@ -151,7 +150,7 @@ export const PAYMENT_METHOD_LABELS: Record<PosPaymentMethod, string> = {
 export const ORDER_TYPE_LABELS: Record<PosOrderType, string> = {
   dine_in: 'Di Tempat',
   takeaway: 'Bawa Pulang',
-  retail: 'Belanja Langsung'
+  retail: 'Penjualan Langsung'
 }
 
 export const WORKSPACE_STATUS_LABELS: Record<WorkspaceStatus, string> = {
@@ -188,7 +187,7 @@ export const CASHFLOW_CATEGORY_LABELS: Record<CashflowCategory, string> = {
 
 export const IMPORT_TYPE_LABELS: Record<ImportType, string> = {
   transactions: 'Transaksi Penjualan',
-  products: 'Barang & Stok',
+  products: 'Menu & Stok',
   customers: 'Pelanggan',
   expenses: 'Pengeluaran'
 }
@@ -208,22 +207,27 @@ export const CALENDAR_CATEGORY_LABELS: Record<CalendarEventCategory, string> = {
 }
 
 export const AI_ACTION_TYPE_LABELS: Record<AiActionType, string> = {
-  po_draft: 'Draf Pesanan Stok',
+  po_draft: 'Draf Belanja Stok',
   promo_draft: 'Draf Promo',
   bundle_draft: 'Draf Paket Hemat',
   customer_followup_draft: 'Draf Pesan Pelanggan',
   expense_categorization: 'Rapikan Kategori Biaya',
-  po_issue: 'Kirim Pesanan Stok (PO)',
+  po_issue: 'Belanja Stok',
   promo_activate: 'Aktifkan Promo',
   price_change_apply: 'Ubah Harga Jual',
-  customer_blast_simulate: 'Simulasi Kirim Pesan',
-  stock_adjustment_apply: 'Sesuaikan Stok'
+  customer_blast_simulate: 'Pesan ke Pelanggan',
+  stock_adjustment_apply: 'Sesuaikan Stok',
+  starter_data_seed: 'Isi Data Awal Toko',
+  role_create: 'Buat Jabatan Baru',
+  customer_create: 'Catat Pelanggan',
+  cashflow_create: 'Catat Arus Kas',
+  calendar_event_create: 'Tambah Agenda Kalender'
 }
 
 export const AI_PROPOSAL_STATUS_LABELS: Record<AiProposalStatus, string> = {
-  draft: 'Saran Ringan',
+  draft: 'Draf',
   dismissed: 'Dilewati',
-  pending_approval: 'Menunggu Izin',
+  pending_approval: 'Menunggu Keputusan',
   approved: 'Disetujui',
   modified_approved: 'Disetujui dengan Perubahan',
   rejected: 'Ditolak',
@@ -246,10 +250,12 @@ export const AUDIT_CATEGORY_LABELS: Record<AuditEventCategory, string> = {
 export const TRASH_ENTITY_LABELS: Record<TrashEntityType, string> = {
   workspace_role: 'Jabatan',
   workspace_member: 'Karyawan',
-  product: 'Barang',
+  product: 'Menu & Bahan',
+  product_category: 'Kategori',
+  menu_option_group: 'Pilihan menu',
   supplier: 'Pemasok',
   promo: 'Promo',
-  purchase_order: 'Pesanan Stok',
+  purchase_order: 'Belanja Stok',
   customer: 'Pelanggan',
   cashflow_entry: 'Catatan Uang',
   data_import: 'Berkas Impor',
@@ -257,39 +263,8 @@ export const TRASH_ENTITY_LABELS: Record<TrashEntityType, string> = {
   business_calendar_event: 'Agenda Kalender',
   ai_insight: 'Catatan Kondisi',
   ai_action_proposal: 'Saran Asisten',
+  ai_workflow: 'Alur Kerja Asisten',
   customer_message_simulation: 'Simulasi Pesan'
 }
 
-export const PERMISSION_LABELS: Record<Permission, string> = {
-  'workspace:read': 'Lihat profil toko',
-  'workspace:manage': 'Ubah profil & hapus toko',
-  'roles:read': 'Lihat daftar jabatan',
-  'roles:manage': 'Atur jabatan & izin',
-  'members:read': 'Lihat daftar karyawan',
-  'members:manage': 'Tambah & kelola karyawan',
-  'pos:shift': 'Buka & tutup shift kasir',
-  'pos:transact': 'Buat transaksi kasir',
-  'pos:void': 'Batalkan transaksi kasir',
-  'pos:kitchen': 'Kelola antrean dapur',
-  'products:read': 'Lihat barang & stok',
-  'products:manage': 'Tambah, ubah & atur stok',
-  'suppliers:read': 'Lihat pemasok & PO',
-  'suppliers:manage': 'Kelola pemasok & PO',
-  'promos:read': 'Lihat promo',
-  'promos:manage': 'Buat & ubah promo',
-  'customers:read': 'Lihat pelanggan',
-  'customers:manage': 'Tambah & ubah pelanggan',
-  'cashflow:read': 'Lihat uang masuk & keluar',
-  'cashflow:manage': 'Catat & hapus biaya',
-  'imports:manage': 'Impor data CSV/Excel',
-  'forecast:read': 'Lihat perkiraan & kalender',
-  'forecast:manage': 'Hitung perkiraan & atur kalender',
-  'ai:read': 'Lihat hasil cek asisten',
-  'ai:approve_draft': 'Tinjau saran ringan & cek kondisi',
-  'ai:approve_critical': 'Setujui atau tolak izin penting',
-  'ai:governance': 'Atur batas asisten & hentikan sementara',
-  'media:read': 'Lihat galeri media toko',
-  'media:manage': 'Unggah & hapus berkas media',
-  'audit:read': 'Lihat catatan aktivitas',
-  'trash:manage': 'Pulihkan atau hapus permanen sampah'
-}
+export { PERMISSION_LABELS } from './permission-labels'

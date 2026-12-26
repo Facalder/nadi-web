@@ -5,6 +5,13 @@ export type CalendarOccurrenceInput = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+export const HOLIDAY_COVERAGE_NOTE =
+  'Libur nasional baru tersedia untuk Desember 2026 sampai Desember 2027.'
+
+export function hasHolidayData(monthKey: string): boolean {
+  return monthKey >= '2026-12' && monthKey <= '2027-12'
+}
+
 export function addDaysToDateKey(dateKey: string, days: number): string {
   const base = new Date(`${dateKey}T12:00:00Z`)
   return new Date(base.getTime() + days * DAY_MS).toISOString().slice(0, 10)
@@ -41,6 +48,18 @@ export function occursOnDate(event: CalendarOccurrenceInput, dateKey: string): b
     event.isRecurringMonthly &&
     event.eventDate < dateKey &&
     event.eventDate.slice(8, 10) === dateKey.slice(8, 10)
+  )
+}
+
+export function eventsOnDate<
+  T extends CalendarOccurrenceInput & { eventCategory: string; workspaceId?: string | null }
+>(events: readonly T[], dateKey: string): T[] {
+  const matched = events.filter((event) => occursOnDate(event, dateKey))
+  const ownCategories = new Set(
+    matched.filter((event) => event.workspaceId !== null).map((event) => event.eventCategory)
+  )
+  return matched.filter(
+    (event) => event.workspaceId !== null || !ownCategories.has(event.eventCategory)
   )
 }
 

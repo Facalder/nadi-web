@@ -22,7 +22,9 @@ export function buildSecurityHeaders(options: SecurityHeadersOptions): SecurityH
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self'"
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'"
   ].join('; ')
 
   const headers: SecurityHeaderEntry[] = [

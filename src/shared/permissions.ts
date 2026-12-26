@@ -72,23 +72,30 @@ export const extraPermissionsSchema = z
 
 export type SystemRoleDefinition = {
   systemKey: WorkspaceRole
-  slug: WorkspaceRole
+  slug: string
   name: string
   description: string
   permissions: readonly Permission[]
 }
 
+export const SYSTEM_ROLE_SLUGS: Record<WorkspaceRole, string> = {
+  owner: 'pemilik',
+  manager: 'manajer',
+  cashier: 'kasir',
+  staff: 'staf'
+}
+
 export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
   {
     systemKey: 'owner',
-    slug: 'owner',
+    slug: SYSTEM_ROLE_SLUGS.owner,
     name: 'Pemilik Usaha',
     description: 'Akses penuh seluruh operasional toko, peran, karyawan, dan tata kelola AI',
     permissions: APP_PERMISSIONS
   },
   {
     systemKey: 'manager',
-    slug: 'manager',
+    slug: SYSTEM_ROLE_SLUGS.manager,
     name: 'Manajer Operasional',
     description:
       'Kelola operasional harian, void POS, inventori, dan persetujuan dalam batas delegasi',
@@ -123,7 +130,7 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
   },
   {
     systemKey: 'cashier',
-    slug: 'cashier',
+    slug: SYSTEM_ROLE_SLUGS.cashier,
     name: 'Kasir',
     description: 'Buka/tutup shift kasir, checkout POS, pelanggan, dan pantau kesiapan pesanan',
     permissions: [
@@ -141,7 +148,7 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
   },
   {
     systemKey: 'staff',
-    slug: 'staff',
+    slug: SYSTEM_ROLE_SLUGS.staff,
     name: 'Staf Operasional',
     description: 'Antrean pesanan dapur, cek katalog produk, dan penerimaan stok dasar',
     permissions: [

@@ -24,14 +24,14 @@ export function normalizeApiError(error: unknown): ApiClientError {
       return new ApiClientError({
         status: 504,
         code: 'REQUEST_TIMEOUT',
-        message: 'Waktu permintaan ke server habis. Silakan coba lagi.'
+        message: 'Permintaan memakan waktu terlalu lama. Coba lagi sebentar.'
       })
     }
     if (!error.response) {
       return new ApiClientError({
         status: 503,
         code: 'NETWORK_ERROR',
-        message: 'Gagal terhubung ke server. Periksa koneksi jaringan Anda.'
+        message: 'Tidak bisa terhubung. Periksa koneksi internetmu.'
       })
     }
     const status = error.response.status
