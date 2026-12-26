@@ -6,8 +6,8 @@ Aplikasi full-stack Next.js App Router (`16.x`) + Hono (`5.x`) yang berjalan di 
 
 1. **Orientasi Awal:** Baca file terbaru di `logs/checkpoints/` untuk mengetahui progres terakhir, blocker, dan langkah selanjutnya.
 2. **Decision Gate:** Tentukan mode sebelum menyentuh kode:
-   - **`Code-Only`** (`src/server/**`, `src/shared/**`, `src/lib/**`, `src/features/*/api/**`, `src/features/*/hooks/**`, `src/features/*/types.ts`, `tests/**`, `scripts/**`): ikuti `AGENTS.md`, `ponytail`, `security-audit`, `docs/backend-architecture.md`, dan `docs/error-handling-and-nfr.md`. Jangan memuat `docs/design-spec.md` atau `docs/antislop-ai.md`.
-   - **`Code-for-Design`** (`src/app/**/*.css`, `layout.tsx`, `page.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `src/components/**`, `src/features/*/components/**`, `stories/**`, `.ladle/**`): baca `docs/design-spec.md`, `docs/antislop-ai.md`, dan `docs/frontend-standards.md` bersama `AGENTS.md`.
+   - **`Code-Only`** (`src/server/**`, `src/shared/**`, `src/lib/**`, `src/features/*/api/**`, `src/features/*/hooks/**`, `src/features/*/types.ts`, `tests/**`, `scripts/**`): ikuti `AGENTS.md`, `ponytail`, `security-audit`, `docs/backend-architecture.md`, dan `docs/error-handling-and-nfr.md`. Jangan memuat `docs/design-spec.md`, `docs/antislop-ai.md`, atau `docs/ux-guidelines.md`.
+   - **`Code-for-Design`** (`src/app/**/*.css`, `layout.tsx`, `page.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `src/components/**`, `src/features/*/components/**`, `stories/**`, `.ladle/**`): baca `docs/design-spec.md`, `docs/antislop-ai.md`, `docs/ux-guidelines.md`, dan `docs/frontend-standards.md` bersama `AGENTS.md`.
    - **`Hybrid` (Fitur Full-Stack):** Kerjakan dari dalam ke luar (_inside-out_): selesaikan kontrak, skema, & data (`Code-Only`), lalu bangun antarmuka (`Code-for-Design`).
 3. **Verifikasi Wajib:** Jalankan `bun run format:check && bun run lint && bun run typecheck && bun run check:rules && bun run test && bun run ui:build && bun run build`.
 4. **Checkpoint & ADR:** Catat status akhir ke `logs/checkpoints/YYYY-MM-DD-<topik>.md` dan promosikan keputusan arsitektur permanen ke `docs/adr/`.
@@ -33,13 +33,15 @@ Aplikasi full-stack Next.js App Router (`16.x`) + Hono (`5.x`) yang berjalan di 
    - Impor Vercel AI SDK (`ai`, `@ai-sdk/*`) hanya diizinkan di dalam `src/server/llm/**`.
 4. **Layering Backend (`src/server/modules/<fitur>/`):** Wajib `Controller -> Service -> Repository + <fitur>.types.ts`. Controller dilarang menyentuh DB/Cache/Storage/LLM, `c.req.json()` mentah, atau `zValidator` tanpa `zodValidationHook`; Service dilarang mengimpor `hono` atau repository modul lain; Repository dilarang mengimpor `@/server/cache`; Controller/Service wajib melempar subclass `AppError`; `*.types.ts` murni tipe; dilarang `interface I*`.
 5. **Layering Frontend (`src/features/<fitur>/`):** Wajib `types.ts -> api/ -> hooks/ -> components/`. `page.tsx` dan `layout.tsx` wajib RSC tanpa `'use client'`. Dilarang `@radix-ui/*`, `hono/client`, `fetch()` liar, atau impor internal lintas fitur. Setiap form baru/integrasi wajib memakai **TanStack Form (`@tanstack/react-form`) + Zod (`zod`)** (tanpa state validasi manual per field atau regex duplikat; lihat `docs/frontend-standards.md`).
-6. **Design & A11y AST:** Dilarang `<hr>`, `<img>` (wajib `Image` resmi dari `next/image`), `transition-all`, dan `...` ASCII (gunakan `…`). Kontrol form di `src/features/**` dan `src/components/layout/**` wajib memiliki `name`, `autoComplete`, dan `placeholder` berakhiran `…`. `<SelectItem>` di `<SelectContent>` wajib dibungkus `<SelectGroup>`. Ikon dekoratif `@phosphor-icons/react` di `src/features/**`, `src/components/layout/**`, dan `src/app/**` wajib `aria-hidden="true"` (atau `aria-label`).
-7. **Keamanan Artefak Git:** Dilarang meng-commit hasil kompilasi, coverage, report Playwright, dump SQLite, atau file rahasia (dijaga `.gitignore`, `scripts/check-staged-artifacts.ts` di `lefthook.yml`, dan `ci.yml`).
+6. **Design & A11y AST:** Dilarang `<hr>`, `<img>` (wajib `Image` resmi dari `next/image`), `transition-all`, dan `...` ASCII (gunakan `…`). Kontrol form di `src/features/**` dan `src/components/layout/**` wajib memiliki `name`, `autoComplete`, dan `placeholder` berakhiran `…`. `<SelectItem>` di `<SelectContent>` wajib dibungkus `<SelectGroup>`. Ikon dekoratif `@phosphor-icons/react` di `src/features/**`, `src/components/layout/**`, dan `src/app/**` wajib `aria-hidden="true"` (atau `aria-label`). `Button` dan `InputGroupButton` di ketiga lokasi itu dilarang memakai ukuran `xs`/`icon-xs`, dan ukuran `icon*` wajib memiliki `aria-label` atau `aria-labelledby`.
+7. **Komponen shadcn:** Di luar `src/components/ui/**` dan `src/server/mail/**`, dilarang elemen asli `button`, `input`, `textarea`, `select`, `label`, `fieldset`, `legend`, `table`, `dialog`, `progress`, dan permukaan kartu buatan sendiri; pakai komponen `src/components/ui/` yang sudah ada (tabel pemetaan di `docs/frontend-standards.md` §6).
+8. **Keamanan Artefak Git:** Dilarang meng-commit hasil kompilasi, coverage, report Playwright, dump SQLite, atau file rahasia (dijaga `.gitignore`, `scripts/check-staged-artifacts.ts` di `lefthook.yml`, dan `ci.yml`).
 
 ## Referensi Teknis & Perintah Harian
 
 - Arsitektur Backend, Caching, Drizzle D1, Soft-Delete & RBAC: `docs/backend-architecture.md`
 - Standar Frontend, Fetch Client, Media/R2 & Notification System: `docs/frontend-standards.md`
+- Panduan UX, Alur Kritis & Checklist Review: `docs/ux-guidelines.md`
 - Kontrak Error & Standar NFR (`ponytail`): `docs/error-handling-and-nfr.md`
 - Strategi Pengujian & Higienitas Artefak: `docs/testing-strategy.md`
 - `bun run dev` | `bun run cf:types` | `npx hono request /api/v1/health src/server/api/app.ts`
