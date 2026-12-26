@@ -1,6 +1,6 @@
 import 'server-only'
 import { isNull } from 'drizzle-orm'
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { BUSINESS_TYPES, WORKSPACE_STATUSES } from '@/shared/enums'
 import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { user } from './user'
@@ -19,6 +19,8 @@ export const workspaces = sqliteTable(
     status: text('status', { enum: WORKSPACE_STATUSES }).notNull().default('active'),
     suspendedReason: text('suspended_reason'),
     timezone: text('timezone').notNull().default('Asia/Jakarta'),
+    latitude: real('latitude'),
+    longitude: real('longitude'),
     currency: text('currency').notNull().default('IDR'),
     logoUrl: text('logo_url'),
     address: text('address'),

@@ -1,6 +1,6 @@
 import 'server-only'
 import { isNull } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { workspaces } from './workspaces'
 
@@ -17,6 +17,9 @@ export const suppliers = sqliteTable(
     email: text('email'),
     leadTimeDays: integer('lead_time_days').notNull().default(2),
     notes: text('notes'),
+    address: text('address'),
+    latitude: real('latitude'),
+    longitude: real('longitude'),
     ...timestampColumns(),
     ...softDeleteColumns()
   },
