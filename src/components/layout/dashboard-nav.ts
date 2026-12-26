@@ -5,6 +5,7 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
+  HeartbeatIcon,
   ClipboardTextIcon,
   ClockCounterClockwiseIcon,
   CookingPotIcon,
@@ -176,6 +177,12 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
         href: DASHBOARD_SUBPATHS.APPROVAL_MESSAGES,
         label: 'Pesan Pelanggan',
         icon: ChatCircleTextIcon,
+        anyPermissions: ['ai:read']
+      },
+      {
+        href: DASHBOARD_SUBPATHS.SCREENING,
+        label: 'Pemeriksaan Toko',
+        icon: HeartbeatIcon,
         anyPermissions: ['ai:read']
       },
       {

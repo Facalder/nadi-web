@@ -53,6 +53,13 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
     subtitle: 'Pesan yang siap kamu kirim lewat WhatsApp',
     helpTips: ['Pesan tidak terkirim sendiri. Buka di WhatsApp, lalu tekan kirim.']
   },
+  [DASHBOARD_SUBPATHS.SCREENING]: {
+    title: 'Pemeriksaan Toko',
+    subtitle: 'Skor toko, pemasok, dan pelanggan',
+    helpTips: [
+      'Skor dihitung dari data tokomu. Saran harga atau sapaan baru jalan setelah kamu setujui.'
+    ]
+  },
   [DASHBOARD_SUBPATHS.APPROVAL_HISTORY]: {
     title: 'Riwayat Cek',
     subtitle: 'Catatan pemeriksaan toko oleh asisten',
