@@ -19,4 +19,4 @@
 
 - Target viewport uji: `320px`, `390px`, `768px`, `1024px`, dan `1440px`.
 - Zero horizontal overflow pada seluruh breakpoint; grid multi-kolom meruntuh bersih menjadi 1 kolom di mobile.
-- Seluruh komponen interaktif di seluruh halaman (root, auth, onboarding, dan dashboard — tombol, input, select, input-group, menu, sidebar, dan tab) memakai ukuran seragam `default` (`h-9`, tanpa memaksakan `size="lg"`, `h-11`, atau `min-h-11`), dengan focus indicator `2px solid var(--ring)` selalu terlihat di mode terang maupun gelap.
+- Seluruh komponen interaktif di seluruh halaman (root, auth, onboarding, dan dashboard — tombol, input, select, input-group, menu, sidebar, dan tab) memakai ukuran seragam `default` (`h-9`, tanpa memaksakan `size="lg"`, `h-11`, atau `min-h-11`), dengan focus indicator `2px solid var(--ring)` selalu terlihat di mode terang maupun gelap. Ukuran `xs`/`icon-xs` (`24px`) dilarang di luar `src/components/ui/**`. Pemakaian `sm`/`icon-sm` (`32px`) yang sudah ada adalah utang lama; kode baru memakai `default` atau `icon`.

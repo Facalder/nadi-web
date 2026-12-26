@@ -12,6 +12,8 @@ Setiap perubahan antarmuka wajib mengikuti urutan analisis berikut sebelum imple
 4. **`shadcn` & `tailwind-design-system`:** Memakai primitif `@base-ui/react` (`src/components/ui/*`) dan token CSS di `src/app/css/{color,typography,globals}.css`.
 5. **`ponytail`:** Menulis implementasi paling ringkas tanpa komponen/wrapper spekulatif dan tanpa komentar kode.
 
+Sebelum implementasi dan saat review, periksa rancangan dengan checklist di `docs/ux-guidelines.md`.
+
 ### Navigasi Dashboard
 
 - Setiap halaman dashboard tampil langsung di sidebar (`dashboard-nav.ts`). Dilarang menyembunyikan halaman di balik tab.
@@ -31,6 +33,8 @@ Seluruh komunikasi HTTP klien terpusat di `src/features/<fitur>/api/*.api.ts` me
 ### Format Rupiah
 
 Ikuti penulisan Bank Indonesia: `Rp1.245.000` (tanpa spasi, titik untuk ribuan, koma untuk desimal). Bentuk singkat menulis satuan utuh: `Rp1,2 juta`. Selalu pakai `formatIdr` atau `formatIdrCompact` dari `@/shared/format`, termasuk di email dan pesan galat server. Jangan merangkai `Rp` secara manual.
+
+Setiap isian uang wajib memakai `RupiahField` atau `RupiahInput` dari `@/components/layout/rupiah-input`. Keduanya menampilkan titik ribuan saat diketik, menyimpan angka murni, dan membiarkan isian kosong tetap kosong. Label tidak perlu `(Rp)` karena awalan sudah tampil. `check:rules` (`ui-use-rupiah-input`) menolak `Input` polos bernama `*Idr` atau berlabel `(Rp)`; isian bernama dinamis tetap harus diperiksa saat review.
 
 ## 3. Resources Optimization (`next/image`, Fonts, & Cloudflare R2)
 
@@ -61,10 +65,31 @@ Gunakan komponen notifikasi sesuai tingkat urgensi dan konteks interaksi. Dilara
 Setiap formulir produksi wajib memakai **TanStack Form (`@tanstack/react-form`)** dengan validasi **Zod (`zod`)** via Standard Schema (tanpa paket adapter terpisah). Dilarang menulis state error manual dengan `useState` dan regex validasi duplikat per komponen.
 
 - **Satu Sumber Skema:** Definisikan atau impor skema Zod bersama di `src/shared/` (bukan `src/features/*/types.ts` karena file tersebut wajib murni tipe) agar kontrak klien sinkron dengan `zValidator` di server.
-- **Konfigurasi `useForm`:** Gunakan `defaultValues` eksplisit dan `validators: { onBlur: schema, onSubmit: schema }` (gunakan `onChange` hanya bila umpan balik instan diperlukan, hindari menampilkan error sebelum pengguna selesai mengetik). Gunakan `<form method="POST" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); void form.handleSubmit() }}>`.
+- **Konfigurasi `useForm`:** Gunakan `defaultValues` eksplisit dan `validators: { onChange: schema, onSubmit: schema }` dengan tampilan pesan galat hanya saat `field.state.meta.isBlurred || form.state.submissionAttempts > 0` agar error tidak muncul sebelum selesai mengetik tetapi tombol Enter langsung bekerja begitu isian diperbaiki. Gunakan `<form method="POST" noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); void form.handleSubmit() }}>`.
 - **Integrasi Primitif & A11y:**
   - Hubungkan tiap kontrol ke `<Field data-invalid={...}>`, `<FieldLabel htmlFor={id}>`, dan `<FieldError id={`${id}-error`}>` dari `src/components/ui/field.tsx`.
   - Isi `name`, `id`, `autoComplete`, `spellCheck={false}` (untuk email/identifier), `enterKeyHint`, dan `placeholder` berakhiran `…`.
   - Pasang `aria-invalid` dan `aria-describedby` ke elemen error/deskripsi serta fokuskan field pertama yang gagal saat submit.
 - **Error Server (`422`):** Petakan `issues` per-field dari respons API ke error field TanStack Form tanpa memicu toast duplikat; tampilkan error umum formulir dengan `<Alert variant="destructive">` (`meta: { suppressGlobalErrorToast: true }`).
 - **Status Migrasi:** `@tanstack/react-form` sudah terpasang dan seluruh form auth (`login-form.tsx`, `register-form.tsx`, `forgot-password-form.tsx`, `reset-password-form.tsx`, `change-password-form.tsx`) telah dimigrasikan ke TanStack Form + skema Zod bersama di `src/shared/auth-schemas.ts`. Aturan AST pemblokir di `scripts/check-code-rules.ts` dapat diaktifkan sebagai langkah lanjutan bila diperlukan.
+
+## 6. Komponen UI (shadcn)
+
+Semua halaman memakai komponen di `src/components/ui/`. Jangan membuat ulang komponen yang sudah ada. Bila belum ada, tambahkan lewat `bunx --bun shadcn@latest add <nama>`.
+
+| Kebutuhan                         | Komponen                                    |
+| --------------------------------- | ------------------------------------------- |
+| Aksi                              | `Button`                                    |
+| Tombol dua keadaan                | `Toggle`                                    |
+| Pilihan 2–7 opsi                  | `ToggleGroup` + `ToggleGroupItem`           |
+| Teks, berkas                      | `Input`, `Textarea`                         |
+| Centang, pilihan tunggal          | `Checkbox`, `RadioGroup`, `Switch`          |
+| Label dan kelompok kontrol        | `Label`, `Field`, `FieldSet`, `FieldLegend` |
+| Permukaan kartu (`div`)           | `Card`                                      |
+| Permukaan kartu (`section`)       | `Panel variant="muted"`                     |
+| Permukaan pada `li`, `ul`, `form` | `Item variant="outline" render={<li />}`    |
+| Status, kosong, memuat            | `Alert`, `Empty`, `Skeleton`, `Spinner`     |
+
+- `className` pada komponen untuk tata letak; jangan menulis ulang warna dan border bawaan.
+- Pengecualian: `src/components/ui/**` (primitif) dan `src/server/mail/**` (klien email memerlukan HTML asli).
+- Ditegakkan `bun run check:rules` (`ui-use-shadcn`, `ui-use-shadcn-surface`).
