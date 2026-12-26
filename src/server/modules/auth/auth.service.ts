@@ -2,7 +2,7 @@ import 'server-only'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/server/api/errors'
 import { requireDb } from '@/server/api/module-helpers'
 import { createBetterAuth } from '@/server/auth/better-auth'
-import { isUserBanned } from '@/server/auth/better-auth-hooks'
+import { isUserBanned, sendPasswordChangedNotice } from '@/server/auth/better-auth-hooks'
 import { hashPassword, verifyPassword } from '@/server/auth/password'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
@@ -22,6 +22,7 @@ import {
   findUserWorkspaces,
   switchSessionWorkspaceBatch
 } from './auth.repository'
+import { recordSessionActivity } from './auth-sessions.service'
 import type {
   AuthActor,
   AuthMeResult,
@@ -48,6 +49,7 @@ type BetterAuthSessionRecord = {
   token: string
   expiresAt: Date | string
   activeWorkspaceId?: string | null
+  lastActiveAt?: Date | string | null
 }
 
 type MembershipWithRoleRow = NonNullable<Awaited<ReturnType<typeof findActiveMembershipWithRole>>>
@@ -61,6 +63,7 @@ function toWorkspaceAccessContext(row: MembershipWithRoleRow): WorkspaceAccessCo
     workspaceId: row.workspaceId,
     workspaceName: row.workspaceName,
     workspaceSlug: row.workspaceSlug,
+    workspaceLogoUrl: row.workspaceLogoUrl,
     workspaceStatus: row.workspaceStatus,
     memberId: row.memberId,
     roleId: row.roleId,
@@ -164,6 +167,8 @@ export async function resolveActorFromHeaders(
     throw new ForbiddenError('Akun sedang diblokir sementara', 'USER_BANNED')
   }
 
+  await recordSessionActivity(bindings, sessionData)
+
   const activeWorkspaceId = sessionData.activeWorkspaceId ?? null
   const db = requireDb(bindings)
   const workspace = activeWorkspaceId
@@ -226,13 +231,10 @@ export async function switchActiveWorkspace(
   const db = requireDb(bindings)
   const row = await findActiveMembershipWithRole(db, actor.userId, input.workspaceId)
   if (!row || !row.memberIsActive) {
-    throw new ForbiddenError('Anda bukan anggota aktif di workspace ini', 'WORKSPACE_ACCESS_DENIED')
+    throw new ForbiddenError('Kamu bukan anggota aktif di toko ini', 'WORKSPACE_ACCESS_DENIED')
   }
   if (row.workspaceStatus !== 'active') {
-    throw new ForbiddenError(
-      'Workspace sedang dinonaktifkan oleh administrator',
-      'WORKSPACE_SUSPENDED'
-    )
+    throw new ForbiddenError('Toko sedang dinonaktifkan oleh administrator', 'WORKSPACE_SUSPENDED')
   }
 
   await switchSessionWorkspaceBatch(db, {
@@ -254,13 +256,13 @@ export async function completeFirstPasswordChange(
 ): Promise<{ updated: true }> {
   if (!actor.mustChangePassword) {
     throw new BadRequestError(
-      'Password awal sudah diperbarui; gunakan fitur ubah password reguler',
+      'Kata sandi awal sudah diperbarui; gunakan fitur ubah kata sandi biasa',
       'FIRST_PASSWORD_ALREADY_COMPLETED'
     )
   }
   if (input.currentPassword === input.newPassword) {
     throw new BadRequestError(
-      'Password baru harus berbeda dari password sementara',
+      'Kata sandi baru harus berbeda dari kata sandi sementara',
       'SAME_PASSWORD_NOT_ALLOWED'
     )
   }
@@ -276,7 +278,7 @@ export async function completeFirstPasswordChange(
     password: input.currentPassword
   })
   if (!isMatch) {
-    throw new BadRequestError('Password sementara tidak sesuai', 'INVALID_CURRENT_PASSWORD')
+    throw new BadRequestError('Kata sandi sementara tidak sesuai', 'INVALID_CURRENT_PASSWORD')
   }
 
   const newPasswordHash = await hashPassword(input.newPassword)
@@ -289,6 +291,7 @@ export async function completeFirstPasswordChange(
     newPasswordHash,
     requestId
   })
-
+  const notice = { email: actor.email, name: actor.name, source: 'first_login' as const, bindings }
+  await sendPasswordChangedNotice(notice)
   return { updated: true }
 }

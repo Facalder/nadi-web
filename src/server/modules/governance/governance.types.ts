@@ -5,6 +5,7 @@ export type GovernancePolicyDto = {
   workspaceId: string
   proactiveScanEnabled: boolean
   scanIntervalHours: ScanIntervalHours
+  scanIntervalMinutes: number
   lastProactiveScanAt: string | null
   nextScheduledScanAt: string | null
   lastDataMutatedAt: string | null
@@ -16,6 +17,9 @@ export type GovernancePolicyDto = {
   maxDiscountPercent: number
   managerMaxPoAmountIdr: number
   managerMaxDiscountPercent: number
+  autoRestockEnabled: boolean
+  autoRestockMaxOrderIdr: number
+  autoRestockDailyMaxIdr: number
   updatedBy: string | null
   updatedAt: string
 }
@@ -23,10 +27,14 @@ export type GovernancePolicyDto = {
 export type UpdateGovernancePolicyInput = {
   proactiveScanEnabled?: boolean
   scanIntervalHours?: ScanIntervalHours
+  scanIntervalMinutes?: number
   maxPoAmountIdr?: number
   maxDiscountPercent?: number
   managerMaxPoAmountIdr?: number
   managerMaxDiscountPercent?: number
+  autoRestockEnabled?: boolean
+  autoRestockMaxOrderIdr?: number
+  autoRestockDailyMaxIdr?: number
 }
 
 export type KillSwitchActivateInput = {

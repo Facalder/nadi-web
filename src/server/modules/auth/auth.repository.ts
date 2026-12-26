@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, isNull, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, ne } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import {
   account,
@@ -17,7 +17,9 @@ export async function findUserWorkspaces(db: AppDatabase, userId: string) {
       workspaceId: workspaces.id,
       name: workspaces.name,
       slug: workspaces.slug,
+      logoUrl: workspaces.logoUrl,
       businessType: workspaces.businessType,
+      businessTypeLabel: workspaces.businessTypeLabel,
       status: workspaces.status,
       roleId: workspaceRoles.id,
       roleSlug: workspaceRoles.slug,
@@ -50,6 +52,7 @@ export async function findActiveMembershipWithRole(
       workspaceId: workspaces.id,
       workspaceName: workspaces.name,
       workspaceSlug: workspaces.slug,
+      workspaceLogoUrl: workspaces.logoUrl,
       workspaceStatus: workspaces.status,
       memberId: workspaceMembers.id,
       memberIsActive: workspaceMembers.isActive,
@@ -120,6 +123,76 @@ export async function switchSessionWorkspaceBatch(
       actorRole: params.actorRole,
       executionStatus: 'success',
       occurredAt: now
+    })
+  ])
+}
+
+export async function touchSessionActivity(
+  db: AppDatabase,
+  sessionId: string,
+  now: Date
+): Promise<void> {
+  await db.update(session).set({ lastActiveAt: now }).where(eq(session.id, sessionId))
+}
+
+export async function findActiveSessions(db: AppDatabase, userId: string, now: Date) {
+  return db
+    .select({
+      id: session.id,
+      userAgent: session.userAgent,
+      ipAddress: session.ipAddress,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+      lastActiveAt: session.lastActiveAt
+    })
+    .from(session)
+    .where(and(eq(session.userId, userId), gt(session.expiresAt, now)))
+    .orderBy(desc(session.lastActiveAt), desc(session.createdAt))
+    .limit(50)
+}
+
+export async function findOwnedSession(db: AppDatabase, userId: string, sessionId: string) {
+  const rows = await db
+    .select({ id: session.id })
+    .from(session)
+    .where(and(eq(session.id, sessionId), eq(session.userId, userId)))
+    .limit(1)
+  return rows[0] ?? null
+}
+
+export async function deleteSessionsBatch(
+  db: AppDatabase,
+  params: {
+    userId: string
+    currentSessionId: string
+    targetSessionId: string | null
+    workspaceId: string | null
+    actorRole: string
+    requestId?: string
+  }
+): Promise<void> {
+  const target = params.targetSessionId
+  await db.batch([
+    db
+      .delete(session)
+      .where(
+        and(
+          eq(session.userId, params.userId),
+          ne(session.id, params.currentSessionId),
+          target ? eq(session.id, target) : undefined
+        )
+      ),
+    db.insert(auditLogs).values({
+      workspaceId: params.workspaceId,
+      requestId: params.requestId ?? null,
+      eventCategory: 'auth',
+      action: target ? 'session_revoked' : 'other_sessions_revoked',
+      entityType: 'session',
+      entityId: target ?? params.currentSessionId,
+      actorId: params.userId,
+      actorRole: params.actorRole,
+      executionStatus: 'success',
+      occurredAt: new Date()
     })
   ])
 }

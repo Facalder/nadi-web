@@ -112,7 +112,7 @@ export function assertPrivilegeBoundaries(params: {
   const combined = [...params.rolePermissions, ...(params.overrides?.grant ?? [])]
   if (!isSubsetPermissions(combined, params.actorEffectivePermissions)) {
     throw new ForbiddenError(
-      'Anda tidak dapat memberikan permission yang tidak Anda miliki',
+      'Kamu tidak dapat memberikan izin yang tidak kamu miliki',
       'PRIVILEGE_ESCALATION_DENIED'
     )
   }
@@ -138,7 +138,7 @@ export function assertCanManageExistingMember(params: {
 }): void {
   if (params.existingSystemKey === 'owner' && params.actorSystemKey !== 'owner') {
     throw new ForbiddenError(
-      'Anda tidak memiliki izin mengelola anggota pemilik',
+      'Kamu tidak memiliki izin mengelola anggota pemilik',
       'PRIVILEGE_ESCALATION_DENIED'
     )
   }
@@ -147,7 +147,7 @@ export function assertCanManageExistingMember(params: {
     !isSubsetPermissions(params.existingEffectivePermissions, params.actorEffectivePermissions)
   ) {
     throw new ForbiddenError(
-      'Anda tidak dapat mengelola anggota dengan izin lebih tinggi dari Anda',
+      'Kamu tidak dapat mengelola anggota dengan izin lebih tinggi darimu',
       'PRIVILEGE_ESCALATION_DENIED'
     )
   }
@@ -171,7 +171,7 @@ export function assertMemberUpdateAllowed(params: {
     existingEffectivePermissions: params.existingEffectivePermissions
   })
   if (params.existingUserId === params.actorUserId && params.input.isActive === false) {
-    throw new BadRequestError('Anda tidak dapat menonaktifkan keanggotaan diri sendiri')
+    throw new BadRequestError('Kamu tidak dapat menonaktifkan keanggotaan diri sendiri')
   }
   if (
     params.workspaceOwnerId === params.existingUserId &&
@@ -179,7 +179,7 @@ export function assertMemberUpdateAllowed(params: {
       (params.input.roleId && params.input.roleId !== params.existingRoleId))
   ) {
     throw new ForbiddenError(
-      'Pemilik utama workspace tidak dapat dinonaktifkan atau diganti rolenya',
+      'Pemilik utama toko tidak dapat dinonaktifkan atau diganti jabatannya',
       'WORKSPACE_OWNER_PROTECTED'
     )
   }
@@ -214,13 +214,10 @@ export function assertMemberRemovable(params: {
   workspaceOwnerId: string
 }): void {
   if (params.workspaceOwnerId === params.existingUserId) {
-    throw new ForbiddenError(
-      'Pemilik utama workspace tidak dapat dihapus',
-      'WORKSPACE_OWNER_PROTECTED'
-    )
+    throw new ForbiddenError('Pemilik utama toko tidak dapat dihapus', 'WORKSPACE_OWNER_PROTECTED')
   }
   if (params.existingUserId === params.actorUserId) {
-    throw new BadRequestError('Anda tidak dapat menghapus keanggotaan diri sendiri')
+    throw new BadRequestError('Kamu tidak dapat menghapus keanggotaan diri sendiri')
   }
   assertCanManageExistingMember({
     actorSystemKey: params.actorSystemKey,

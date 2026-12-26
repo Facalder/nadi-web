@@ -49,7 +49,7 @@ export const TRASH_RBAC_HANDLERS: Record<
         !isSubsetPermissions(rolePerms, actorWorkspace.effectivePermissions)
       ) {
         throw new ForbiddenError(
-          'Anda tidak dapat memulihkan jabatan yang memiliki izin melebihi hak akses Anda',
+          'Kamu tidak dapat memulihkan jabatan yang memiliki izin melebihi hak aksesmu',
           'PRIVILEGE_ESCALATION_DENIED'
         )
       }
@@ -174,7 +174,7 @@ export const TRASH_RBAC_HANDLERS: Record<
         !isSubsetPermissions(restoredPerms, actorWorkspace.effectivePermissions)
       ) {
         throw new ForbiddenError(
-          'Anda tidak dapat memulihkan anggota yang memiliki izin melebihi hak akses Anda',
+          'Kamu tidak dapat memulihkan anggota yang memiliki izin melebihi hak aksesmu',
           'PRIVILEGE_ESCALATION_DENIED'
         )
       }
@@ -190,7 +190,7 @@ export const TRASH_RBAC_HANDLERS: Record<
             )
           )
           .limit(1),
-        'Pengguna ini sudah terdaftar aktif di workspace'
+        'Pengguna ini sudah terdaftar aktif di toko ini'
       )
       if (row.employeeCode) {
         await assertNoActiveRow(

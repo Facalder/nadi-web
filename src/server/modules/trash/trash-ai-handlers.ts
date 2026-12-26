@@ -4,6 +4,7 @@ import { NotFoundError } from '@/server/api/errors'
 import {
   aiActionProposals,
   aiInsights,
+  aiWorkflows,
   businessCalendarEvents,
   customerMessageSimulations
 } from '@/server/db/schema'
@@ -13,6 +14,7 @@ type AiTrashKey =
   | 'business_calendar_event'
   | 'ai_insight'
   | 'ai_action_proposal'
+  | 'ai_workflow'
   | 'customer_message_simulation'
 
 export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
@@ -164,6 +166,41 @@ export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
             eq(aiActionProposals.id, entityId),
             eq(aiActionProposals.workspaceId, workspaceId),
             isNotNull(aiActionProposals.deletedAt)
+          )
+        )
+  },
+  ai_workflow: {
+    cacheNamespace: () => 'chat',
+    validateRestore: async (db, workspaceId, entityId) => {
+      const rows = await db
+        .select({ id: aiWorkflows.id })
+        .from(aiWorkflows)
+        .where(
+          and(
+            eq(aiWorkflows.id, entityId),
+            eq(aiWorkflows.workspaceId, workspaceId),
+            isNotNull(aiWorkflows.deletedAt)
+          )
+        )
+        .limit(1)
+      if (!rows[0]) {
+        throw new NotFoundError('Alur kerja asisten di sampah tidak ditemukan')
+      }
+    },
+    buildRestore: (db, workspaceId, entityId, now) =>
+      db
+        .update(aiWorkflows)
+        .set({ deletedAt: null, deletedBy: null, updatedAt: now })
+        .where(and(eq(aiWorkflows.id, entityId), eq(aiWorkflows.workspaceId, workspaceId))),
+    canPurge: async () => true,
+    buildHardDelete: (db, workspaceId, entityId) =>
+      db
+        .delete(aiWorkflows)
+        .where(
+          and(
+            eq(aiWorkflows.id, entityId),
+            eq(aiWorkflows.workspaceId, workspaceId),
+            isNotNull(aiWorkflows.deletedAt)
           )
         )
   },

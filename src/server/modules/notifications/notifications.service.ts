@@ -2,6 +2,8 @@ import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
+  buildLikePattern,
+  bumpModuleCache,
   decodeTimestampCursor,
   requireActiveWorkspace,
   requireDb,
@@ -11,20 +13,30 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import type { NotificationCategory, NotificationSeverity } from '@/shared/enums'
 import {
-  NOTIFICATION_CATEGORIES,
-  type NotificationCategory,
-  type NotificationSeverity
-} from '@/shared/enums'
+  isSafeInternalActionUrl,
+  type NotificationEmailStatus,
+  type NotificationEventKey,
+  type NotificationSourceModule
+} from '@/shared/media-notification-schemas'
+import { hasPermission } from '@/shared/permissions'
+import { parseMutedCategoriesJson } from './notification-catalog'
+import { dispatchNotificationCore } from './notification-dispatcher'
+import { findMutedCategoriesJson, upsertMutedCategories } from './notification-prefs-queries'
+import {
+  acknowledgeAllWorkspaceInsights,
+  acknowledgeInsightsByRunId,
+  hasPendingProposalsForRun
+} from './notification-read-sync'
+import { bumpNotificationVersion, getNotificationVersion } from './notification-version'
 import {
   countUnreadNotifications,
-  findMutedCategoriesJson,
   findVisibleNotificationById,
   insertAllVisibleNotificationReads,
   insertNotificationRead,
   insertNotificationRow,
   listNotificationsCursor,
-  upsertMutedCategories,
   type NotificationAudience,
   type NotificationRow
 } from './notifications.repository'
@@ -32,52 +44,12 @@ import type {
   EmitNotificationInput,
   ListNotificationsQuery,
   NotificationDto,
+  NotificationEvent,
   NotificationListResultDto,
   NotificationPreferencesDto
 } from './notifications.types'
 
-function versionKey(workspaceId: string): string {
-  return `notif:ver:${workspaceId}`
-}
-
-export async function getNotificationVersion(
-  workspaceId: string,
-  bindings: RuntimeBindings
-): Promise<string> {
-  if (!bindings.CACHE_KV) return '0'
-  try {
-    return (await bindings.CACHE_KV.get(versionKey(workspaceId))) ?? '0'
-  } catch {
-    return '0'
-  }
-}
-
-async function bumpNotificationVersion(
-  workspaceId: string,
-  bindings: RuntimeBindings
-): Promise<string> {
-  const next = `${Date.now()}`
-  if (!bindings.CACHE_KV) return next
-  try {
-    await bindings.CACHE_KV.put(versionKey(workspaceId), next, { expirationTtl: 86_400 })
-  } catch {
-    return next
-  }
-  return next
-}
-
-function parseMutedCategories(raw: string | null): NotificationCategory[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed)
-      ? NOTIFICATION_CATEGORIES.filter((category) => parsed.includes(category))
-      : []
-  } catch (error) {
-    getLogger().warn({ err: error }, 'Preferensi notifikasi tersimpan tidak dapat dibaca')
-    return []
-  }
-}
+export { getNotificationVersion } from './notification-version'
 
 async function resolveAudience(db: AppDatabase, actor: AuthActor): Promise<NotificationAudience> {
   const workspace = requireActiveWorkspace(actor)
@@ -86,7 +58,7 @@ async function resolveAudience(db: AppDatabase, actor: AuthActor): Promise<Notif
     workspaceId: workspace.workspaceId,
     userId: actor.userId,
     permissions: workspace.effectivePermissions,
-    mutedCategories: parseMutedCategories(raw)
+    mutedCategories: parseMutedCategoriesJson(raw)
   }
 }
 
@@ -96,9 +68,12 @@ function toNotificationDto(row: NotificationRow): NotificationDto {
     workspaceId: row.workspaceId,
     category: row.category as NotificationCategory,
     severity: row.severity as NotificationSeverity,
+    eventKey: row.eventKey as NotificationEventKey,
+    sourceModule: row.sourceModule as NotificationSourceModule,
+    emailStatus: row.emailStatus as NotificationEmailStatus,
     title: row.title,
     body: row.body,
-    actionUrl: row.actionUrl,
+    actionUrl: isSafeInternalActionUrl(row.actionUrl) ? row.actionUrl : null,
     entityType: row.entityType,
     entityId: row.entityId,
     readAt: row.readAt ? row.readAt.toISOString() : null,
@@ -114,6 +89,10 @@ export async function emitWorkspaceNotification(
   const id = crypto.randomUUID()
   const now = new Date()
   const severity = input.severity ?? 'info'
+  const eventKey = input.eventKey ?? 'legacy'
+  const sourceModule = input.sourceModule ?? 'system'
+  const emailStatus = input.emailStatus ?? 'none'
+  const safeActionUrl = isSafeInternalActionUrl(input.actionUrl) ? input.actionUrl : null
 
   await insertNotificationRow(db, {
     id,
@@ -122,23 +101,31 @@ export async function emitWorkspaceNotification(
     permissionScope: input.permissionScope ?? null,
     category: input.category,
     severity,
+    eventKey,
+    sourceModule,
+    dedupKey: input.dedupKey ?? null,
+    requestId: input.requestId ?? null,
+    emailStatus,
     title: input.title.slice(0, 140),
     body: input.body.slice(0, 320),
-    actionUrl: input.actionUrl ?? null,
+    actionUrl: safeActionUrl,
     entityType: input.entityType ?? null,
     entityId: input.entityId ?? null,
     now
   })
 
-  await bumpNotificationVersion(input.workspaceId, bindings)
+  await bumpNotificationVersion(input.workspaceId, bindings, input.recipientUserId)
   return {
     id,
     workspaceId: input.workspaceId,
     category: input.category,
     severity,
+    eventKey,
+    sourceModule,
+    emailStatus,
     title: input.title.slice(0, 140),
     body: input.body.slice(0, 320),
-    actionUrl: input.actionUrl ?? null,
+    actionUrl: safeActionUrl,
     entityType: input.entityType ?? null,
     entityId: input.entityId ?? null,
     readAt: null,
@@ -160,6 +147,27 @@ export async function emitWorkspaceNotificationSafe(
   }
 }
 
+export async function dispatchNotification(
+  event: NotificationEvent,
+  bindings: RuntimeBindings
+): Promise<NotificationDto | null> {
+  return dispatchNotificationCore(event, bindings, emitWorkspaceNotification)
+}
+
+export async function dispatchNotificationSafe(
+  event: NotificationEvent,
+  bindings: RuntimeBindings
+): Promise<void> {
+  try {
+    await dispatchNotification(event, bindings)
+  } catch (error) {
+    getLogger().warn(
+      { err: error, workspaceId: event.workspaceId, eventKey: event.eventKey },
+      'Gagal memproses notifikasi terpusat'
+    )
+  }
+}
+
 export async function listActorNotifications(
   actor: AuthActor,
   query: ListNotificationsQuery,
@@ -174,12 +182,16 @@ export async function listActorNotifications(
     listNotificationsCursor(db, audience, {
       unreadOnly: query.unreadOnly,
       category: query.category,
+      severity: query.severity,
+      sourceModule: query.sourceModule,
+      eventKey: query.eventKey,
+      likePattern: buildLikePattern(query.q),
       cursorCreatedAt: cursor?.timestamp,
       cursorId: cursor?.id,
       limit: limit + 1
     }),
     countUnreadNotifications(db, audience),
-    getNotificationVersion(audience.workspaceId, bindings)
+    getNotificationVersion(audience.workspaceId, bindings, actor.userId)
   ])
 
   const page = buildCursorPage(rows, limit, (row) => ({
@@ -194,15 +206,30 @@ export async function markActorNotificationRead(
   actor: AuthActor,
   id: string,
   bindings: RuntimeBindings
-): Promise<{ read: true; id: string }> {
+): Promise<{ read: boolean; id: string; requiresManualApproval?: boolean }> {
   const db = requireDb(bindings)
   const audience = await resolveAudience(db, actor)
   const row = await findVisibleNotificationById(db, audience, id)
-  if (!row) {
-    throw new NotFoundError('Notifikasi tidak ditemukan')
+  if (!row) throw new NotFoundError('Notifikasi tidak ditemukan')
+  if (
+    row.eventKey === 'hitl.proposals_pending' &&
+    row.entityId &&
+    (await hasPendingProposalsForRun(db, audience.workspaceId, row.entityId))
+  ) {
+    return { read: false, id, requiresManualApproval: true }
   }
-  await insertNotificationRead(db, id, actor.userId, new Date())
-  await bumpNotificationVersion(audience.workspaceId, bindings)
+  const now = new Date()
+  await insertNotificationRead(db, id, actor.userId, now)
+  if (row.eventKey === 'hitl.insight_recorded' && row.entityId) {
+    await acknowledgeInsightsByRunId(db, {
+      workspaceId: audience.workspaceId,
+      actorId: actor.userId,
+      runId: row.entityId,
+      now
+    })
+    await bumpModuleCache('hitl', bindings)
+  }
+  await bumpNotificationVersion(audience.workspaceId, bindings, actor.userId)
   return { read: true, id }
 }
 
@@ -212,10 +239,24 @@ export async function markAllActorNotificationsRead(
 ): Promise<{ readAll: true }> {
   const db = requireDb(bindings)
   const audience = await resolveAudience(db, actor)
-  await insertAllVisibleNotificationReads(db, audience, new Date())
-  await bumpNotificationVersion(audience.workspaceId, bindings)
+  const now = new Date()
+  await insertAllVisibleNotificationReads(db, audience, now)
+  if (
+    hasPermission(audience.permissions, 'ai:read') &&
+    !audience.mutedCategories.includes('ai_approval')
+  ) {
+    await acknowledgeAllWorkspaceInsights(db, {
+      workspaceId: audience.workspaceId,
+      actorId: actor.userId,
+      now
+    })
+    await bumpModuleCache('hitl', bindings)
+  }
+  await bumpNotificationVersion(audience.workspaceId, bindings, actor.userId)
   return { readAll: true }
 }
+
+export { markEntityNotificationsReadSafe } from './notification-read-sync'
 
 export async function getActorNotificationPreferences(
   actor: AuthActor,
@@ -244,8 +285,8 @@ export async function updateActorNotificationPreferences(
 export async function getActorStreamVersion(
   actor: AuthActor,
   bindings: RuntimeBindings
-): Promise<{ workspaceId: string; version: string }> {
+): Promise<{ workspaceId: string; userId: string; version: string }> {
   const workspace = requireActiveWorkspace(actor)
-  const version = await getNotificationVersion(workspace.workspaceId, bindings)
-  return { workspaceId: workspace.workspaceId, version }
+  const version = await getNotificationVersion(workspace.workspaceId, bindings, actor.userId)
+  return { workspaceId: workspace.workspaceId, userId: actor.userId, version }
 }

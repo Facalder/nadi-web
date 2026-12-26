@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   bumpRbacCache,
-  computeTrashPurgeDate,
   deriveScopedId,
   isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
@@ -22,9 +21,9 @@ import {
   findWorkspaceBySlug,
   findWorkspaceRolesByWorkspaceId,
   findWorkspacesByUserId,
-  softDeleteWorkspaceBatch,
   updateWorkspaceBatch
 } from './workspace.repository'
+import { resolveBusinessTypeLabel } from './workspace-business-label'
 import type {
   CreateWorkspaceInput,
   CreateWorkspaceResult,
@@ -67,7 +66,7 @@ export async function getCurrentWorkspace(
   const workspace = requireActiveWorkspace(actor)
   const row = await findWorkspaceById(requireDb(bindings), workspace.workspaceId)
   if (!row) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
   return toWorkspaceDetailDto(row)
 }
@@ -96,6 +95,7 @@ export async function createWorkspace(
   idempotencyKey?: string | null
 ): Promise<CreateWorkspaceResult> {
   const db = requireDb(bindings)
+  const businessTypeLabel = resolveBusinessTypeLabel(input) ?? null
   const workspaceId = idempotencyKey
     ? await deriveScopedId(`ws:${actor.userId}`, idempotencyKey)
     : crypto.randomUUID()
@@ -138,6 +138,7 @@ export async function createWorkspace(
       name: input.name.trim(),
       slug,
       businessType: input.businessType,
+      businessTypeLabel,
       timezone,
       currency,
       ownerRoleId: ownerRole.id,
@@ -163,6 +164,7 @@ export async function createWorkspace(
       name: input.name.trim(),
       slug,
       businessType: input.businessType,
+      businessTypeLabel,
       status: 'active',
       timezone,
       currency,
@@ -170,6 +172,8 @@ export async function createWorkspace(
       address: null,
       phone: null,
       receiptFooter: null,
+      taxRateBps: 0,
+      serviceRateBps: 0,
       createdAt: now
     }),
     roles: seededRoles.map((role) => ({
@@ -190,11 +194,14 @@ async function buildWorkspacePatch(
   const requested: WorkspaceProfilePatch = {
     name: input.name?.trim(),
     businessType: input.businessType,
+    businessTypeLabel: resolveBusinessTypeLabel(input, current),
     timezone: input.timezone?.trim(),
     address: input.address === undefined ? undefined : input.address.trim() || null,
     phone: input.phone === undefined ? undefined : input.phone.trim() || null,
     receiptFooter:
       input.receiptFooter === undefined ? undefined : input.receiptFooter.trim() || null,
+    taxRateBps: input.taxRateBps,
+    serviceRateBps: input.serviceRateBps,
     logoUrl: input.logoAssetId
       ? await resolveWorkspaceLogoUrl(current.id, input.logoAssetId, bindings)
       : input.logoAssetId === null
@@ -221,7 +228,7 @@ export async function updateCurrentWorkspace(
   const db = requireDb(bindings)
   const current = await findWorkspaceById(db, workspace.workspaceId)
   if (!current) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
   const patch = await buildWorkspacePatch(current, input, bindings)
   const changedKeys = Object.keys(patch) as Array<keyof WorkspaceProfilePatch>
@@ -242,40 +249,4 @@ export async function updateCurrentWorkspace(
   })
   await bumpRbacCache(workspace.workspaceId, bindings)
   return getCurrentWorkspace(actor, bindings)
-}
-
-export async function deleteCurrentWorkspace(
-  actor: AuthActor,
-  bindings: RuntimeBindings,
-  requestId?: string
-): Promise<{ deleted: true; workspaceId: string }> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const row = await findWorkspaceById(db, workspace.workspaceId)
-  if (!row) {
-    throw new NotFoundError('Workspace tidak ditemukan')
-  }
-  if (row.ownerId !== actor.userId) {
-    throw new ForbiddenError('Hanya pemilik utama workspace yang dapat menghapus toko')
-  }
-
-  const now = new Date()
-  await softDeleteWorkspaceBatch(db, {
-    workspaceId: workspace.workspaceId,
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    displayName: row.name,
-    snapshotJson: JSON.stringify({
-      id: row.id,
-      ownerId: row.ownerId,
-      name: row.name,
-      slug: row.slug,
-      businessType: row.businessType
-    }),
-    purgeAfter: computeTrashPurgeDate(now),
-    requestId,
-    now
-  })
-  await bumpRbacCache(workspace.workspaceId, bindings)
-  return { deleted: true, workspaceId: workspace.workspaceId }
 }

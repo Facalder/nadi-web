@@ -67,6 +67,7 @@ export function createNotificationsController() {
 
     return streamSSE(c, async (stream) => {
       let currentVersion = initial.version
+      if (stream.aborted) return
       await stream.writeSSE({
         event: 'sync',
         id: currentVersion,
@@ -74,8 +75,15 @@ export function createNotificationsController() {
       })
 
       for (let tick = 0; tick < STREAM_MAX_TICKS; tick += 1) {
+        if (stream.aborted) break
         await stream.sleep(STREAM_POLL_MS)
-        const nextVersion = await getNotificationVersion(initial.workspaceId, bindings)
+        if (stream.aborted) break
+        const nextVersion = await getNotificationVersion(
+          initial.workspaceId,
+          bindings,
+          initial.userId
+        )
+        if (stream.aborted) break
         if (nextVersion !== currentVersion) {
           currentVersion = nextVersion
           await stream.writeSSE({

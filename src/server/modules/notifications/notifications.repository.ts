@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   getTableColumns,
+  gte,
   inArray,
   isNull,
   lt,
@@ -14,8 +15,13 @@ import {
   type SQL
 } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { notificationPreferences, notificationReads, notifications } from '@/server/db/schema'
+import { notificationReads, notifications } from '@/server/db/schema'
 import type { NotificationCategory, NotificationSeverity } from '@/shared/enums'
+import type {
+  NotificationEmailStatus,
+  NotificationEventKey,
+  NotificationSourceModule
+} from '@/shared/media-notification-schemas'
 import type { Permission } from '@/shared/permissions'
 
 export type NotificationRow = typeof notifications.$inferSelect
@@ -29,6 +35,11 @@ export async function insertNotificationRow(
     permissionScope: string | null
     category: NotificationCategory
     severity: NotificationSeverity
+    eventKey: NotificationEventKey
+    sourceModule: NotificationSourceModule
+    dedupKey: string | null
+    requestId: string | null
+    emailStatus: NotificationEmailStatus
     title: string
     body: string
     actionUrl: string | null
@@ -44,6 +55,11 @@ export async function insertNotificationRow(
     permissionScope: input.permissionScope,
     category: input.category,
     severity: input.severity,
+    eventKey: input.eventKey,
+    sourceModule: input.sourceModule,
+    dedupKey: input.dedupKey,
+    requestId: input.requestId,
+    emailStatus: input.emailStatus,
     title: input.title,
     body: input.body,
     actionUrl: input.actionUrl,
@@ -51,6 +67,34 @@ export async function insertNotificationRow(
     entityId: input.entityId,
     createdAt: input.now
   })
+}
+
+export async function updateNotificationEmailStatus(
+  db: AppDatabase,
+  id: string,
+  emailStatus: NotificationEmailStatus
+): Promise<void> {
+  await db.update(notifications).set({ emailStatus }).where(eq(notifications.id, id))
+}
+
+export async function hasRecentDedupNotification(
+  db: AppDatabase,
+  workspaceId: string,
+  dedupKey: string,
+  since: Date
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.workspaceId, workspaceId),
+        eq(notifications.dedupKey, dedupKey),
+        gte(notifications.createdAt, since)
+      )
+    )
+    .limit(1)
+  return rows.length > 0
 }
 
 export type NotificationAudience = {
@@ -95,6 +139,10 @@ export async function listNotificationsCursor(
   input: {
     unreadOnly?: boolean
     category?: NotificationCategory
+    severity?: NotificationSeverity
+    sourceModule?: NotificationSourceModule
+    eventKey?: NotificationEventKey
+    likePattern?: string | null
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
@@ -103,6 +151,17 @@ export async function listNotificationsCursor(
   const conditions: Array<SQL | undefined> = audienceConditions(audience)
   if (input.unreadOnly) conditions.push(isNull(notificationReads.readAt))
   if (input.category) conditions.push(eq(notifications.category, input.category))
+  if (input.severity) conditions.push(eq(notifications.severity, input.severity))
+  if (input.sourceModule) conditions.push(eq(notifications.sourceModule, input.sourceModule))
+  if (input.eventKey) conditions.push(eq(notifications.eventKey, input.eventKey))
+  if (input.likePattern) {
+    conditions.push(
+      or(
+        sql`${notifications.title} LIKE ${input.likePattern} ESCAPE '\\'`,
+        sql`${notifications.body} LIKE ${input.likePattern} ESCAPE '\\'`
+      )
+    )
+  }
   if (input.cursorCreatedAt && input.cursorId) {
     conditions.push(
       or(
@@ -161,6 +220,7 @@ export async function insertAllVisibleNotificationReads(
   audience: NotificationAudience,
   now: Date
 ): Promise<void> {
+  const notPendingManualApproval = sql`NOT (${notifications.eventKey} = 'hitl.proposals_pending' AND ${notifications.entityId} IS NOT NULL AND EXISTS (SELECT 1 FROM ai_action_proposals p WHERE p.workspace_id = ${notifications.workspaceId} AND p.run_id = ${notifications.entityId} AND p.status = 'pending_approval' AND p.deleted_at IS NULL))`
   await db
     .insert(notificationReads)
     .select(
@@ -171,43 +231,7 @@ export async function insertAllVisibleNotificationReads(
           readAt: sql<Date>`${now.getTime()}`.as('read_at')
         })
         .from(notifications)
-        .where(and(...audienceConditions(audience)))
+        .where(and(...audienceConditions(audience), notPendingManualApproval))
     )
     .onConflictDoNothing()
-}
-
-export async function findMutedCategoriesJson(
-  db: AppDatabase,
-  workspaceId: string,
-  userId: string
-): Promise<string | null> {
-  const rows = await db
-    .select({ mutedCategoriesJson: notificationPreferences.mutedCategoriesJson })
-    .from(notificationPreferences)
-    .where(
-      and(
-        eq(notificationPreferences.workspaceId, workspaceId),
-        eq(notificationPreferences.userId, userId)
-      )
-    )
-    .limit(1)
-  return rows[0]?.mutedCategoriesJson ?? null
-}
-
-export async function upsertMutedCategories(
-  db: AppDatabase,
-  input: { workspaceId: string; userId: string; mutedCategoriesJson: string; now: Date }
-): Promise<void> {
-  await db
-    .insert(notificationPreferences)
-    .values({
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      mutedCategoriesJson: input.mutedCategoriesJson,
-      updatedAt: input.now
-    })
-    .onConflictDoUpdate({
-      target: [notificationPreferences.userId, notificationPreferences.workspaceId],
-      set: { mutedCategoriesJson: input.mutedCategoriesJson, updatedAt: input.now }
-    })
 }

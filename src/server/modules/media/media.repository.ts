@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, like, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, mediaAssets, trash } from '@/server/db/schema'
 import { APP_CONSTANTS } from '@/shared/constants'
@@ -70,7 +70,13 @@ export async function listMediaAssetsCursor(
     conditions.push(eq(mediaAssets.category, input.category))
   }
   if (input.q && input.q.trim().length > 0) {
-    conditions.push(like(mediaAssets.originalName, `%${input.q.trim()}%`))
+    const escaped = input.q
+      .trim()
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_')
+    const pattern = `%${escaped}%`
+    conditions.push(sql`${mediaAssets.originalName} LIKE ${pattern} ESCAPE '\\'`)
   }
   if (input.cursorCreatedAt && input.cursorId) {
     const cursorCond = or(

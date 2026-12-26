@@ -6,6 +6,7 @@ export type WorkspaceAccessContext = {
   workspaceId: string
   workspaceName: string
   workspaceSlug: string
+  workspaceLogoUrl: string | null
   workspaceStatus: WorkspaceStatus
   memberId: string
   roleId: string
@@ -21,7 +22,9 @@ export type WorkspaceSummaryItem = {
   workspaceId: string
   name: string
   slug: string
+  logoUrl: string | null
   businessType: string
+  businessTypeLabel: string | null
   status: WorkspaceStatus
   roleId: string
   roleSlug: string
@@ -62,6 +65,17 @@ export type AuthMeResult = {
   }
   activeWorkspace: WorkspaceAccessContext | null
   workspaces: WorkspaceSummaryItem[]
+}
+
+export type AccountDevice = {
+  id: string
+  userAgent: string | null
+  ipAddress: string | null
+  createdAt: string
+  expiresAt: string
+  lastActiveAt: string | null
+  isCurrent: boolean
+  isActiveNow: boolean
 }
 
 export type SwitchWorkspaceInput = {

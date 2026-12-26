@@ -12,6 +12,11 @@ import { sendVerificationOtpRequestSchema } from '@/shared/auth-schemas'
 import { accountProfileFormSchema } from '@/shared/ops-schemas'
 import { guardAndForwardSendVerificationOtp } from './auth-otp-guard'
 import {
+  listAccountDevices,
+  revokeAccountDevice,
+  revokeOtherDevices
+} from './auth-sessions.service'
+import {
   completeFirstPasswordChange,
   forwardBetterAuthJson,
   forwardBetterAuthRequest,
@@ -38,6 +43,27 @@ const firstPasswordSchema = z
   })
   .strict()
 
+function registerDeviceRoutes(router: Hono<AppEnv>) {
+  router.get('/sessions', requireAuth(), async (c) => {
+    return jsonOk(c, await listAccountDevices(getActorOrThrow(c), getBindings(c)))
+  })
+
+  router.post('/sessions/revoke-others', requireAuth(), async (c) => {
+    const result = await revokeOtherDevices(getActorOrThrow(c), getBindings(c), c.get('requestId'))
+    return jsonOk(c, result)
+  })
+
+  router.delete('/sessions/:sessionId', requireAuth(), async (c) => {
+    const result = await revokeAccountDevice(
+      getActorOrThrow(c),
+      c.req.param('sessionId'),
+      getBindings(c),
+      c.get('requestId')
+    )
+    return jsonOk(c, result)
+  })
+}
+
 export function createAuthController() {
   const router = new Hono<AppEnv>()
 
@@ -46,6 +72,8 @@ export function createAuthController() {
     const data = await getCurrentActorContext(actor, getBindings(c))
     return jsonOk(c, data)
   })
+
+  registerDeviceRoutes(router)
 
   router.post(
     '/active-workspace',

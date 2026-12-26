@@ -99,7 +99,7 @@ export async function restoreWorkspaceTrashItem(
 
   const handler = getTrashEntityHandler(item.entityType)
   if (!handler) {
-    throw new BadRequestError('Tipe entitas sampah tidak didukung untuk pemulihan')
+    throw new BadRequestError('Jenis data sampah ini tidak didukung untuk pemulihan')
   }
 
   const now = new Date()
@@ -142,7 +142,7 @@ export async function purgeWorkspaceTrashItem(
 
   const handler = getTrashEntityHandler(item.entityType)
   if (!handler) {
-    throw new BadRequestError('Tipe entitas sampah tidak didukung untuk penghapusan permanen')
+    throw new BadRequestError('Jenis data sampah ini tidak didukung untuk penghapusan permanen')
   }
 
   const canPurge = await handler.canPurge(db, workspace.workspaceId, item.entityId)

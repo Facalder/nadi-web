@@ -12,6 +12,7 @@ import {
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { TRASH_ENTITY_TYPES } from '@/shared/enums'
+import { getTrashDetail, getTrashFile } from './trash-preview.service'
 import {
   listWorkspaceTrash,
   purgeWorkspaceExpiredTrash,
@@ -29,6 +30,36 @@ const listTrashQuerySchema = z.object({
   entityType: z.enum(TRASH_ENTITY_TYPES).optional()
 })
 
+function mountPreviewRoutes(router: Hono<AppEnv>) {
+  router.get(
+    '/:trashId',
+    requireWorkspacePermission('trash:manage'),
+    zValidator('param', trashIdParamSchema, zodValidationHook),
+    async (c) => {
+      const { trashId } = c.req.valid('param')
+      return jsonOk(c, await getTrashDetail(getActorOrThrow(c), trashId, getBindings(c)))
+    }
+  )
+
+  router.get(
+    '/:trashId/file',
+    requireWorkspacePermission('trash:manage'),
+    zValidator('param', trashIdParamSchema, zodValidationHook),
+    async (c) => {
+      const { trashId } = c.req.valid('param')
+      const file = await getTrashFile(getActorOrThrow(c), trashId, getBindings(c))
+      return new Response(file.body, {
+        headers: {
+          'Content-Type': file.contentType,
+          'Content-Disposition': `inline; filename="${file.filename}"`,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff'
+        }
+      })
+    }
+  )
+}
+
 export function createTrashController() {
   const router = new Hono<AppEnv>()
 
@@ -45,6 +76,8 @@ export function createTrashController() {
       return jsonOk(c, data)
     }
   )
+
+  mountPreviewRoutes(router)
 
   router.post(
     '/:trashId/restore',

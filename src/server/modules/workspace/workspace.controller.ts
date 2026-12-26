@@ -12,16 +12,22 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
-import { isValidIanaTimezone } from '@/shared/auth-schemas'
-import { BUSINESS_TYPES } from '@/shared/enums'
-import { workspaceContactFields } from '@/shared/ops-schemas'
+import { businessTypeFields, isValidIanaTimezone } from '@/shared/auth-schemas'
+import { deleteWorkspaceSchema, workspaceContactFields } from '@/shared/ops-schemas'
+import {
+  deleteCurrentWorkspace,
+  listDeletedWorkspaces,
+  requestWorkspaceDeletionCode,
+  restoreDeletedWorkspace
+} from './workspace-deletion.service'
 import {
   createWorkspace,
-  deleteCurrentWorkspace,
   getCurrentWorkspace,
   listUserWorkspaces,
   updateCurrentWorkspace
 } from './workspace.service'
+
+const workspaceIdParamSchema = z.object({ workspaceId: z.string().uuid('ID toko tidak valid') })
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -35,7 +41,8 @@ const createWorkspaceSchema = z
       .max(60)
       .regex(SLUG_RE, 'Slug hanya boleh huruf kecil, angka, dan tanda hubung')
       .optional(),
-    businessType: z.enum(BUSINESS_TYPES),
+    businessType: businessTypeFields.businessType,
+    businessTypeLabel: businessTypeFields.businessTypeLabel.optional(),
     timezone: z
       .string()
       .trim()
@@ -55,7 +62,8 @@ const createWorkspaceSchema = z
 const updateWorkspaceSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama toko minimal 2 karakter').max(100).optional(),
-    businessType: z.enum(BUSINESS_TYPES).optional(),
+    businessType: businessTypeFields.businessType.optional(),
+    businessTypeLabel: businessTypeFields.businessTypeLabel.optional(),
     timezone: z
       .string()
       .trim()
@@ -66,6 +74,8 @@ const updateWorkspaceSchema = z
     address: workspaceContactFields.address.optional(),
     phone: workspaceContactFields.phone.optional(),
     receiptFooter: workspaceContactFields.receiptFooter.optional(),
+    taxRateBps: z.number().int().min(0).max(3000).optional(),
+    serviceRateBps: z.number().int().min(0).max(3000).optional(),
     logoAssetId: z.string().uuid('Berkas logo tidak valid').nullable().optional()
   })
   .strict()
@@ -121,17 +131,58 @@ export function createWorkspaceController() {
     }
   )
 
+  mountDeletionRoutes(router)
+
+  return router
+}
+
+function mountDeletionRoutes(router: Hono<AppEnv>) {
+  router.post(
+    '/current/deletion-code',
+    requireVerifiedEmail(),
+    requireWorkspacePermission('workspace:manage'),
+    async (c) => {
+      const bindings = c.get('bindings') ?? c.env ?? {}
+      return jsonOk(c, await requestWorkspaceDeletionCode(getActorOrThrow(c), bindings))
+    }
+  )
+
   router.delete(
     '/current',
     requireVerifiedEmail(),
     requireWorkspacePermission('workspace:manage'),
+    zValidator('json', deleteWorkspaceSchema, zodValidationHook),
     async (c) => {
-      const actor = getActorOrThrow(c)
       const bindings = c.get('bindings') ?? c.env ?? {}
-      const deleted = await deleteCurrentWorkspace(actor, bindings, c.get('requestId'))
+      const deleted = await deleteCurrentWorkspace(
+        getActorOrThrow(c),
+        c.req.valid('json'),
+        bindings,
+        c.get('requestId')
+      )
       return jsonOk(c, deleted)
     }
   )
 
-  return router
+  router.get('/deleted', requireAuth(), async (c) => {
+    const bindings = c.get('bindings') ?? c.env ?? {}
+    return jsonOk(c, await listDeletedWorkspaces(getActorOrThrow(c), bindings))
+  })
+
+  router.post(
+    '/:workspaceId/restore',
+    requireAuth(),
+    requireVerifiedEmail(),
+    zValidator('param', workspaceIdParamSchema, zodValidationHook),
+    async (c) => {
+      const bindings = c.get('bindings') ?? c.env ?? {}
+      const restored = await restoreDeletedWorkspace(
+        getActorOrThrow(c),
+        c.req.valid('param').workspaceId,
+        bindings,
+        c.get('requestId')
+      )
+      return jsonOk(c, restored)
+    }
+  )
 }

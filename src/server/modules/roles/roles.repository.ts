@@ -173,6 +173,7 @@ export async function updateRoleBatch(
     actorRole: string
     updates: {
       name?: string
+      slug?: string
       description?: string | null
       permissionsJson?: string
       maxPoAmountIdr?: number | null

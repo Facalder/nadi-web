@@ -12,6 +12,29 @@ export type TrashItemDto = {
   purgeAfter: string
 }
 
+export type TrashPreviewField = {
+  label: string
+  value: string
+}
+
+export type TrashPreviewTable = {
+  columns: string[]
+  rows: string[][]
+  totalRows: number
+}
+
+export type TrashPreviewDto = {
+  kind: 'image' | 'pdf' | 'table' | 'fields'
+  fields: TrashPreviewField[]
+  table: TrashPreviewTable | null
+  fileUrl: string | null
+}
+
+export type TrashDetailDto = TrashItemDto & {
+  deletedByName: string | null
+  preview: TrashPreviewDto
+}
+
 export type ListTrashQuery = {
   cursor?: string
   limit?: number

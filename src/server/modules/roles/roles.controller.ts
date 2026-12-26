@@ -11,6 +11,7 @@ import {
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { rolePermissionsSchema } from '@/shared/permissions'
+import { ROLE_SLUG_RE } from '@/shared/routes'
 import {
   createWorkspaceRole,
   deleteWorkspaceRole,
@@ -18,22 +19,21 @@ import {
   updateWorkspaceRole
 } from './roles.service'
 
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-
 const roleIdParamSchema = z.object({
   roleId: z.string().uuid('roleId harus berupa UUID valid')
 })
 
+const roleSlugSchema = z
+  .string()
+  .trim()
+  .min(2, 'Slug role minimal 2 karakter')
+  .max(60, 'Slug role maksimal 60 karakter')
+  .regex(ROLE_SLUG_RE, 'Slug role wajib format kebab-case')
+
 const createRoleSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama role minimal 2 karakter').max(60),
-    slug: z
-      .string()
-      .trim()
-      .min(2)
-      .max(60)
-      .regex(SLUG_RE, 'Slug role wajib format kebab-case')
-      .optional(),
+    slug: roleSlugSchema.optional(),
     description: z.string().trim().max(240).nullable().optional(),
     permissions: rolePermissionsSchema,
     maxPoAmountIdr: z.number().int().min(0).max(1000000000).nullable().optional(),
@@ -44,6 +44,7 @@ const createRoleSchema = z
 const updateRoleSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama role minimal 2 karakter').max(60).optional(),
+    slug: roleSlugSchema.optional(),
     description: z.string().trim().max(240).nullable().optional(),
     permissions: rolePermissionsSchema.optional(),
     maxPoAmountIdr: z.number().int().min(0).max(1000000000).nullable().optional(),

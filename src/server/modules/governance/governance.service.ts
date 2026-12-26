@@ -13,12 +13,14 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { normalizeScanIntervalMinutes } from '@/shared/scan-schedule'
 import {
-  computeNextScanAt,
+  computeNextScanAtMinutes,
   mapAuditLogDto,
   mapPolicyDto,
   validatePolicyLimits
 } from './governance-mapper'
+import { finalizeKillSwitchActivated, finalizeKillSwitchResumed } from './governance-notifications'
 import {
   activateKillSwitchBatch,
   deactivateKillSwitchBatch,
@@ -56,7 +58,7 @@ export async function getWorkspacePolicy(
 
   const row = await findWorkspaceAiPolicy(requireDb(bindings), workspace.workspaceId)
   if (!row) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   }
   const dto = mapPolicyDto(row)
   try {
@@ -75,21 +77,14 @@ export async function updateWorkspacePolicy(
   requestId?: string
 ): Promise<GovernancePolicyDto> {
   const workspace = requireActiveWorkspace(actor)
-  if (
-    input.proactiveScanEnabled === undefined &&
-    input.scanIntervalHours === undefined &&
-    input.maxPoAmountIdr === undefined &&
-    input.maxDiscountPercent === undefined &&
-    input.managerMaxPoAmountIdr === undefined &&
-    input.managerMaxDiscountPercent === undefined
-  ) {
+  if (Object.values(input).every((value) => value === undefined)) {
     throw new BadRequestError('Tidak ada perubahan kebijakan yang dikirimkan')
   }
 
   const db = requireDb(bindings)
   const existing = await findWorkspaceAiPolicy(db, workspace.workspaceId)
   if (!existing) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   }
 
   const nextMaxPo = input.maxPoAmountIdr ?? existing.maxPoAmountIdr
@@ -104,15 +99,32 @@ export async function updateWorkspacePolicy(
   })
 
   const nextEnabled = input.proactiveScanEnabled ?? existing.proactiveScanEnabled
-  const nextInterval = input.scanIntervalHours ?? existing.scanIntervalHours
+  const existingMinutes = normalizeScanIntervalMinutes(
+    existing.scanIntervalMinutes,
+    existing.scanIntervalHours
+  )
+  const nextMinutes =
+    input.scanIntervalMinutes ??
+    (input.scanIntervalHours !== undefined ? input.scanIntervalHours * 60 : existingMinutes)
+  const nextInterval = Math.max(1, Math.round(nextMinutes / 60))
   const now = new Date()
-  const nextScheduledScanAt = computeNextScanAt(
+  const nextScheduledScanAt = computeNextScanAtMinutes(
     nextEnabled,
-    nextInterval,
+    nextMinutes,
     existing.nextScheduledScanAt,
-    input.scanIntervalHours !== undefined && input.scanIntervalHours !== existing.scanIntervalHours,
+    nextMinutes !== existingMinutes,
     now
   )
+  const currentAuto = {
+    autoRestockEnabled: existing.autoRestockEnabled,
+    autoRestockMaxOrderIdr: existing.autoRestockMaxOrderIdr,
+    autoRestockDailyMaxIdr: existing.autoRestockDailyMaxIdr
+  }
+  const nextAuto = {
+    autoRestockEnabled: input.autoRestockEnabled ?? existing.autoRestockEnabled,
+    autoRestockMaxOrderIdr: input.autoRestockMaxOrderIdr ?? existing.autoRestockMaxOrderIdr,
+    autoRestockDailyMaxIdr: input.autoRestockDailyMaxIdr ?? existing.autoRestockDailyMaxIdr
+  }
 
   await updateAiPolicyBatch(db, {
     workspaceId: workspace.workspaceId,
@@ -121,24 +133,30 @@ export async function updateWorkspacePolicy(
     updates: {
       proactiveScanEnabled: nextEnabled,
       scanIntervalHours: nextInterval,
+      scanIntervalMinutes: nextMinutes,
       nextScheduledScanAt,
       maxPoAmountIdr: nextMaxPo,
       maxDiscountPercent: nextMaxDiscount,
       managerMaxPoAmountIdr: nextManagerPo,
-      managerMaxDiscountPercent: nextManagerDiscount
+      managerMaxDiscountPercent: nextManagerDiscount,
+      ...nextAuto
     },
     humanDiffJson: JSON.stringify({
       before: {
+        ...currentAuto,
         proactiveScanEnabled: existing.proactiveScanEnabled,
         scanIntervalHours: existing.scanIntervalHours,
+        scanIntervalMinutes: existingMinutes,
         maxPoAmountIdr: existing.maxPoAmountIdr,
         maxDiscountPercent: existing.maxDiscountPercent,
         managerMaxPoAmountIdr: existing.managerMaxPoAmountIdr,
         managerMaxDiscountPercent: existing.managerMaxDiscountPercent
       },
       after: {
+        ...nextAuto,
         proactiveScanEnabled: nextEnabled,
         scanIntervalHours: nextInterval,
+        scanIntervalMinutes: nextMinutes,
         maxPoAmountIdr: nextMaxPo,
         maxDiscountPercent: nextMaxDiscount,
         managerMaxPoAmountIdr: nextManagerPo,
@@ -152,7 +170,7 @@ export async function updateWorkspacePolicy(
   await Promise.all([bumpModuleCache('governance', bindings), bumpModuleCache('hitl', bindings)])
   const updated = await findWorkspaceAiPolicy(db, workspace.workspaceId)
   if (!updated) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan setelah pembaruan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan setelah pembaruan')
   }
   return mapPolicyDto(updated)
 }
@@ -167,7 +185,7 @@ export async function activateKillSwitch(
   const db = requireDb(bindings)
   const existing = await findWorkspaceAiPolicy(db, workspace.workspaceId)
   if (!existing) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   }
 
   const now = new Date()
@@ -182,7 +200,16 @@ export async function activateKillSwitch(
     now
   })
 
-  await Promise.all([bumpModuleCache('governance', bindings), bumpModuleCache('hitl', bindings)])
+  await finalizeKillSwitchActivated(
+    {
+      workspaceId: workspace.workspaceId,
+      actorName: actor.name,
+      reason,
+      haltedProposalsCount,
+      requestId
+    },
+    bindings
+  )
   return {
     killSwitchActive: true,
     killSwitchReason: reason,
@@ -201,7 +228,7 @@ export async function resumeKillSwitch(
   const db = requireDb(bindings)
   const existing = await findWorkspaceAiPolicy(db, workspace.workspaceId)
   if (!existing) {
-    throw new NotFoundError('Kebijakan AI workspace tidak ditemukan')
+    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   }
   if (!existing.killSwitchActive) {
     return {
@@ -213,8 +240,12 @@ export async function resumeKillSwitch(
   }
 
   const now = new Date()
+  const intervalMinutes = normalizeScanIntervalMinutes(
+    existing.scanIntervalMinutes,
+    existing.scanIntervalHours
+  )
   const nextScheduledScanAt = existing.proactiveScanEnabled
-    ? new Date(now.getTime() + existing.scanIntervalHours * 60 * 60 * 1000)
+    ? new Date(now.getTime() + intervalMinutes * 60_000)
     : null
 
   await deactivateKillSwitchBatch(db, {
@@ -227,7 +258,10 @@ export async function resumeKillSwitch(
     now
   })
 
-  await Promise.all([bumpModuleCache('governance', bindings), bumpModuleCache('hitl', bindings)])
+  await finalizeKillSwitchResumed(
+    { workspaceId: workspace.workspaceId, actorName: actor.name, requestId },
+    bindings
+  )
   return {
     killSwitchActive: false,
     killSwitchReason: null,

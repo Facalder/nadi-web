@@ -187,6 +187,7 @@ export async function listPlatformWorkspaces(
         ownerId: ws.ownerId,
         ownerEmail: ws.ownerEmail,
         businessType: ws.businessType,
+        businessTypeLabel: ws.businessTypeLabel,
         status: ws.status,
         suspendedReason: ws.suspendedReason,
         productsCount,
@@ -212,7 +213,7 @@ export async function getPlatformWorkspaceDetail(
   const db = requireDb(bindings)
   const detail = await findWorkspaceDetailNonPii(db, workspaceId)
   if (!detail) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
   const stats = await loadWorkspaceStatsMap(db, [workspaceId])
   const productsCount = stats.productCounts.get(workspaceId) ?? 0
@@ -227,6 +228,7 @@ export async function getPlatformWorkspaceDetail(
     ownerId: ws.ownerId,
     ownerEmail: ws.ownerEmail,
     businessType: ws.businessType,
+    businessTypeLabel: ws.businessTypeLabel,
     status: ws.status,
     suspendedReason: ws.suspendedReason,
     timezone: ws.timezone,
@@ -270,10 +272,10 @@ export async function updatePlatformWorkspaceStatus(
   const db = requireDb(bindings)
   const detail = await findWorkspaceDetailNonPii(db, workspaceId)
   if (!detail) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
   if (input.status === 'suspended' && !input.suspendedReason?.trim()) {
-    throw new BadRequestError('Alasan penangguhan workspace wajib diisi')
+    throw new BadRequestError('Alasan penangguhan toko wajib diisi')
   }
   const now = new Date()
   const reason = input.status === 'suspended' ? (input.suspendedReason?.trim() ?? null) : null
