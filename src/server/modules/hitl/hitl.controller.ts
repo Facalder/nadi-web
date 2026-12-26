@@ -32,6 +32,7 @@ import {
   openWorkspaceMessage,
   triggerWorkspaceScan
 } from './hitl.service'
+import { getStoreScreening, proposeFromScreening } from './hitl-screening.service'
 
 const listInsightsQuerySchema = z.object({
   reportPeriod: z.enum(AI_REPORT_PERIODS).optional(),
@@ -75,6 +76,8 @@ const decideProposalSchema = z.object({
   decisionNote: z.string().trim().max(400).optional(),
   idempotencyKey: z.string().trim().min(1).max(120).optional()
 })
+
+const screeningProposalSchema = z.object({ findingId: z.string().trim().min(1).max(120) })
 
 function registerReadRoutes(app: Hono<AppEnv>) {
   app.get(
@@ -160,6 +163,25 @@ function registerMutationRoutes(app: Hono<AppEnv>) {
       )
       return jsonCreated(c, result)
     }
+  )
+
+  app.get('/screening', requireWorkspacePermission('ai:read'), async (c) =>
+    jsonOk(c, await getStoreScreening(getActorOrThrow(c), getBindings(c)))
+  )
+
+  app.post(
+    '/screening/propose',
+    requireWorkspacePermission('ai:approve_draft'),
+    zValidator('json', screeningProposalSchema, zodValidationHook),
+    async (c) =>
+      jsonCreated(
+        c,
+        await proposeFromScreening(
+          getActorOrThrow(c),
+          c.req.valid('json').findingId,
+          getBindings(c)
+        )
+      )
   )
 
   app.post(
