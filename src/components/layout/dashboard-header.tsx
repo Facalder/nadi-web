@@ -249,7 +249,7 @@ export function DashboardHeader({ pathname, status }: { pathname: string; status
             <span>Bantuan</span>
           </Button>
           <HeaderTodayStatus status={status} />
-          <NotificationBell enabled={status.hasWorkspace} />
+          <NotificationBell workspaceId={status.workspaceId} />
           <HeaderMobileMenu status={status} onOpenHelp={() => setHelpOpen(true)} />
         </div>
         <AdaptiveLoadingBar active={isLoading} className="absolute right-0 -bottom-px left-0" />

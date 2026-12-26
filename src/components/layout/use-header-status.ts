@@ -26,6 +26,7 @@ export function useHeaderStatus(
 
   return {
     hasWorkspace,
+    workspaceId,
     canReadRevenue: can('forecast:read'),
     canReadShift: can('pos:shift'),
     canReadAi: can('ai:read'),

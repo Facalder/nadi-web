@@ -16,6 +16,7 @@ export type NotificationItem = {
   body: string
   actionUrl: string | null
   readAt: string | null
+  requiresAction: boolean
   createdAt: string
 }
 
@@ -33,7 +34,11 @@ export type NotificationListResult = {
   nextCursor: string | null
   hasMore: boolean
   unreadCount: number
-  version?: string
+}
+
+export type NotificationPulse = {
+  unreadCount: number
+  latestId: string | null
 }
 
 export type NotificationPreferences = {

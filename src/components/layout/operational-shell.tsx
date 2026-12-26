@@ -121,7 +121,7 @@ export function OperationalShell({
               <span className="hidden sm:inline">Asisten</span>
             </Button>
           )}
-          <NotificationBell enabled={Boolean(workspace)} />
+          <NotificationBell workspaceId={workspace?.workspaceId} />
           <OperationalOnlineBadge isOnline={isOnline} />
           {me && (
             <OperationalAccountMenu

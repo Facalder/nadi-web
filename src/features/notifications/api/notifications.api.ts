@@ -4,12 +4,13 @@ import { API_ROUTES } from '@/shared/routes'
 import type {
   NotificationListFilters,
   NotificationListResult,
-  NotificationPreferences
+  NotificationPreferences,
+  NotificationPulse
 } from '../types'
 
 const PREFERENCES_PATH = `${API_ROUTES.NOTIFICATIONS}/preferences`
 
-export const NOTIFICATIONS_STREAM_PATH = `/api/v1${API_ROUTES.NOTIFICATIONS}/stream`
+const PULSE_PATH = `${API_ROUTES.NOTIFICATIONS}/pulse`
 
 export function normalizeNotificationFilters(
   filters?: NotificationListFilters
@@ -34,6 +35,11 @@ export async function fetchNotifications(
     API_ROUTES.NOTIFICATIONS,
     { params: normalizeNotificationFilters(filters), signal }
   )
+  return unwrapApiResponse(response)
+}
+
+export async function fetchNotificationPulse(signal?: AbortSignal): Promise<NotificationPulse> {
+  const response = await apiClient.get<ApiResponse<NotificationPulse>>(PULSE_PATH, { signal })
   return unwrapApiResponse(response)
 }
 

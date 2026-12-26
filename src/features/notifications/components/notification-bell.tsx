@@ -17,9 +17,9 @@ import { cn } from 'cn'
 import {
   useAutoReadVisitedNotifications,
   useNotificationMutations,
-  useNotificationsQuery,
-  useNotificationStream
+  useNotificationsQuery
 } from '../hooks/use-notifications'
+import { useNotificationSync, useNotificationToasts } from '../hooks/use-notification-sync'
 import type { NotificationItem } from '../types'
 import { ALL_NOTIFICATION_CATEGORY, NotificationFiltersBar } from './notification-filters-bar'
 
@@ -39,7 +39,7 @@ function NotificationRow({
   onSelect: (item: NotificationItem) => void
 }) {
   const unread = item.readAt === null
-  const needsApproval = unread && item.eventKey === 'hitl.proposals_pending'
+  const needsApproval = unread && item.requiresAction
   const rowClass =
     'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'
   const dotClass =
@@ -145,10 +145,7 @@ function NotificationListBody({
   )
 }
 
-export function NotificationBell({ enabled }: { enabled: boolean }) {
-  const pathname = usePathname()
-  const routes = useDashboardRoutes()
-  const [open, setOpen] = useState(false)
+function useBellFilters() {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -160,19 +157,51 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  useNotificationStream(enabled)
+  return {
+    hasActiveFilter:
+      unreadOnly || category !== ALL_NOTIFICATION_CATEGORY || debouncedSearch.length > 0,
+    query: {
+      unreadOnly: unreadOnly || undefined,
+      category:
+        category === ALL_NOTIFICATION_CATEGORY ? undefined : (category as NotificationCategory),
+      q: debouncedSearch || undefined,
+      limit
+    },
+    bar: {
+      searchInput,
+      onSearchChange: setSearchInput,
+      category,
+      onCategoryChange: (value: string) => {
+        setCategory(value)
+        setLimit(20)
+      },
+      unreadOnly,
+      onUnreadChange: (pressed: boolean) => {
+        setUnreadOnly(pressed)
+        setLimit(20)
+      }
+    },
+    loadMore: () => setLimit((prev) => Math.min(prev + 20, 50))
+  }
+}
 
-  const badgeQuery = useNotificationsQuery(enabled)
-  const hasActiveFilter =
-    unreadOnly || category !== ALL_NOTIFICATION_CATEGORY || debouncedSearch.length > 0
-  const listQuery = useNotificationsQuery(enabled && open && (hasActiveFilter || limit > 20), {
-    unreadOnly: unreadOnly || undefined,
-    category:
-      category === ALL_NOTIFICATION_CATEGORY ? undefined : (category as NotificationCategory),
-    q: debouncedSearch || undefined,
-    limit
-  })
-  const activeQuery = hasActiveFilter || limit > 20 ? listQuery : badgeQuery
+export function NotificationBell({ workspaceId }: { workspaceId: string | undefined }) {
+  const enabled = Boolean(workspaceId)
+  const pathname = usePathname()
+  const routes = useDashboardRoutes()
+  const [open, setOpen] = useState(false)
+  const filters = useBellFilters()
+
+  useNotificationSync(workspaceId)
+
+  const badgeQuery = useNotificationsQuery(workspaceId)
+  useNotificationToasts(
+    workspaceId,
+    badgeQuery.isPlaceholderData ? undefined : badgeQuery.data?.items
+  )
+  const needsList = filters.hasActiveFilter || filters.query.limit > 20
+  const listQuery = useNotificationsQuery(workspaceId, open && needsList, filters.query)
+  const activeQuery = needsList ? listQuery : badgeQuery
   const mutations = useNotificationMutations()
   const unreadCount = badgeQuery.data?.unreadCount ?? 0
 
@@ -186,7 +215,7 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
   if (!enabled) return null
 
   function handleSelect(item: NotificationItem) {
-    if (item.readAt === null && item.eventKey !== 'hitl.proposals_pending') {
+    if (item.readAt === null && !item.requiresAction) {
       mutations.markRead.mutate(item.id)
     }
     if (item.actionUrl) setOpen(false)
@@ -232,25 +261,12 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
             </Button>
           )}
         </div>
-        <NotificationFiltersBar
-          searchInput={searchInput}
-          onSearchChange={setSearchInput}
-          category={category}
-          onCategoryChange={(value) => {
-            setCategory(value)
-            setLimit(20)
-          }}
-          unreadOnly={unreadOnly}
-          onUnreadChange={(pressed) => {
-            setUnreadOnly(pressed)
-            setLimit(20)
-          }}
-        />
+        <NotificationFiltersBar {...filters.bar} />
         <NotificationListBody
           query={activeQuery}
-          hasActiveFilter={hasActiveFilter}
+          hasActiveFilter={filters.hasActiveFilter}
           onSelect={handleSelect}
-          onLoadMore={() => setLimit((prev) => Math.min(prev + 20, 50))}
+          onLoadMore={filters.loadMore}
         />
         <Link
           href={routes.SETTINGS_ACCOUNT_NOTIFICATIONS}
