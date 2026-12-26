@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
   images: {
     formats: ['image/avif', 'image/webp']
   },
+  async redirects() {
+    return [
+      {
+        source: '/dashboard/:role/persetujuan/saran',
+        destination: '/dashboard/:role/persetujuan',
+        permanent: false
+      }
+    ]
+  },
   async headers() {
     return [
       {

@@ -1,11 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "nadi-web",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.mjs",
+  "keep_names": false,
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "triggers": {
-    "crons": ["0 */6 * * *", "0 18 * * *"]
+    "crons": ["*/5 * * * *", "0 18 * * *"]
   },
   "assets": {
     "directory": ".open-next/assets",
