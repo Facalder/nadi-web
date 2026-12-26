@@ -26,16 +26,25 @@ import { redactFreeTextPii } from './hitl-pii-redactor'
 
 type ExistingCatalog = Awaited<ReturnType<typeof findExistingCatalogIdentifiers>>
 
+function claimSku(sku: string, taken: Set<string>): string {
+  let candidate = sku
+  for (let suffix = 2; taken.has(candidate); suffix += 1) {
+    candidate = `${sku.slice(0, 32 - String(suffix).length - 1)}-${suffix}`
+  }
+  taken.add(candidate)
+  return candidate
+}
+
 function prepareStarterSeedData(
   data: StarterDataSeedPayload,
   existing: ExistingCatalog,
   resolveCategory: CategoryNameResolver
 ) {
-  const existingSkus = new Set(
+  const existingSuppliers = new Set(existing.supplierNames.map((n) => n.trim().toLowerCase()))
+  const takenSkus = new Set(
     existing.products.map((p) => p.sku?.trim().toUpperCase()).filter((s): s is string => Boolean(s))
   )
-  const existingNames = new Set(existing.products.map((p) => p.name.trim().toLowerCase()))
-  const existingSuppliers = new Set(existing.supplierNames.map((n) => n.trim().toLowerCase()))
+  const byName = new Map(existing.products.map((p) => [p.name.trim().toLowerCase(), p]))
   const skuToId = new Map<string, string>()
   for (const row of existing.products) {
     if (row.itemType === 'raw_material' && row.sku) {
@@ -43,39 +52,33 @@ function prepareStarterSeedData(
     }
   }
 
-  const seenSkus = new Set<string>()
   const seenNames = new Set<string>()
-  const newProducts = data.products
-    .map((item) => ({
+  const newFinishedSkus = new Set<string>()
+  const newProducts: Array<StarterDataSeedPayload['products'][number] & { id: string }> = []
+  for (const item of data.products) {
+    const payloadSku = item.sku.toUpperCase()
+    const name = redactFreeTextPii(item.name).slice(0, 100)
+    const nameKey = name.toLowerCase()
+    const known = byName.get(nameKey)
+    if (known) {
+      if (known.itemType === 'raw_material') skuToId.set(payloadSku, known.id)
+      continue
+    }
+    if (seenNames.has(nameKey)) continue
+    seenNames.add(nameKey)
+    const id = crypto.randomUUID()
+    skuToId.set(payloadSku, id)
+    if (item.itemType === 'finished_good') newFinishedSkus.add(payloadSku)
+    newProducts.push({
       ...item,
-      sku: item.sku.toUpperCase(),
-      name: redactFreeTextPii(item.name).slice(0, 100),
+      id,
+      name,
+      sku: claimSku(payloadSku, takenSkus),
       category: resolveCategory(redactFreeTextPii(item.category).slice(0, 60)),
       sellPriceIdr: item.itemType === 'raw_material' ? 0 : item.sellPriceIdr
-    }))
-    .filter((item) => {
-      const nameKey = item.name.toLowerCase()
-      if (
-        existingSkus.has(item.sku) ||
-        existingNames.has(nameKey) ||
-        seenSkus.has(item.sku) ||
-        seenNames.has(nameKey)
-      ) {
-        return false
-      }
-      seenSkus.add(item.sku)
-      seenNames.add(nameKey)
-      return true
     })
-    .map((item) => {
-      const id = crypto.randomUUID()
-      skuToId.set(item.sku, id)
-      return { ...item, id }
-    })
+  }
 
-  const newFinishedSkus = new Set(
-    newProducts.filter((item) => item.itemType === 'finished_good').map((item) => item.sku)
-  )
   const seenPairs = new Set<string>()
   const newRecipes: Array<{ productId: string; ingredientId: string; qtyRequired: number }> = []
   for (const recipe of data.recipes) {
