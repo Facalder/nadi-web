@@ -99,7 +99,7 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
 
 function ToastAction({
   className,
-  render = <Button variant="outline" size="sm" />,
+  render = <Button variant="outline" size="default" />,
   ...props
 }: ToastPrimitive.Action.Props) {
   return (
@@ -115,13 +115,13 @@ function ToastAction({
 function ToastClose({
   className,
   children,
-  render = <Button variant="ghost" size="icon-sm" />,
+  render = <Button variant="ghost" size="icon" />,
   ...props
 }: ToastPrimitive.Close.Props) {
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close toast"
+      aria-label="Tutup notifikasi"
       render={render}
       className={cn(
         "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
@@ -138,19 +138,33 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === 'success') {
-    icon = <CheckCircleIcon aria-hidden="true" />
+    icon = (
+      <CheckCircleIcon
+        weight="duotone"
+        className="text-emerald-600 dark:text-emerald-400"
+        aria-hidden="true"
+      />
+    )
   }
 
   if (type === 'info') {
-    icon = <InfoIcon aria-hidden="true" />
+    icon = (
+      <InfoIcon weight="duotone" className="text-primary dark:text-[#7daeff]" aria-hidden="true" />
+    )
   }
 
   if (type === 'warning') {
-    icon = <WarningIcon aria-hidden="true" />
+    icon = (
+      <WarningIcon
+        weight="duotone"
+        className="text-amber-600 dark:text-amber-400"
+        aria-hidden="true"
+      />
+    )
   }
 
   if (type === 'error') {
-    icon = <XCircleIcon className="text-destructive" aria-hidden="true" />
+    icon = <XCircleIcon weight="duotone" className="text-destructive" aria-hidden="true" />
   }
 
   if (type === 'loading') {
@@ -178,11 +192,11 @@ function ToastList() {
     <Toast key={toastItem.id} toast={toastItem}>
       <ToastContent>
         <ToastIcon type={toastItem.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
-          <ToastDescription />
+          {toastItem.description && <ToastDescription />}
         </div>
-        <ToastAction />
+        {toastItem.actionProps && <ToastAction />}
         <ToastClose />
       </ToastContent>
     </Toast>

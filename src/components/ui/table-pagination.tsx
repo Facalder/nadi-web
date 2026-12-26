@@ -173,7 +173,7 @@ function TablePagination({
             size="sm"
             disabled={safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}
-            className="gap-1"
+            className="min-h-9 gap-1"
           >
             <CaretLeftIcon aria-hidden="true" />
             <span>Sebelumnya</span>
@@ -184,7 +184,7 @@ function TablePagination({
             size="sm"
             disabled={safePage >= totalPages}
             onClick={() => onPageChange(safePage + 1)}
-            className="gap-1"
+            className="min-h-9 gap-1"
           >
             <span>Berikutnya</span>
             <CaretRightIcon aria-hidden="true" />

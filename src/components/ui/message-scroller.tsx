@@ -87,7 +87,7 @@ function MessageScrollerButton({
   children,
   render,
   variant = 'secondary',
-  size = 'icon-sm',
+  size = 'icon',
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
   Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
@@ -109,7 +109,7 @@ function MessageScrollerButton({
         <>
           <ArrowDownIcon />
           <span className="sr-only">
-            {direction === 'end' ? 'Scroll to end' : 'Scroll to start'}
+            {direction === 'end' ? 'Ke pesan terbaru' : 'Ke pesan paling atas'}
           </span>
         </>
       )}
