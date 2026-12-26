@@ -6,6 +6,7 @@ import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { workspaceAiPolicies } from '@/server/db/schema'
+import { getLogger } from '@/server/logging/logger'
 import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import {
   hasPendingProposalsForRun,
@@ -24,12 +25,17 @@ type PolicyRow = typeof workspaceAiPolicies.$inferSelect
 async function runOnPendingProposal(
   db: AppDatabase,
   existing: ProposalRow,
-  write: () => Promise<unknown>
+  write: () => Promise<unknown>,
+  committedAt?: Date
 ): Promise<void> {
   try {
     await write()
   } catch (error) {
     const current = await findProposalById(db, existing.workspaceId, existing.id)
+    if (current && committedAt && current.decidedAt?.getTime() === committedAt.getTime()) {
+      getLogger().warn({ err: error }, 'Balasan database hilang setelah keputusan tersimpan')
+      return
+    }
     if (current && current.status !== 'pending_approval') {
       throw new ConflictError('Saran ini sudah diputuskan', 'PROPOSAL_ALREADY_DECIDED')
     }
@@ -75,7 +81,7 @@ async function executeApprovedProposalPlan(
   actorId: string,
   requestId: string | undefined,
   now: Date
-): Promise<ProposalDto> {
+): Promise<void> {
   const proposedPayload = parseJsonObjectSafe(existing.proposedPayloadJson)
   if (!proposedPayload) {
     throw new BadRequestError('Isi saran tidak valid')
@@ -116,15 +122,41 @@ async function executeApprovedProposalPlan(
     throw new ConflictError(`Konflik versi data saat eksekusi: ${plan.reason}`, 'STALE_CONFLICT')
   }
 
-  await runOnPendingProposal(db, existing, () =>
-    db.batch([
-      buildProposalStatusGuard(db, workspace.workspaceId, existing.id),
-      ...plan.statements
-    ] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+  await runOnPendingProposal(
+    db,
+    existing,
+    () =>
+      db.batch([
+        buildProposalStatusGuard(db, workspace.workspaceId, existing.id),
+        ...plan.statements
+      ] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]),
+    now
   )
+}
 
-  const executed = await findProposalById(db, workspace.workspaceId, existing.id)
-  return mapProposalDto(executed ?? existing)
+async function settleDecision(
+  db: AppDatabase,
+  bindings: RuntimeBindings,
+  actor: AuthActor,
+  existing: ProposalRow,
+  status: 'executed' | 'rejected',
+  now: Date
+): Promise<ProposalDto> {
+  const decided = { ...existing, status, decidedBy: actor.userId, decidedAt: now }
+  try {
+    if (!(await hasPendingProposalsForRun(db, existing.workspaceId, existing.runId))) {
+      await markEntityNotificationsReadSafe(
+        actor,
+        { entityType: 'ai_agent_run', entityId: existing.runId },
+        bindings
+      )
+    }
+    const saved = await findProposalById(db, existing.workspaceId, existing.id)
+    return mapProposalDto(saved ?? decided)
+  } catch (error) {
+    getLogger().warn({ err: error }, 'Keputusan tersimpan, tetapi pembacaan ulang gagal')
+    return mapProposalDto(decided)
+  }
 }
 
 export async function decidePendingProposal(
@@ -187,31 +219,27 @@ export async function decidePendingProposal(
   )
 
   if (input.decision === 'reject') {
-    await runOnPendingProposal(db, existing, () =>
-      updateProposalStatusBatch(db, {
-        workspaceId: workspace.workspaceId,
-        proposalId,
-        nextStatus: 'rejected',
-        action: 'ai_proposal.rejected',
-        actorId: actor.userId,
-        actorRole: workspace.roleSlug,
-        decisionNote: input.decisionNote,
-        requestId,
-        now
-      })
+    await runOnPendingProposal(
+      db,
+      existing,
+      () =>
+        updateProposalStatusBatch(db, {
+          workspaceId: workspace.workspaceId,
+          proposalId,
+          nextStatus: 'rejected',
+          action: 'ai_proposal.rejected',
+          actorId: actor.userId,
+          actorRole: workspace.roleSlug,
+          decisionNote: input.decisionNote,
+          requestId,
+          now
+        }),
+      now
     )
-    if (!(await hasPendingProposalsForRun(db, workspace.workspaceId, existing.runId))) {
-      await markEntityNotificationsReadSafe(
-        actor,
-        { entityType: 'ai_agent_run', entityId: existing.runId },
-        bindings
-      )
-    }
-    const updated = await findProposalById(db, workspace.workspaceId, proposalId)
-    return mapProposalDto(updated ?? existing)
+    return settleDecision(db, bindings, actor, existing, 'rejected', now)
   }
 
-  const executed = await executeApprovedProposalPlan(
+  await executeApprovedProposalPlan(
     db,
     bindings,
     workspace,
@@ -222,12 +250,5 @@ export async function decidePendingProposal(
     requestId,
     now
   )
-  if (!(await hasPendingProposalsForRun(db, workspace.workspaceId, existing.runId))) {
-    await markEntityNotificationsReadSafe(
-      actor,
-      { entityType: 'ai_agent_run', entityId: existing.runId },
-      bindings
-    )
-  }
-  return executed
+  return settleDecision(db, bindings, actor, existing, 'executed', now)
 }

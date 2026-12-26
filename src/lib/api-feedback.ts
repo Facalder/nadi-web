@@ -15,7 +15,7 @@ export function showApiErrorToast(error: unknown): void {
 export function notifySuccess(
   message: string,
   description?: string,
-  options?: Pick<ToastOptions, 'category' | 'categoryLabel'>
+  options?: Pick<ToastOptions, 'category' | 'categoryLabel' | 'action'>
 ): void {
   toast.success(message, {
     ...(description ? { description } : {}),
@@ -26,7 +26,7 @@ export function notifySuccess(
 export function notifyInfo(
   message: string,
   description?: string,
-  options?: Pick<ToastOptions, 'category' | 'categoryLabel'>
+  options?: Pick<ToastOptions, 'category' | 'categoryLabel' | 'action'>
 ): void {
   toast.info(message, {
     ...(description ? { description } : {}),
@@ -50,7 +50,7 @@ export function broadcastNotificationSync(): void {
 export function notifyWarning(
   message: string,
   description?: string,
-  options?: Pick<ToastOptions, 'category' | 'categoryLabel'>
+  options?: Pick<ToastOptions, 'category' | 'categoryLabel' | 'action'>
 ): void {
   toast.warning(message, {
     ...(description ? { description } : {}),

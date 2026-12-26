@@ -1,5 +1,13 @@
 export type FindingSeverity = 'critical' | 'warning' | 'info'
 
+export type FindingAutoRestockStatus = 'ready' | 'needs_approval' | 'disabled' | 'no_supplier'
+
+export type FindingAutoRestockDto = {
+  status: FindingAutoRestockStatus
+  summary: string
+  showSettingsLink?: boolean
+}
+
 export type StoreFindingDto = {
   id: string
   severity: FindingSeverity
@@ -7,6 +15,12 @@ export type StoreFindingDto = {
   detail: string
   actionLabel: string | null
   href: string | null
+  autoRestock?: FindingAutoRestockDto
+}
+
+export type ProposeFindingResultDto = {
+  proposed: true
+  executed: boolean
 }
 
 export type SupplierScoreDto = {

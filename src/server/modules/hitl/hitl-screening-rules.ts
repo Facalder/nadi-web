@@ -1,4 +1,5 @@
 import 'server-only'
+import type { PurchasePlanDto } from '@/server/modules/forecast/forecast.types'
 import { formatIdr, formatNumberId } from '@/shared/format'
 import { DASHBOARD_SUBPATHS } from '@/shared/routes'
 import type {
@@ -8,6 +9,7 @@ import type {
   SupplierScoreDto
 } from '@/shared/screening'
 import { isSafePriceChange } from './hitl-model-output'
+import { buildStockFindings } from './hitl-screening-stock'
 import type { GeneratedProposalDraft } from './hitl.types'
 
 const THIN_MARGIN = 1.1
@@ -30,8 +32,17 @@ export type ScreeningProduct = {
 
 export type Finding = StoreFindingDto & { draft?: GeneratedProposalDraft }
 
+export type ScreeningAutoRestockPolicy = {
+  autoRestockEnabled: boolean
+  autoRestockMaxOrderIdr: number
+  autoRestockDailyMaxIdr: number
+  killSwitchActive: boolean
+}
+
 export type ScreeningFacts = {
   products: readonly ScreeningProduct[]
+  purchasePlan?: PurchasePlanDto
+  restockPolicy?: ScreeningAutoRestockPolicy | null
   expense7dIdr: number
   priorWeeklyExpenseIdr: number
   cashVarianceIdr: number
@@ -131,23 +142,9 @@ export function buildStoreFindings(facts: ScreeningFacts): Finding[] {
   const noCost = facts.products.filter((item) => item.costPriceIdr <= 0)
   const findings: Finding[] = [
     ...facts.products.flatMap(marginFinding),
-    ...facts.products.flatMap(slowFinding).slice(0, 5)
+    ...facts.products.flatMap(slowFinding).slice(0, 5),
+    ...buildStockFindings(low, facts.purchasePlan, facts.restockPolicy)
   ]
-  if (low.length > 0) {
-    findings.push(
-      link(
-        'stock',
-        low.some((item) => item.stockQty <= 0) ? 'critical' : 'warning',
-        `${low.length} barang stoknya menipis`,
-        low
-          .slice(0, 3)
-          .map((item) => item.name)
-          .join(', '),
-        'Belanja stok',
-        DASHBOARD_SUBPATHS.PURCHASE_ORDERS
-      )
-    )
-  }
   if (facts.priorWeeklyExpenseIdr > 0 && facts.expense7dIdr > facts.priorWeeklyExpenseIdr * 1.5) {
     findings.push(
       link(
@@ -197,7 +194,6 @@ export type SupplierFacts = {
   name: string
   leadTimeDays: number
   orderCount: number
-  distanceKm: number | null
   priceRatio: number | null
 }
 
@@ -205,18 +201,16 @@ export function scoreSuppliers(rows: readonly SupplierFacts[]): SupplierScoreDto
   return rows
     .map((row) => {
       const price = row.priceRatio ?? 0.5
-      const distance = row.distanceKm === null ? 0.5 : Math.max(0, 1 - row.distanceKm / 25)
       const lead = Math.max(0, 1 - row.leadTimeDays / 14)
       const history = Math.min(1, row.orderCount / 5)
       return {
         supplierId: row.supplierId,
         name: row.name,
-        score: Math.round(40 * price + 25 * distance + 20 * lead + 15 * history),
+        score: Math.round(50 * price + 30 * lead + 20 * history),
         reasons: [
           row.priceRatio === null
             ? 'Belum ada catatan harga'
             : `Harga ${Math.round(row.priceRatio * 100)}% dari termurah`,
-          row.distanceKm === null ? 'Jarak belum diketahui' : `${row.distanceKm} km`,
           `Kirim ${row.leadTimeDays} hari`,
           `${row.orderCount} pesanan`
         ]

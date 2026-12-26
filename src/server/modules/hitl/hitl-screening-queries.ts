@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, count, desc, eq, gte, isNotNull, isNull, lt, max, sum } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, max, sum } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { availableQtySql } from '@/server/db/recipe-stock'
 import {
@@ -11,8 +11,10 @@ import {
   posShifts,
   posTransactions,
   products,
+  purchaseOrderItems,
   purchaseOrders,
-  suppliers
+  suppliers,
+  workspaceAiPolicies
 } from '@/server/db/schema'
 import { APP_CONSTANTS } from '@/shared/constants'
 import type { GeneratedProposalDraft } from './hitl.types'
@@ -113,6 +115,33 @@ export async function loadSupplierRows(db: AppDatabase, workspaceId: string) {
   return { rows, orders: new Map(orders.map((item) => [item.supplierId, item.total])) }
 }
 
+export async function loadSupplierPoPrices(
+  db: AppDatabase,
+  workspaceId: string,
+  productIds: readonly string[]
+) {
+  if (productIds.length === 0) return []
+  return db
+    .select({
+      productId: purchaseOrderItems.productId,
+      supplierId: purchaseOrders.supplierId,
+      unitPriceIdr: purchaseOrderItems.unitCostIdr,
+      recordedAt: purchaseOrders.createdAt
+    })
+    .from(purchaseOrderItems)
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(
+      and(
+        eq(purchaseOrders.workspaceId, workspaceId),
+        inArray(purchaseOrderItems.productId, [...productIds]),
+        inArray(purchaseOrders.status, ['issued', 'received']),
+        isNull(purchaseOrders.deletedAt)
+      )
+    )
+    .orderBy(desc(purchaseOrders.createdAt))
+    .limit(500)
+}
+
 export async function loadCustomerActivity(db: AppDatabase, workspaceId: string, since: Date) {
   return db
     .select({
@@ -148,6 +177,20 @@ export async function loadCustomerActivity(db: AppDatabase, workspaceId: string,
     .limit(100)
 }
 
+export async function loadRestockPolicy(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({
+      autoRestockEnabled: workspaceAiPolicies.autoRestockEnabled,
+      autoRestockMaxOrderIdr: workspaceAiPolicies.autoRestockMaxOrderIdr,
+      autoRestockDailyMaxIdr: workspaceAiPolicies.autoRestockDailyMaxIdr,
+      killSwitchActive: workspaceAiPolicies.killSwitchActive
+    })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
+    .limit(1)
+  return rows[0] ?? null
+}
+
 export async function insertScreeningProposal(
   db: AppDatabase,
   input: {
@@ -156,9 +199,10 @@ export async function insertScreeningProposal(
     draft: GeneratedProposalDraft
     now: Date
   }
-): Promise<void> {
+): Promise<string | null> {
   const { workspaceId, draft, now } = input
   const runId = crypto.randomUUID()
+  const proposalId = crypto.randomUUID()
   await db.batch([
     db.insert(aiAgentRuns).values({
       id: runId,
@@ -174,6 +218,7 @@ export async function insertScreeningProposal(
     db
       .insert(aiActionProposals)
       .values({
+        id: proposalId,
         workspaceId,
         runId,
         riskTier: draft.riskTier,
@@ -194,4 +239,12 @@ export async function insertScreeningProposal(
       })
       .onConflictDoNothing()
   ])
+  const inserted = await db
+    .select({ id: aiActionProposals.id })
+    .from(aiActionProposals)
+    .where(
+      and(eq(aiActionProposals.workspaceId, workspaceId), eq(aiActionProposals.id, proposalId))
+    )
+    .limit(1)
+  return inserted[0]?.id ?? null
 }

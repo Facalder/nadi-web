@@ -18,14 +18,24 @@ export function useScreeningQuery() {
 export function useProposeFinding() {
   const queryClient = useQueryClient()
   const [sentIds, setSentIds] = useState<readonly string[]>([])
+  const [executedIds, setExecutedIds] = useState<readonly string[]>([])
   const mutation = useMutation({
     mutationFn: proposeFinding,
-    onSuccess: async (_data, findingId) => {
+    onSuccess: async (data, findingId) => {
       setSentIds((ids) => [...ids, findingId])
-      toast.success('Saran dikirim ke Perlu Keputusan.')
+      if (data.executed) {
+        setExecutedIds((ids) => [...ids, findingId])
+        toast.success('Belanja stok otomatis berhasil dibuat.')
+      } else {
+        toast.success('Saran dikirim ke Perlu Keputusan.')
+      }
       broadcastNotificationSync()
-      await queryClient.invalidateQueries({ queryKey: ['approvals'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+        queryClient.invalidateQueries({ queryKey: screeningQueryKeys.all }),
+        ...(data.executed ? [queryClient.invalidateQueries({ queryKey: ['catalog'] })] : [])
+      ])
     }
   })
-  return { sentIds, propose: mutation.mutate, pending: mutation.isPending }
+  return { sentIds, executedIds, propose: mutation.mutate, pending: mutation.isPending }
 }

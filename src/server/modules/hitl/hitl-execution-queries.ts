@@ -1,4 +1,5 @@
 import 'server-only'
+import { hasRecipeSql } from '@/server/db/recipe-stock'
 import { and, eq, gte, isNull, sql } from 'drizzle-orm'
 import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
@@ -123,7 +124,8 @@ export async function findExistingCatalogIdentifiers(db: AppDatabase, workspaceI
         id: products.id,
         sku: products.sku,
         name: products.name,
-        itemType: products.itemType
+        itemType: products.itemType,
+        hasRecipe: hasRecipeSql
       })
       .from(products)
       .where(and(eq(products.workspaceId, workspaceId), isNull(products.deletedAt))),

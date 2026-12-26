@@ -3,16 +3,24 @@ import { NotFoundError } from '@/server/api/errors'
 import { formatBusinessDate, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { compareSupplierOffers } from '@/server/modules/catalog/catalog-discovery.service'
+import { loadWorkspacePurchasePlan } from '@/server/modules/forecast/purchase-plan.service'
 import { addDaysToDateKey } from '@/shared/calendar-dates'
 import { hasPermission } from '@/shared/permissions'
-import type { CustomerScoreDto, ScreeningDto, SupplierScoreDto } from '@/shared/screening'
+import type {
+  CustomerScoreDto,
+  ProposeFindingResultDto,
+  ScreeningDto,
+  SupplierScoreDto
+} from '@/shared/screening'
+import { runAutoRestock } from './hitl-auto-restock'
 import { buildFollowUpDrafts } from './hitl-rules'
 import {
   insertScreeningProposal,
   loadCustomerActivity,
   loadMoneyFacts,
   loadProductFacts,
+  loadRestockPolicy,
+  loadSupplierPoPrices,
   loadSupplierRows
 } from './hitl-screening-queries'
 import {
@@ -20,7 +28,8 @@ import {
   scoreHealth,
   scoreSuppliers,
   segmentCustomer,
-  type Finding
+  type Finding,
+  type ScreeningAutoRestockPolicy
 } from './hitl-screening-rules'
 import type { GeneratedProposalDraft } from './hitl.types'
 
@@ -32,28 +41,40 @@ type Screening = {
   suppliers: SupplierScoreDto[]
   customers: CustomerScoreDto[]
   drafts: Map<string, GeneratedProposalDraft>
+  restockPolicy: ScreeningAutoRestockPolicy | null
 }
 
 async function screenSuppliers(
-  actor: AuthActor,
   workspaceId: string,
   productIds: readonly string[],
   bindings: RuntimeBindings
 ): Promise<SupplierScoreDto[]> {
-  const { rows, orders } = await loadSupplierRows(requireDb(bindings), workspaceId)
+  const db = requireDb(bindings)
+  const [{ rows, orders }, priceHistory] = await Promise.all([
+    loadSupplierRows(db, workspaceId),
+    loadSupplierPoPrices(db, workspaceId, productIds)
+  ])
   if (rows.length === 0) return []
-  const offers = await Promise.all(
-    productIds.map((id) => compareSupplierOffers(actor, id, bindings))
-  )
+  const latestByProduct = new Map<string, Map<string, number>>()
+  for (const entry of priceHistory) {
+    let bySupplier = latestByProduct.get(entry.productId)
+    if (!bySupplier) {
+      bySupplier = new Map<string, number>()
+      latestByProduct.set(entry.productId, bySupplier)
+    }
+    if (!bySupplier.has(entry.supplierId)) {
+      bySupplier.set(entry.supplierId, entry.unitPriceIdr)
+    }
+  }
   const ratios = new Map<string, number[]>()
-  const distances = new Map<string, number>()
-  for (const list of offers) {
-    const cheapest = list.find((item) => item.unitPriceIdr !== null)?.unitPriceIdr
-    for (const offer of list) {
-      if (offer.distanceKm !== null) distances.set(offer.supplierId, offer.distanceKm)
-      if (!cheapest || offer.unitPriceIdr === null) continue
-      const values = ratios.get(offer.supplierId) ?? []
-      ratios.set(offer.supplierId, [...values, cheapest / offer.unitPriceIdr])
+  for (const bySupplier of latestByProduct.values()) {
+    const prices = [...bySupplier.values()].filter((price) => price > 0)
+    if (prices.length === 0) continue
+    const cheapest = Math.min(...prices)
+    for (const [supplierId, unitPriceIdr] of bySupplier) {
+      if (unitPriceIdr <= 0) continue
+      const values = ratios.get(supplierId) ?? []
+      ratios.set(supplierId, [...values, cheapest / unitPriceIdr])
     }
   }
   return scoreSuppliers(
@@ -64,7 +85,6 @@ async function screenSuppliers(
         name: row.name,
         leadTimeDays: row.leadTimeDays,
         orderCount: orders.get(row.id) ?? 0,
-        distanceKm: distances.get(row.id) ?? null,
         priceRatio: values ? values.reduce((a, b) => a + b, 0) / values.length : null
       }
     })
@@ -125,8 +145,12 @@ async function runScreening(
   const since = addDaysToDateKey(formatBusinessDate(now, 'Asia/Jakarta'), -30)
   const can = (permission: Parameters<typeof hasPermission>[1]) =>
     hasPermission(effectivePermissions, permission)
-  const [products, money, customers] = await Promise.all([
+  const [products, purchasePlan, restockPolicy, money, customers] = await Promise.all([
     can('products:read') ? loadProductFacts(db, workspaceId, since) : null,
+    can('products:read')
+      ? loadWorkspacePurchasePlan(db, workspaceId, now)
+      : Promise.resolve(undefined),
+    can('products:read') ? loadRestockPolicy(db, workspaceId) : Promise.resolve(null),
     loadMoneyFacts(db, workspaceId, now),
     can('customers:read')
       ? screenCustomers(workspaceId, workspace.workspaceName, bindings, now)
@@ -139,6 +163,8 @@ async function runScreening(
       isIngredient: row.itemType === 'raw_material',
       ageDays: Math.floor((now.getTime() - row.createdAt.getTime()) / DAY_MS)
     })),
+    purchasePlan,
+    restockPolicy,
     expense7dIdr: can('cashflow:read') ? money.expense7dIdr : 0,
     priorWeeklyExpenseIdr: can('cashflow:read') ? money.priorWeeklyExpenseIdr : 0,
     cashVarianceIdr: can('cashflow:read') ? money.cashVarianceIdr : 0
@@ -151,10 +177,9 @@ async function runScreening(
   return {
     findings,
     customers: customers?.customers ?? [],
-    suppliers: can('suppliers:read')
-      ? await screenSuppliers(actor, workspaceId, priced, bindings)
-      : [],
-    drafts
+    suppliers: can('suppliers:read') ? await screenSuppliers(workspaceId, priced, bindings) : [],
+    drafts,
+    restockPolicy
   }
 }
 
@@ -177,15 +202,26 @@ export async function proposeFromScreening(
   findingId: string,
   bindings: RuntimeBindings,
   now = new Date()
-): Promise<{ proposed: true }> {
+): Promise<ProposeFindingResultDto> {
   const { workspaceId } = requireActiveWorkspace(actor)
-  const draft = (await runScreening(actor, bindings, now)).drafts.get(findingId)
+  const screening = await runScreening(actor, bindings, now)
+  const draft = screening.drafts.get(findingId)
   if (!draft) throw new NotFoundError('Temuan ini sudah tidak berlaku. Muat ulang halaman.')
-  await insertScreeningProposal(requireDb(bindings), {
+  const db = requireDb(bindings)
+  const proposalId = await insertScreeningProposal(db, {
     workspaceId,
     actorId: actor.userId,
     draft,
     now
   })
-  return { proposed: true }
+  if (proposalId && draft.autoRestock && screening.restockPolicy) {
+    const ordered = await runAutoRestock(db, {
+      workspaceId,
+      drafts: [{ ...draft, id: proposalId }],
+      maxOrderIdr: screening.restockPolicy.autoRestockMaxOrderIdr,
+      now
+    })
+    return { proposed: true, executed: ordered.has(proposalId) }
+  }
+  return { proposed: true, executed: false }
 }

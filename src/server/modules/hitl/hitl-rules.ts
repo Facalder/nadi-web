@@ -17,10 +17,14 @@ type SupplierKnown = PurchasePlanItemDto & {
   unitCostIdr: number
 }
 
-const hasKnownSupplier = (item: PurchasePlanItemDto): item is SupplierKnown =>
+export const hasKnownSupplier = (item: PurchasePlanItemDto): item is SupplierKnown =>
   item.supplierId !== null && item.supplierName !== null && item.unitCostIdr !== null
 
-function listBlockers(item: SupplierKnown, totalIdr: number, policy: RestockPolicy): string[] {
+export function listRestockBlockers(
+  item: SupplierKnown,
+  totalIdr: number,
+  policy: RestockPolicy
+): string[] {
   const blockers: string[] = []
   if (item.salesDays < MIN_SALES_DAYS) blockers.push('penjualannya belum 14 hari')
   if (item.openOrderQty > 0) blockers.push('sudah ada pesanan yang belum datang')
@@ -46,14 +50,14 @@ function describeNeed(item: PurchasePlanItemDto, plan: PurchasePlanDto): string 
     .join(' ')
 }
 
-function toRestockDraft(
+export function toRestockDraft(
   item: SupplierKnown,
   plan: PurchasePlanDto,
   policy: RestockPolicy
 ): GeneratedProposalDraft {
   const qtyOrdered = item.suggestedQty
   const totalIdr = qtyOrdered * item.unitCostIdr
-  const blockers = listBlockers(item, totalIdr, policy)
+  const blockers = listRestockBlockers(item, totalIdr, policy)
   const needsAsk =
     policy.autoRestockEnabled && blockers.length > 0
       ? ` Perlu izin karena ${blockers.join(' dan ')}.`

@@ -27,7 +27,10 @@ export function SupplierScores({ suppliers }: { suppliers: readonly SupplierScor
                   <span className="text-sm font-medium text-foreground">{item.name}</span>
                   <span className="text-xs text-muted-foreground">{item.reasons.join(' · ')}</span>
                 </span>
-                <span className="type-numeric text-sm font-semibold">{item.score}</span>
+                <span className="type-numeric shrink-0 text-sm font-semibold text-foreground">
+                  {item.score}
+                  <span className="font-normal text-muted-foreground">/100</span>
+                </span>
               </li>
             ))}
           </ul>

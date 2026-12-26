@@ -1,6 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { segmentCustomer } from '@/server/modules/hitl/hitl-screening-rules'
-import type { ScreeningDto } from '@/shared/screening'
+import type { ProposeFindingResultDto, ScreeningDto } from '@/shared/screening'
+import {
+  allowAutoRestock,
+  createLowStockItem,
+  createSupplier,
+  listAssistantOrders,
+  listProposals
+} from '../support/assistant-fixture'
 import { createStore, prepareTestDatabase } from '../support/store-fixture'
 
 beforeAll(prepareTestDatabase)
@@ -76,5 +83,77 @@ describe('Pemeriksaan toko', () => {
     )
     expect(segmentCustomer({ daysSinceVisit: 3, visits: 6, ageDays: 200 })).toBe('Setia')
     expect(segmentCustomer({ daysSinceVisit: 3, visits: 1, ageDays: 5 })).toBe('Baru')
+  })
+})
+
+describe('Belanja stok otomatis dari pemeriksaan', () => {
+  it('menampilkan status auto-restock dan mengirim usulan belanja stok saat nonaktif', async () => {
+    const store = await createStore('Kedai Restock Manual')
+    const supplierId = await createSupplier(store, 'Pemasok Kopi')
+    const productId = await createLowStockItem(store, {
+      name: 'Es Americano Aren',
+      unitCostIdr: 5000,
+      supplierId
+    })
+
+    const screening = await store.owner<ScreeningDto>('GET', '/hitl/screening')
+    const finding = screening.data.findings.find((item) => item.id === `stock:${productId}`)
+
+    expect(finding?.href).toBeNull()
+    expect(finding?.actionLabel).toBe('Usulkan belanja stok')
+    expect(finding?.autoRestock?.status).toBe('disabled')
+    expect(finding?.autoRestock?.showSettingsLink).toBe(true)
+
+    const proposed = await store.owner<ProposeFindingResultDto>('POST', '/hitl/screening/propose', {
+      findingId: finding!.id
+    })
+    const pending = await listProposals(store, 'pending_approval')
+
+    expect(proposed.status).toBe(201)
+    expect(proposed.data).toEqual({ proposed: true, executed: false })
+    expect(pending.filter((item) => item.actionType === 'po_issue')).toHaveLength(1)
+  })
+
+  it('mengeksekusi belanja otomatis dari kartu temuan saat semua syarat terpenuhi', async () => {
+    const store = await createStore('Kedai Restock Auto')
+    const supplierId = await createSupplier(store, 'Pemasok Susu')
+    const productId = await createLowStockItem(store, {
+      name: 'Susu Oat',
+      unitCostIdr: 2000,
+      supplierId,
+      salesDays: 20
+    })
+    await allowAutoRestock(store, {
+      autoRestockMaxOrderIdr: 500_000,
+      autoRestockDailyMaxIdr: 1_000_000
+    })
+
+    const screening = await store.owner<ScreeningDto>('GET', '/hitl/screening')
+    const finding = screening.data.findings.find((item) => item.id === `stock:${productId}`)
+
+    expect(finding?.href).toBeNull()
+    expect(finding?.actionLabel).toBe('Belanja otomatis')
+    expect(finding?.autoRestock?.status).toBe('ready')
+
+    const proposed = await store.owner<ProposeFindingResultDto>('POST', '/hitl/screening/propose', {
+      findingId: finding!.id
+    })
+    const orders = await listAssistantOrders(store.workspaceId)
+
+    expect(proposed.status).toBe(201)
+    expect(proposed.data).toEqual({ proposed: true, executed: true })
+    expect(orders).toHaveLength(1)
+    expect(orders[0]?.status).toBe('issued')
+  })
+
+  it('menjelaskan alasan belum bisa otomatis jika pemasok belum tercatat', async () => {
+    const store = await createStore('Kedai Tanpa Pemasok')
+    await createLowStockItem(store, { name: 'Sirup Gula', salesDays: 5 })
+
+    const screening = await store.owner<ScreeningDto>('GET', '/hitl/screening')
+    const finding = screening.data.findings.find((item) => item.id === 'stock')
+
+    expect(finding?.href).toBe('/produk/pesanan')
+    expect(finding?.autoRestock?.status).toBe('no_supplier')
   })
 })

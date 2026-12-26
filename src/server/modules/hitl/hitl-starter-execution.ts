@@ -53,7 +53,7 @@ function prepareStarterSeedData(
   }
 
   const seenNames = new Set<string>()
-  const newFinishedSkus = new Set<string>()
+  const recipeSkus = new Set<string>()
   const newProducts: Array<StarterDataSeedPayload['products'][number] & { id: string }> = []
   for (const item of data.products) {
     const payloadSku = item.sku.toUpperCase()
@@ -61,16 +61,20 @@ function prepareStarterSeedData(
     const nameKey = name.toLowerCase()
     const known = byName.get(nameKey)
     if (known) {
-      if (known.itemType === 'raw_material') skuToId.set(payloadSku, known.id)
+      const completing =
+        item.completeRecipe === true && known.itemType === 'finished_good' && !known.hasRecipe
+      if (known.itemType === 'raw_material' || completing) skuToId.set(payloadSku, known.id)
+      if (completing) recipeSkus.add(payloadSku)
       continue
     }
     if (seenNames.has(nameKey)) continue
     seenNames.add(nameKey)
     const id = crypto.randomUUID()
     skuToId.set(payloadSku, id)
-    if (item.itemType === 'finished_good') newFinishedSkus.add(payloadSku)
+    if (item.itemType === 'finished_good') recipeSkus.add(payloadSku)
     newProducts.push({
       ...item,
+      completeRecipe: undefined,
       id,
       name,
       sku: claimSku(payloadSku, takenSkus),
@@ -82,7 +86,7 @@ function prepareStarterSeedData(
   const seenPairs = new Set<string>()
   const newRecipes: Array<{ productId: string; ingredientId: string; qtyRequired: number }> = []
   for (const recipe of data.recipes) {
-    if (!newFinishedSkus.has(recipe.productSku)) continue
+    if (!recipeSkus.has(recipe.productSku)) continue
     const productId = skuToId.get(recipe.productSku)
     const ingredientId = skuToId.get(recipe.ingredientSku)
     const pairKey = `${productId}:${ingredientId}`
@@ -228,7 +232,8 @@ export async function buildStarterDataSeedStatements(
     loadCategoryNameResolver(ctx.db, ctx.workspaceId)
   ])
   const prepared = prepareStarterSeedData(parsed.data, existing, resolveCategory)
-  if (prepared.newProducts.length === 0 && prepared.newSuppliers.length === 0) {
+  const { newProducts, newRecipes, newSuppliers } = prepared
+  if (newProducts.length + newRecipes.length + newSuppliers.length === 0) {
     throw new BadRequestError('Semua data contoh yang dipilih sudah ada di tokomu')
   }
 

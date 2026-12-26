@@ -62,6 +62,27 @@ export function StoreFindings({
                     <span className="text-sm font-medium text-foreground">{finding.title}</span>
                   </span>
                   <span className="text-[13px] text-muted-foreground">{finding.detail}</span>
+                  {finding.autoRestock && (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span
+                        className={
+                          finding.autoRestock.status === 'ready'
+                            ? 'font-medium text-foreground'
+                            : undefined
+                        }
+                      >
+                        {finding.autoRestock.summary}
+                      </span>
+                      {finding.autoRestock.showSettingsLink && (
+                        <Link
+                          href={routes.SETTINGS_ASSISTANT}
+                          className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
+                        >
+                          Atur otomatis
+                        </Link>
+                      )}
+                    </span>
+                  )}
                 </div>
                 {finding.href && finding.actionLabel && (
                   <Link
@@ -74,11 +95,15 @@ export function StoreFindings({
                 {!finding.href && finding.actionLabel && canPropose && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant={finding.autoRestock?.status === 'ready' ? 'default' : 'outline'}
                     disabled={proposal.pending || proposal.sentIds.includes(finding.id)}
                     onClick={() => proposal.propose(finding.id)}
                   >
-                    {proposal.sentIds.includes(finding.id) ? 'Terkirim' : finding.actionLabel}
+                    {proposal.executedIds.includes(finding.id)
+                      ? 'Pesanan dibuat'
+                      : proposal.sentIds.includes(finding.id)
+                        ? 'Terkirim'
+                        : finding.actionLabel}
                   </Button>
                 )}
               </li>
