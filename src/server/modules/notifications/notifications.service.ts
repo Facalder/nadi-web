@@ -3,7 +3,6 @@ import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   buildLikePattern,
-  bumpModuleCache,
   decodeTimestampCursor,
   requireActiveWorkspace,
   requireDb,
@@ -221,7 +220,6 @@ export async function markActorNotificationRead(
       runId: row.entityId,
       now
     })
-    await bumpModuleCache('hitl', bindings)
   }
   return { read: true, id }
 }
@@ -243,7 +241,6 @@ export async function markAllActorNotificationsRead(
       actorId: actor.userId,
       now
     })
-    await bumpModuleCache('hitl', bindings)
   }
   return { readAll: true }
 }

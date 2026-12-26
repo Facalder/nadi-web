@@ -5,7 +5,7 @@ import type { AppDatabase } from '@/server/db/client'
 import type { WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 
 export type TrashEntityHandler = {
-  cacheNamespace: (workspaceId: string) => string
+  cacheNamespace?: (workspaceId: string) => string
   validateRestore: (
     db: AppDatabase,
     workspaceId: string,

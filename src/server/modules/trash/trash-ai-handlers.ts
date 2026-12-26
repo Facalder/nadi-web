@@ -19,7 +19,6 @@ type AiTrashKey =
 
 export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
   business_calendar_event: {
-    cacheNamespace: () => 'forecast',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: businessCalendarEvents.id })
@@ -59,7 +58,6 @@ export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
         )
   },
   ai_insight: {
-    cacheNamespace: () => 'hitl',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: aiInsights.id })
@@ -94,7 +92,6 @@ export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
         )
   },
   ai_action_proposal: {
-    cacheNamespace: () => 'hitl',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({
@@ -170,7 +167,6 @@ export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
         )
   },
   ai_workflow: {
-    cacheNamespace: () => 'chat',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: aiWorkflows.id })
@@ -205,7 +201,6 @@ export const TRASH_AI_HANDLERS: Record<AiTrashKey, TrashEntityHandler> = {
         )
   },
   customer_message_simulation: {
-    cacheNamespace: () => 'hitl',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: customerMessageSimulations.id })

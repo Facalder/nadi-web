@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -148,7 +147,6 @@ export async function createWorkspacePurchaseOrder(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   return getWorkspacePurchaseOrder(actor, poId, bindings)
 }
 
@@ -230,10 +228,8 @@ export async function transitionWorkspacePurchaseOrder(
       requestId,
       now
     })
-    await bumpModuleCache('pos', bindings)
   }
 
-  await bumpModuleCache('catalog', bindings)
   return getWorkspacePurchaseOrder(actor, poId, bindings)
 }
 
@@ -267,6 +263,5 @@ export async function deleteWorkspacePurchaseOrder(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, poId }
 }

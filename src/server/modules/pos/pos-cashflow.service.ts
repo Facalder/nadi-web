@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -138,7 +137,6 @@ export async function createWorkspaceCashflow(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('pos', bindings)
   const created = await findCashflowById(db, workspace.workspaceId, entryId)
   if (!created) {
     throw new NotFoundError('Catatan kas tidak ditemukan')
@@ -174,6 +172,5 @@ export async function deleteWorkspaceCashflow(
     requestId,
     now
   })
-  await bumpModuleCache('pos', bindings)
   return { deleted: true, entryId }
 }

@@ -2,7 +2,6 @@ import 'server-only'
 import { NotFoundError, ServiceUnavailableError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   deriveScopedId,
@@ -178,7 +177,6 @@ export async function uploadWorkspaceImport(
     throw error
   }
 
-  await bumpModuleCache('imports', bindings)
   await dispatchNotificationSafe(
     {
       eventKey: 'import.completed',
@@ -242,6 +240,5 @@ export async function deleteWorkspaceImport(
     requestId,
     now
   })
-  await bumpModuleCache('imports', bindings)
   return { deleted: true, importId }
 }

@@ -21,7 +21,7 @@ Setiap fitur berada di `src/server/modules/<fitur>/` dengan kedalaman direktori 
   2. Bentuk key deterministik: `<modul>:v<version>:<scope>:<paramsHash>`.
   3. Untuk data spesifik pengguna atau terotorisasi RBAC, `<scope>` **wajib** menyertakan `userId`/`tenantId`/`role` agar tidak terjadi kebocoran data lintas pengguna.
   4. TTL ke `CloudflareKvCacheStore` otomatis di-clamp minimal `60` detik (`CACHE_MIN_TTL_SECONDS`).
-  5. Setiap operasi tulis (create, update, soft-delete, restore, ubah role) **wajib** memanggil `store.bumpVersion('<modul>')` setelah mutasi D1 sukses.
+  5. Setiap operasi tulis (create, update, soft-delete, restore, ubah role) **wajib** memanggil `store.bumpVersion('<modul>')` setelah mutasi D1 sukses bila namespace itu punya pembaca cache (saat ini `admin`, `governance`, `rbac:<workspaceId>`). Modul tanpa pembacaan cache tidak menulis versi.
 - **Resiliensi & HTTP Cache:** Cache error tidak boleh menjatuhkan read path kritis (fallback ke D1 dan log warning). Respons API default tetap `Cache-Control: no-store, no-cache, must-revalidate, private`.
 
 ## 3. Query Drizzle D1, Partial Index & Soft-Delete ke `trash`

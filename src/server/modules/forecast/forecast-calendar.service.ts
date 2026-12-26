@@ -1,7 +1,6 @@
 import 'server-only'
 import { BadRequestError, NotFoundError } from '@/server/api/errors'
 import {
-  bumpModuleCache,
   computeTrashPurgeDate,
   requireActiveWorkspace,
   requireDb,
@@ -96,7 +95,6 @@ export async function createWorkspaceCalendarEvent(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('forecast', bindings)
   const created = await findCalendarEventById(db, workspace.workspaceId, eventId)
   if (!created) {
     throw new NotFoundError('Agenda kalender tidak ditemukan')
@@ -140,7 +138,6 @@ export async function updateWorkspaceCalendarEvent(
     },
     now: new Date()
   })
-  await bumpModuleCache('forecast', bindings)
   const updated = await findCalendarEventById(db, workspace.workspaceId, eventId)
   if (!updated) {
     throw new NotFoundError('Agenda kalender tidak ditemukan')
@@ -176,6 +173,5 @@ export async function deleteWorkspaceCalendarEvent(
     requestId,
     now
   })
-  await bumpModuleCache('forecast', bindings)
   return { deleted: true, eventId }
 }

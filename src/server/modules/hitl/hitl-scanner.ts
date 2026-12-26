@@ -1,6 +1,6 @@
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, formatBusinessDate } from '@/server/api/module-helpers'
+import { formatBusinessDate } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { loadWorkspacePurchasePlan } from '@/server/modules/forecast/purchase-plan.service'
@@ -266,7 +266,6 @@ export async function runWorkspaceScanCore(
     now
   })
   await finalizeScanPersistence(bindings, options.workspaceId)
-  if (ordered.size > 0) await bumpModuleCache('catalog', bindings)
 
   const pending = saved.filter((draft) => !ordered.has(draft.id))
   const reportPeriod = options.reportPeriod ?? 'daily'

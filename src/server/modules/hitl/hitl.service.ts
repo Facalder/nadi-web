@@ -2,7 +2,6 @@ import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   decodeTimestampCursor,
   requireActiveWorkspace,
   requireDb,
@@ -161,7 +160,6 @@ export async function acknowledgeWorkspaceInsight(
     now
   })
   await Promise.all([
-    bumpModuleCache('hitl', bindings),
     markEntityNotificationsReadSafe(
       actor,
       { entityType: 'ai_agent_run', entityId: existing.runId },
@@ -289,6 +287,5 @@ export async function openWorkspaceMessage(
   }
   const now = new Date()
   await markSimulationOpened(db, workspace.workspaceId, simulationId, now)
-  await bumpModuleCache('hitl', bindings)
   return mapSimulationDto({ ...existing, status: 'opened', simulatedAt: now })
 }

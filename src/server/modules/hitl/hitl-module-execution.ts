@@ -122,10 +122,7 @@ export async function buildRoleCreateStatements(
       })
     ],
     executedEntityType: 'workspace_role',
-    executedEntityId: roleId,
-    bumpCatalog: false,
-    bumpPos: false,
-    bumpModules: ['roles']
+    executedEntityId: roleId
   }
 }
 
@@ -177,10 +174,7 @@ export async function buildCustomerCreateStatements(
   return {
     statements: buildInsertStatements(ctx.db, customers, records),
     executedEntityType: 'customer',
-    executedEntityId: records[0].id,
-    bumpCatalog: false,
-    bumpPos: false,
-    bumpModules: ['customers']
+    executedEntityId: records[0].id
   }
 }
 
@@ -210,10 +204,7 @@ export function buildCashflowCreateStatements(ctx: BuildExecutionContext): Execu
   return {
     statements: buildInsertStatements(ctx.db, cashflowEntries, records),
     executedEntityType: 'cashflow_entry',
-    executedEntityId: records[0].id,
-    bumpCatalog: false,
-    bumpPos: true,
-    bumpModules: ['pos']
+    executedEntityId: records[0].id
   }
 }
 
@@ -261,9 +252,6 @@ export function buildCalendarEventCreateStatements(
       })
     ],
     executedEntityType: 'business_calendar_event',
-    executedEntityId: eventId,
-    bumpCatalog: false,
-    bumpPos: false,
-    bumpModules: ['forecast']
+    executedEntityId: eventId
   }
 }

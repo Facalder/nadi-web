@@ -3,7 +3,6 @@ import { ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   buildLikePattern,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   deriveScopedId,
@@ -141,7 +140,6 @@ export async function createWorkspaceProduct(
     throw error
   }
 
-  await bumpModuleCache('catalog', bindings)
   return getWorkspaceProduct(actor, productId, bindings)
 }
 
@@ -203,7 +201,6 @@ export async function updateWorkspaceProduct(
     now: new Date()
   })
 
-  await bumpModuleCache('catalog', bindings)
   return getWorkspaceProduct(actor, productId, bindings)
 }
 
@@ -248,6 +245,5 @@ export async function deleteWorkspaceProduct(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, productId }
 }

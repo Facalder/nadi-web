@@ -8,7 +8,6 @@ type OpsTrashKey = 'customer' | 'cashflow_entry' | 'data_import' | 'media_asset'
 
 export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
   customer: {
-    cacheNamespace: () => 'customers',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: customers.id, maskCode: customers.maskCode, phone: customers.phone })
@@ -74,7 +73,6 @@ export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
         )
   },
   cashflow_entry: {
-    cacheNamespace: () => 'pos',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: cashflowEntries.id })
@@ -109,7 +107,6 @@ export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
         )
   },
   data_import: {
-    cacheNamespace: () => 'imports',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: dataImports.id, r2ObjectKey: dataImports.r2ObjectKey })
@@ -169,7 +166,6 @@ export const TRASH_OPS_HANDLERS: Record<OpsTrashKey, TrashEntityHandler> = {
     }
   },
   media_asset: {
-    cacheNamespace: () => 'media',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: mediaAssets.id, r2Key: mediaAssets.r2Key })

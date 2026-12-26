@@ -118,7 +118,9 @@ export async function restoreWorkspaceTrashItem(
     now
   })
 
-  await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  if (handler.cacheNamespace) {
+    await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  }
   return {
     restored: true,
     trashId: item.id,
@@ -172,7 +174,9 @@ export async function purgeWorkspaceTrashItem(
   })
 
   const r2ObjectDeleted = await deleteR2ObjectSafely(bindings.R2_BUCKET, r2Key)
-  await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  if (handler.cacheNamespace) {
+    await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  }
   return {
     purged: true,
     trashId: item.id,

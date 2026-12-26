@@ -1,7 +1,6 @@
 import 'server-only'
 import {
   buildCursorPage,
-  bumpModuleCache,
   decodeTimestampCursor,
   formatBusinessDate,
   requireActiveWorkspace,
@@ -136,7 +135,6 @@ export async function generateWorkspaceForecasts(
     workspace.workspaceId,
     input
   )
-  await bumpModuleCache('forecast', bindings)
   return result
 }
 

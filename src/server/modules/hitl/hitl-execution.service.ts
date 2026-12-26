@@ -2,7 +2,7 @@ import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { eq } from 'drizzle-orm'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { workspaceAiPolicies } from '@/server/db/schema'
@@ -62,7 +62,6 @@ async function expireIfPastDeadline(
       now
     })
   )
-  await bumpModuleCache('hitl', bindings)
   throw new ConflictError('Saran sudah kedaluwarsa dan tidak dapat dijalankan', 'PROPOSAL_EXPIRED')
 }
 
@@ -114,7 +113,6 @@ async function executeApprovedProposalPlan(
         now
       })
     )
-    await bumpModuleCache('hitl', bindings)
     throw new ConflictError(`Konflik versi data saat eksekusi: ${plan.reason}`, 'STALE_CONFLICT')
   }
 
@@ -124,10 +122,6 @@ async function executeApprovedProposalPlan(
       ...plan.statements
     ] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
   )
-  const modulesToBump = new Set<string>(['hitl', ...(plan.bumpModules ?? [])])
-  if (plan.bumpCatalog) modulesToBump.add('catalog')
-  if (plan.bumpPos) modulesToBump.add('pos')
-  await Promise.all(Array.from(modulesToBump, (mod) => bumpModuleCache(mod, bindings)))
 
   const executed = await findProposalById(db, workspace.workspaceId, existing.id)
   return mapProposalDto(executed ?? existing)
@@ -206,7 +200,6 @@ export async function decidePendingProposal(
         now
       })
     )
-    await bumpModuleCache('hitl', bindings)
     if (!(await hasPendingProposalsForRun(db, workspace.workspaceId, existing.runId))) {
       await markEntityNotificationsReadSafe(
         actor,

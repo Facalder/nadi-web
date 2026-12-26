@@ -5,7 +5,7 @@ import {
   NotFoundError,
   ServiceUnavailableError
 } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
@@ -62,13 +62,6 @@ async function finalizeCommittedImport(
     actorRole,
     requestId
   })
-  await Promise.all([
-    bumpModuleCache('imports', bindings),
-    bumpModuleCache('catalog', bindings),
-    bumpModuleCache('customers', bindings),
-    bumpModuleCache('pos', bindings),
-    bumpModuleCache('forecast', bindings)
-  ])
 }
 
 export async function commitWorkspaceImport(

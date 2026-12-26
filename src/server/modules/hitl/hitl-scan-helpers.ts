@@ -1,6 +1,5 @@
 import 'server-only'
 import { withTimeout } from '@/server/api/async-handler'
-import { bumpModuleCache } from '@/server/api/module-helpers'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
@@ -182,7 +181,7 @@ export async function finalizeScanPersistence(
   bindings: RuntimeBindings,
   workspaceId: string
 ): Promise<void> {
-  await Promise.all([clearAiDirtyFlag(bindings, workspaceId), bumpModuleCache('hitl', bindings)])
+  await Promise.all([clearAiDirtyFlag(bindings, workspaceId)])
 }
 
 const SEVERITY_RANK = { critical: 3, warning: 2, info: 1 } as const

@@ -95,9 +95,7 @@ async function buildPromoStatements(
           .where(and(eq(promos.workspaceId, ctx.workspaceId), eq(promos.id, existing.id)))
       ],
       executedEntityType: 'promo',
-      executedEntityId: existing.id,
-      bumpCatalog: true,
-      bumpPos: false
+      executedEntityId: existing.id
     }
   }
 
@@ -130,9 +128,7 @@ async function buildPromoStatements(
       })
     ],
     executedEntityType: 'promo',
-    executedEntityId: promoId,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: promoId
   }
 }
 
@@ -198,9 +194,7 @@ async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionA
   return {
     statements,
     executedEntityType: 'purchase_order',
-    executedEntityId: poId,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: poId
   }
 }
 
@@ -289,9 +283,6 @@ export async function buildProposalExecutionPlan(
     kind: 'ready',
     statements: [...result.statements, proposalUpdateStmt, auditStmt],
     executedEntityType: result.executedEntityType,
-    executedEntityId: result.executedEntityId,
-    bumpCatalog: result.bumpCatalog,
-    bumpPos: result.bumpPos,
-    bumpModules: result.bumpModules
+    executedEntityId: result.executedEntityId
   }
 }

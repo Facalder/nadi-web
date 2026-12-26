@@ -1,6 +1,6 @@
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
@@ -106,7 +106,6 @@ export async function createWorkflow(
     requestId,
     now
   })
-  await bumpModuleCache('chat', bindings)
   return {
     id,
     name,
@@ -177,7 +176,6 @@ export async function updateWorkflow(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('chat', bindings)
   return mapWorkflow({ ...existing, ...nextPatch })
 }
 
@@ -211,10 +209,6 @@ export async function runWorkflowNow(
     requestId,
     now: new Date()
   })
-  await Promise.all([
-    bumpModuleCache('chat', bindings),
-    ...(result.notificationId ? [bumpModuleCache('notifications', bindings)] : [])
-  ])
   return result
 }
 
@@ -240,6 +234,5 @@ export async function deleteWorkflow(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('chat', bindings)
   return { deleted: true, id }
 }

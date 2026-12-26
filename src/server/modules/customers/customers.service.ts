@@ -3,7 +3,6 @@ import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/erro
 import {
   buildCursorPage,
   buildLikePattern,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -170,7 +169,6 @@ export async function createWorkspaceCustomer(
     requestId,
     now
   })
-  await bumpModuleCache('customers', bindings)
   return getWorkspaceCustomer(actor, customerId, bindings)
 }
 
@@ -218,7 +216,6 @@ export async function updateWorkspaceCustomer(
     },
     now: new Date()
   })
-  await bumpModuleCache('customers', bindings)
   return getWorkspaceCustomer(actor, customerId, bindings)
 }
 
@@ -251,6 +248,5 @@ export async function deleteWorkspaceCustomer(
     requestId,
     now
   })
-  await bumpModuleCache('customers', bindings)
   return { deleted: true, customerId }
 }

@@ -1,7 +1,6 @@
 import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
-  bumpModuleCache,
   computeTrashPurgeDate,
   requireActiveWorkspace,
   requireDb
@@ -81,7 +80,6 @@ export async function createWorkspaceCategory(
     sortOrder: (categories.at(-1)?.sortOrder ?? -1) + 1
   }
   await createCategoryBatch(db, ctx, category)
-  await bumpModuleCache('catalog', bindings)
   return { ...category, productCount: 0 }
 }
 
@@ -105,7 +103,6 @@ export async function renameWorkspaceCategory(
       fromName: current.name,
       toName: input.name
     })
-    await bumpModuleCache('catalog', bindings)
   }
   return { ...current, name: input.name }
 }
@@ -131,7 +128,6 @@ export async function reorderWorkspaceCategories(
     )
   }
   await reorderCategoriesBatch(db, ctx, categoryIds)
-  await bumpModuleCache('catalog', bindings)
   return listCategoriesWithCounts(db, ctx.workspaceId)
 }
 
@@ -149,6 +145,5 @@ export async function deleteWorkspaceCategory(
     name: current.name,
     purgeAfter: computeTrashPurgeDate(ctx.now)
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, categoryId, movedProductCount: current.productCount }
 }

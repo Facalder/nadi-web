@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -122,7 +121,6 @@ export async function createWorkspacePromo(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const created = await findPromoById(db, workspace.workspaceId, promoId)
   if (!created) {
     throw new NotFoundError('Promo tidak ditemukan')
@@ -178,7 +176,6 @@ export async function updateWorkspacePromo(
     actorId: actor.userId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const updated = await findPromoById(db, workspace.workspaceId, promoId)
   if (!updated) {
     throw new NotFoundError('Promo tidak ditemukan')
@@ -213,6 +210,5 @@ export async function deleteWorkspacePromo(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, promoId }
 }

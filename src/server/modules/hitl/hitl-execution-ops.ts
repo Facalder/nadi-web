@@ -69,9 +69,6 @@ export type ExecutionActionDraft = {
   statements: BatchItem<'sqlite'>[]
   executedEntityType: string
   executedEntityId: string
-  bumpCatalog: boolean
-  bumpPos: boolean
-  bumpModules?: string[]
 }
 
 export async function buildPriceChangeStatements(
@@ -105,9 +102,7 @@ export async function buildPriceChangeStatements(
         .where(and(eq(products.workspaceId, ctx.workspaceId), eq(products.id, product.id)))
     ],
     executedEntityType: 'product',
-    executedEntityId: product.id,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: product.id
   }
 }
 
@@ -148,9 +143,7 @@ export async function buildStockAdjustStatements(
       })
     ],
     executedEntityType: 'product',
-    executedEntityId: product.id,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: product.id
   }
 }
 
@@ -190,9 +183,7 @@ export async function buildCustomerBlastStatements(
       ctx.db.insert(customerMessageSimulations).values(message)
     ),
     executedEntityType: 'customer_message_simulation',
-    executedEntityId: messages[0].id,
-    bumpCatalog: false,
-    bumpPos: false
+    executedEntityId: messages[0].id
   }
 }
 
@@ -217,8 +208,6 @@ export function buildExpenseCategorizationStatements(
         )
     ],
     executedEntityType: 'cashflow_entry',
-    executedEntityId: parsed.cashflowEntryId,
-    bumpCatalog: false,
-    bumpPos: true
+    executedEntityId: parsed.cashflowEntryId
   }
 }

@@ -1,6 +1,6 @@
 import 'server-only'
 import { NotFoundError, UnauthorizedError } from '@/server/api/errors'
-import { bumpModuleCache, requireDb } from '@/server/api/module-helpers'
+import { requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import { getLogger } from '@/server/logging/logger'
@@ -75,7 +75,6 @@ export async function handleScheduledCron(
   const expiredIds = expiredRows.map((row) => row.id)
   if (expiredIds.length > 0) {
     await expireProposalsBatch(db, expiredIds, now)
-    await bumpModuleCache('hitl', bindings)
   }
 
   const dueWorkspaces = await findDueCronWorkspaces(db, now, 25)

@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   decodeTimestampCursor,
   requireActiveWorkspace,
   requireDb,
@@ -93,6 +92,5 @@ export async function adjustWorkspaceProductStock(
     if (latest) assertStockCovers(latest, input.qtyDelta)
     throw error
   }
-  await bumpModuleCache('catalog', bindings)
   return getWorkspaceProduct(actor, productId, bindings)
 }

@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   decodeTimestampCursor,
   requireActiveWorkspace,
   requireDb,
@@ -143,7 +142,6 @@ export async function uploadWorkspaceMedia(
     now
   })
 
-  await bumpModuleCache('media', bindings)
   return {
     id,
     workspaceId: workspace.workspaceId,
@@ -251,6 +249,5 @@ export async function deleteWorkspaceMedia(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('media', bindings)
   return { deleted: true, id }
 }

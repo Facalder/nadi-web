@@ -8,7 +8,6 @@ type MenuTrashKey = 'product_category' | 'menu_option_group'
 
 export const TRASH_MENU_HANDLERS: Record<MenuTrashKey, TrashEntityHandler> = {
   menu_option_group: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: menuOptionGroups.id })
@@ -45,7 +44,6 @@ export const TRASH_MENU_HANDLERS: Record<MenuTrashKey, TrashEntityHandler> = {
         )
   },
   product_category: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ name: productCategories.name })

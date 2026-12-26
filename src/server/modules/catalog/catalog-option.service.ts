@@ -1,7 +1,6 @@
 import 'server-only'
 import { BadRequestError, NotFoundError } from '@/server/api/errors'
 import {
-  bumpModuleCache,
   computeTrashPurgeDate,
   requireActiveWorkspace,
   requireDb
@@ -107,7 +106,6 @@ export async function createWorkspaceOptionGroup(
   await assertIngredientsUsable(db, ctx.workspaceId, input)
   const groupId = crypto.randomUUID()
   await createOptionGroupBatch(db, ctx, groupId, input)
-  await bumpModuleCache('catalog', bindings)
   return loadGroupOrThrow(db, ctx.workspaceId, groupId)
 }
 
@@ -129,7 +127,6 @@ export async function updateWorkspaceOptionGroup(
   await assertIngredientsUsable(db, ctx.workspaceId, input)
   const removedIds = [...currentIds].filter((id) => !keptIds.includes(id))
   await updateOptionGroupBatch(db, ctx, groupId, input, removedIds)
-  await bumpModuleCache('catalog', bindings)
   return loadGroupOrThrow(db, ctx.workspaceId, groupId)
 }
 
@@ -147,6 +144,5 @@ export async function deleteWorkspaceOptionGroup(
     name: current.name,
     purgeAfter: computeTrashPurgeDate(ctx.now)
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, groupId }
 }

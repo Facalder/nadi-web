@@ -3,7 +3,6 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/error
 import {
   buildCursorPage,
   buildLikePattern,
-  bumpModuleCache,
   decodeTimestampCursor,
   formatBusinessDate,
   requireActiveWorkspace,
@@ -229,8 +228,6 @@ export async function checkoutPosTransaction(
     await markLowStockDirtyFlag(workspace.workspaceId, bindings)
   }
   await Promise.all([
-    bumpModuleCache('pos', bindings),
-    bumpModuleCache('catalog', bindings),
     emitCheckoutNotifications(
       {
         workspaceId: workspace.workspaceId,
@@ -293,6 +290,5 @@ export async function voidWorkspaceTransaction(
     if (current?.status !== 'voided') throw error
     throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
   })
-  await Promise.all([bumpModuleCache('pos', bindings), bumpModuleCache('catalog', bindings)])
   return getWorkspaceTransaction(actor, txId, bindings)
 }

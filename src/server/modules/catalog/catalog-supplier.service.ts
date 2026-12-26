@@ -3,7 +3,6 @@ import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
   buildLikePattern,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -70,7 +69,6 @@ export async function createWorkspaceSupplier(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const created = await findSupplierById(db, workspace.workspaceId, supplierId)
   if (!created) {
     throw new NotFoundError('Pemasok tidak ditemukan')
@@ -104,7 +102,6 @@ export async function updateWorkspaceSupplier(
     },
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const updated = await findSupplierById(db, workspace.workspaceId, supplierId)
   if (!updated) {
     throw new NotFoundError('Pemasok tidak ditemukan')
@@ -136,6 +133,5 @@ export async function deleteWorkspaceSupplier(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, supplierId }
 }

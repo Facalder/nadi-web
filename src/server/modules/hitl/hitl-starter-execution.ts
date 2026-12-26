@@ -235,8 +235,6 @@ export async function buildStarterDataSeedStatements(
   return {
     statements: buildSeedBatchStatements(ctx, prepared),
     executedEntityType: 'workspace',
-    executedEntityId: ctx.workspaceId,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: ctx.workspaceId
   }
 }

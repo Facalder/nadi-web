@@ -1,6 +1,6 @@
 import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { loadCategoryNameResolver } from '@/server/db/product-category-helpers'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
@@ -42,6 +42,5 @@ export async function seedStarterCatalogTemplates(
     actorId: actor.userId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   return { insertedCount: toInsert.length, skippedCount: templates.length - toInsert.length }
 }

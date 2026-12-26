@@ -1,6 +1,6 @@
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
@@ -254,11 +254,6 @@ export async function sendChatMessage(
     requestId,
     now
   })
-
-  await Promise.all([
-    bumpModuleCache('chat', bindings),
-    ...(artifacts.proposal && !pending ? [bumpModuleCache('hitl', bindings)] : [])
-  ])
 
   return buildSendChatResult({
     threadId,

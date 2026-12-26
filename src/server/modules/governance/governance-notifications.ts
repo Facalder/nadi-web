@@ -15,7 +15,6 @@ export async function finalizeKillSwitchActivated(
 ): Promise<void> {
   await Promise.all([
     bumpModuleCache('governance', bindings),
-    bumpModuleCache('hitl', bindings),
     dispatchNotificationSafe({ eventKey: 'governance.kill_switch_activated', ...params }, bindings)
   ])
 }
@@ -26,7 +25,6 @@ export async function finalizeKillSwitchResumed(
 ): Promise<void> {
   await Promise.all([
     bumpModuleCache('governance', bindings),
-    bumpModuleCache('hitl', bindings),
     dispatchNotificationSafe({ eventKey: 'governance.kill_switch_resumed', ...params }, bindings)
   ])
 }

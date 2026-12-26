@@ -167,7 +167,7 @@ export async function updateWorkspacePolicy(
     now
   })
 
-  await Promise.all([bumpModuleCache('governance', bindings), bumpModuleCache('hitl', bindings)])
+  await Promise.all([bumpModuleCache('governance', bindings)])
   const updated = await findWorkspaceAiPolicy(db, workspace.workspaceId)
   if (!updated) {
     throw new NotFoundError('Aturan asisten toko tidak ditemukan setelah pembaruan')

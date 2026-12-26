@@ -16,7 +16,6 @@ type CatalogTrashKey = 'product' | 'supplier' | 'promo' | 'purchase_order'
 
 export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler> = {
   product: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: products.id, sku: products.sku, imageUrl: products.imageUrl })
@@ -121,7 +120,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   supplier: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: suppliers.id })
@@ -167,7 +165,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   promo: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: promos.id, code: promos.code })
@@ -217,7 +214,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   purchase_order: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({
