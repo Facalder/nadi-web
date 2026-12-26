@@ -45,7 +45,8 @@ function postJson(
   bindings: TestBindings,
   path: string,
   body: Record<string, unknown>,
-  cookie?: string
+  cookie?: string,
+  ip?: string
 ) {
   return app.request(
     `http://localhost:3000/api/v1${path}`,
@@ -55,7 +56,8 @@ function postJson(
         'content-type': 'application/json',
         origin: 'http://localhost:3000',
         'sec-fetch-site': 'same-origin',
-        ...(cookie ? { cookie } : {})
+        ...(cookie ? { cookie } : {}),
+        ...(ip ? { 'cf-connecting-ip': ip } : {})
       },
       body: JSON.stringify(body)
     },
@@ -265,19 +267,28 @@ describe('Rate limiting mutasi auth di workerd', () => {
     const app = createApiApp()
     const limitedBindings: TestBindings = { ...bindings, AUTH_RATE_LIMIT_PER_MIN: '2' }
     const email = `ratelimit-${crypto.randomUUID().slice(0, 8)}@nadi.test`
+    const ip = '198.51.100.77'
 
     for (let i = 0; i < 2; i += 1) {
-      const res = await postJson(app, limitedBindings, '/auth/sign-in/email', {
-        email,
-        password: 'WrongPassword123!'
-      })
+      const res = await postJson(
+        app,
+        limitedBindings,
+        '/auth/sign-in/email',
+        { email, password: 'WrongPassword123!' },
+        undefined,
+        ip
+      )
       expect(res.status).toBe(401)
     }
 
-    const blocked = await postJson(app, limitedBindings, '/auth/sign-in/email', {
-      email,
-      password: 'WrongPassword123!'
-    })
+    const blocked = await postJson(
+      app,
+      limitedBindings,
+      '/auth/sign-in/email',
+      { email, password: 'WrongPassword123!' },
+      undefined,
+      ip
+    )
     expect(blocked.status).toBe(429)
   })
 })

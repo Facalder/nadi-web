@@ -34,6 +34,8 @@ describe('serverEnvSchema fail-fast', () => {
     const parsed = validateServerEnv({ APP_NAME: 'nadi-web' })
     expect(parsed.APP_NAME).toBe('nadi-web')
     expect(parsed.CACHE_DRIVER).toBe('memory')
+    expect(parsed.OPENROUTER_BASE_URL).toBe('https://openrouter.ai/api/v1')
+    expect(parsed.AI_MODEL_ID).toBe('z-ai/glm-5.3:free')
   })
 })
 

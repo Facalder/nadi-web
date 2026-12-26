@@ -72,7 +72,7 @@ async function createOwnerWorkspace(app: ReturnType<typeof createApiApp>, bindin
   const wsRes = await req(
     'POST',
     '/workspaces',
-    { name: 'Toko Aman', businessType: 'retail' },
+    { name: 'Toko Aman', businessType: 'culinary' },
     ownerCookie
   )
   const ws = (await wsRes.json()) as {

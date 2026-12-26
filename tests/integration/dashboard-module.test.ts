@@ -82,7 +82,7 @@ async function createOwner() {
     .map((raw) => raw.split(';')[0])
     .join('; ')
   const created = await readData<{ workspace: { id: string } }>(
-    await send('POST', '/workspaces', cookie, { name: 'Toko Hari Ini', businessType: 'retail' })
+    await send('POST', '/workspaces', cookie, { name: 'Toko Hari Ini', businessType: 'culinary' })
   )
   return { cookie, workspaceId: created.workspace.id }
 }
@@ -131,7 +131,9 @@ describe('Ringkasan hari ini', () => {
       revenueIdr: 0,
       transactionCount: 0,
       hasOpenShift: false,
-      pendingApprovalCount: 0
+      pendingApprovalCount: 0,
+      lowStockCount: 0,
+      hasBeenScanned: false
     })
 
     const shift = await readData<{ id: string }>(
@@ -185,7 +187,9 @@ describe('Ringkasan hari ini', () => {
       revenueIdr: 0,
       transactionCount: 1,
       hasOpenShift: null,
-      pendingApprovalCount: null
+      pendingApprovalCount: null,
+      lowStockCount: null,
+      hasBeenScanned: null
     })
   })
 })

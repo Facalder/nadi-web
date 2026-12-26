@@ -86,7 +86,7 @@ async function setupWorkspaceForResilience(
     bindings,
     'POST',
     '/workspaces',
-    { name: 'Toko Tahan Uji', businessType: 'retail' },
+    { name: 'Toko Tahan Uji', businessType: 'culinary' },
     ownerCookie
   )
   const workspaceId = ((await wsRes.json()) as { data: { workspace: { id: string } } }).data
@@ -169,25 +169,25 @@ async function verifyLlmCooldownAndKillSwitch(
   runId: string
 ) {
   const db = createDbClient(bindings.DB)
-  await expect(
-    runWorkspaceScanCore(
-      db,
-      bindings as never,
-      {
-        workspaceId,
-        triggerType: 'manual',
-        triggeredBy: null,
-        actorRole: 'owner',
-        force: true,
-        throwOnBlocked: true
-      },
-      {
-        generateLlm: async () => {
-          throw new ServiceUnavailableError('Pool AI dalam cooldown')
-        }
+  const degraded = await runWorkspaceScanCore(
+    db,
+    bindings as never,
+    {
+      workspaceId,
+      triggerType: 'manual',
+      triggeredBy: null,
+      actorRole: 'owner',
+      force: true,
+      throwOnBlocked: true
+    },
+    {
+      generateLlm: async () => {
+        throw new ServiceUnavailableError('Pool AI dalam cooldown')
       }
-    )
-  ).rejects.toThrow()
+    }
+  )
+  expect(degraded.run.status).toBe('completed')
+  expect(degraded.run.errorCode).toBe('LLM_UNAVAILABLE')
 
   const shiftRes = await jsonReq(
     app,

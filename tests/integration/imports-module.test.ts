@@ -110,7 +110,7 @@ async function setupImportOwner(app: ReturnType<typeof createApiApp>, bindings: 
     bindings,
     'POST',
     '/workspaces',
-    { name: 'Toko Impor', businessType: 'retail' },
+    { name: 'Toko Impor', businessType: 'culinary' },
     ownerCookie
   )
   const workspaceId = ((await wsRes.json()) as { data: { workspace: { id: string } } }).data

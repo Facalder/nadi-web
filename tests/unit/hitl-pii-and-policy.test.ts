@@ -18,6 +18,9 @@ describe('HITL PII redactor, auto-snooze, dan batas delegasi', () => {
     expect(sanitized).toContain('Kopi 250gr')
     expect(sanitized).not.toContain('0812-3456-7890')
     expect(sanitized).not.toContain('budi@kopi.id')
+
+    const normalSentence = 'Jalan otomatis setiap pagi agar operasional toko jalan lancar.'
+    expect(redactFreeTextPii(normalSentence)).toBe(normalSentence)
   })
 
   it('mengaktifkan auto-snooze hanya pada scan otomatis jika 3 proposal terakhir expired >= 14 hari', () => {
@@ -74,6 +77,7 @@ describe('HITL PII redactor, auto-snooze, dan batas delegasi', () => {
       workspaceId: 'ws-1',
       workspaceName: 'Kopi',
       workspaceSlug: 'kopi',
+      workspaceLogoUrl: null,
       workspaceStatus: 'active' as const,
       memberId: 'm-1',
       roleId: 'r-1',

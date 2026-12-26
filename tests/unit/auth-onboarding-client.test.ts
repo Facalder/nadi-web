@@ -46,6 +46,7 @@ describe('Skema auth & onboarding bersama', () => {
       createWorkspaceFormSchema.safeParse({
         name: 'Kopi Nadi',
         businessType: 'coffee_shop',
+        businessTypeLabel: '',
         timezone: 'Asia/Jakarta'
       }).success
     ).toBe(true)

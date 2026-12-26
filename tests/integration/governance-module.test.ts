@@ -84,7 +84,7 @@ async function setupOwnerAndManager(app: ReturnType<typeof createApiApp>, bindin
     bindings,
     'POST',
     '/workspaces',
-    { name: 'Toko Governance', businessType: 'retail' },
+    { name: 'Toko Governance', businessType: 'coffee_shop' },
     ownerCookie
   )
   const wsBody = (await wsRes.json()) as {

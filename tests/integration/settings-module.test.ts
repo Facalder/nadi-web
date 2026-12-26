@@ -6,7 +6,10 @@ import { createApiApp } from '@/server/api/app'
 import { createDbClient } from '@/server/db/client'
 import { auditLogs, user } from '@/server/db/schema'
 import { resetServerEnvCache } from '@/server/env'
-import { emitWorkspaceNotification } from '@/server/modules/notifications/notifications.service'
+import {
+  dispatchNotification,
+  emitWorkspaceNotification
+} from '@/server/modules/notifications/notifications.service'
 
 type TestBindings = {
   DB: D1Database
@@ -19,7 +22,7 @@ type TestBindings = {
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 type Payload<T> = { data: T }
 type NotificationList = {
-  items: Array<{ id: string; category: string; readAt: string | null }>
+  items: Array<{ id: string; category: string; title: string; readAt: string | null }>
   unreadCount: number
 }
 
@@ -80,7 +83,7 @@ async function createOwner(name: string) {
   const created = await readData<{
     workspace: { id: string; logoUrl: string | null }
     roles: Array<{ id: string; systemKey: string }>
-  }>(await send('POST', '/workspaces', cookie, { name: `Toko ${name}`, businessType: 'retail' }))
+  }>(await send('POST', '/workspaces', cookie, { name: `Toko ${name}`, businessType: 'culinary' }))
   return { cookie, workspaceId: created.workspace.id, roles: created.roles }
 }
 
@@ -224,6 +227,49 @@ describe('notification settings', () => {
       mutedCategories: ['tidak_ada']
     })
     expect(invalid.status).toBe(422)
+  })
+
+  it('deduplicates low-stock alerts and filters by search, category, and sourceModule', async () => {
+    const owner = await createOwner('NotifTrace')
+    const first = await dispatchNotification(
+      {
+        eventKey: 'stock.low_threshold_reached',
+        workspaceId: owner.workspaceId,
+        txId: 'tx-1',
+        receiptNo: 'INV-101'
+      },
+      bindings
+    )
+    const duplicate = await dispatchNotification(
+      {
+        eventKey: 'stock.low_threshold_reached',
+        workspaceId: owner.workspaceId,
+        txId: 'tx-2',
+        receiptNo: 'INV-102'
+      },
+      bindings
+    )
+    expect(first?.eventKey).toBe('stock.low_threshold_reached')
+    expect(duplicate).toBeNull()
+
+    await dispatchNotification(
+      {
+        eventKey: 'import.completed',
+        workspaceId: owner.workspaceId,
+        importId: 'imp-1',
+        filename: 'menu-toko.csv',
+        status: 'validated',
+        totalRows: 12,
+        failedRows: 0
+      },
+      bindings
+    )
+
+    const filtered = await readData<NotificationList>(
+      await send('GET', '/notifications?sourceModule=imports&q=menu-toko', owner.cookie)
+    )
+    expect(filtered.items).toHaveLength(1)
+    expect(filtered.items[0]?.title).toBe('Impor data selesai')
   })
 })
 

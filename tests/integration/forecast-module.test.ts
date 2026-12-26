@@ -98,22 +98,9 @@ beforeAll(async () => {
 })
 
 describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permintaan)', () => {
-  it('menjalankan seed kalender, checkout POS -> rollup, generate proyeksi, dan daftar rollup', async () => {
+  it('menambah agenda, checkout POS -> rollup, generate proyeksi, dan daftar rollup', async () => {
     const app = createApiApp()
     const ownerCookie = await setupForecastOwner(app, bindings)
-
-    const seedCalRes = await jsonReq(
-      app,
-      bindings,
-      'POST',
-      '/forecast/calendar/seed-indonesia',
-      undefined,
-      ownerCookie
-    )
-    expect(seedCalRes.status).toBe(201)
-    expect(
-      ((await seedCalRes.json()) as { data: { insertedCount: number } }).data.insertedCount
-    ).toBe(5)
 
     const calRes = await jsonReq(
       app,
@@ -229,11 +216,14 @@ describe('Kalender toko (rentang tanggal, agenda bulanan, dan paginasi)', () => 
     const list = async (query: string) => {
       const res = await get(query)
       expect(res.status).toBe(200)
-      return (
-        (await res.json()) as {
-          data: { items: Array<{ title: string }>; nextCursor: string | null; hasMore: boolean }
+      const { data } = (await res.json()) as {
+        data: {
+          items: Array<{ title: string; workspaceId: string | null }>
+          nextCursor: string | null
+          hasMore: boolean
         }
-      ).data
+      }
+      return { ...data, items: data.items.filter((item) => item.workspaceId !== null) }
     }
 
     const june = await list('fromDate=2031-06-01&toDate=2031-06-30&limit=100')
@@ -259,34 +249,5 @@ describe('Kalender toko (rentang tanggal, agenda bulanan, dan paginasi)', () => 
     expect(seen.slice(0, 3)).toEqual(['Arisan Bulanan', 'Agenda A', 'Agenda B'])
 
     expect((await get('cursor=1766500000000_abc')).status).toBe(400)
-  })
-
-  it('tidak menggandakan gajian bulanan saat libur diisi lagi di tahun berikutnya', async () => {
-    const app = createApiApp()
-    const ownerCookie = await setupForecastOwner(app, bindings)
-    await jsonReq(
-      app,
-      bindings,
-      'POST',
-      '/forecast/calendar',
-      {
-        eventDate: '2025-01-25',
-        title: 'Tanggal Gajian Akhir Bulan',
-        eventCategory: 'payday',
-        isRecurringMonthly: true
-      },
-      ownerCookie
-    )
-    const seedRes = await jsonReq(
-      app,
-      bindings,
-      'POST',
-      '/forecast/calendar/seed-indonesia',
-      undefined,
-      ownerCookie
-    )
-    expect(((await seedRes.json()) as { data: { insertedCount: number } }).data.insertedCount).toBe(
-      4
-    )
   })
 })

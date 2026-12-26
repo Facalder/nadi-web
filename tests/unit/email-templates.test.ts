@@ -98,6 +98,7 @@ describe('Koleksi template React Email nadi-web', () => {
       expect(msg.html).not.toContain('...')
       expect(msg.text).not.toContain('—')
       expect(msg.text).not.toContain('...')
+      expect(msg.text).not.toMatch(/\b(anda|workspace|kill switch)\b/i)
     }
   })
 
