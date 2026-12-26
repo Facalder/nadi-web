@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { NadiLogo } from '@/components/layout/nadi-logo'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/shared/routes'
@@ -12,12 +13,13 @@ export default function GlobalErrorPage({ reset }: { reset: () => void }) {
           <a href={ROUTES.HOME} className="mb-2 inline-flex min-h-9 items-center rounded-lg">
             <NadiLogo />
           </a>
-          <h1 className="type-heading">Aplikasi mengalami gangguan tak terduga</h1>
+          <h1 className="type-heading">Aplikasi mengalami gangguan</h1>
           <p className="type-body text-muted-foreground">
-            Silakan muat ulang aplikasi untuk memulihkan sesi kerja Anda.
+            Muat ulang aplikasi untuk melanjutkan pekerjaanmu.
           </p>
           <Button type="button" onClick={() => reset()}>
-            Muat Ulang
+            <ArrowsClockwiseIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+            <span>Muat Ulang</span>
           </Button>
         </main>
       </body>

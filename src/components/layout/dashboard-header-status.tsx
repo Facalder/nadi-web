@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react'
+import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import type { HeaderStatus } from '@/components/layout/use-header-status'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { formatIdr, formatIdrCompact } from '@/shared/format'
-import { ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
 export function getShiftLabel(hasOpenShift: boolean | null): string {
@@ -14,6 +14,7 @@ export function getShiftLabel(hasOpenShift: boolean | null): string {
 }
 
 export function HeaderTodayStatus({ status }: { status: HeaderStatus }) {
+  const routes = useDashboardRoutes()
   if (!status.canReadRevenue && !status.canReadShift) return null
   if (status.todayFailed) {
     return (
@@ -24,12 +25,14 @@ export function HeaderTodayStatus({ status }: { status: HeaderStatus }) {
         onClick={status.retryToday}
         aria-label="Data hari ini belum termuat. Muat ulang"
         title="Data hari ini belum termuat. Klik untuk memuat ulang."
+        className="size-9 p-0 sm:w-auto sm:px-3"
       >
         <ArrowClockwiseIcon
+          weight="duotone"
           className={cn(status.todayRetrying && 'animate-spin')}
           aria-hidden="true"
         />
-        <span>Belum termuat</span>
+        <span className="hidden sm:inline">Belum termuat</span>
       </Button>
     )
   }
@@ -38,11 +41,11 @@ export function HeaderTodayStatus({ status }: { status: HeaderStatus }) {
     <>
       {status.canReadShift && (
         <Link
-          href={ROUTES.SHIFTS}
+          href={routes.SHIFTS}
           title="Buka Riwayat Shift"
           className={cn(
-            buttonVariants({ variant: 'ghost' }),
-            'gap-2 px-2.5 font-medium',
+            buttonVariants({ variant: 'outline' }),
+            'gap-2 px-3 font-medium',
             status.canReadRevenue && 'hidden @4xl/header:inline-flex'
           )}
         >
@@ -62,7 +65,7 @@ export function HeaderTodayStatus({ status }: { status: HeaderStatus }) {
           aria-label={`Omzet hari ini ${revenueText}`}
           title={`Omzet hari ini ${revenueText}`}
           className={cn(
-            buttonVariants({ variant: 'secondary' }),
+            buttonVariants({ variant: 'outline' }),
             'hidden gap-1.5 px-3 font-medium @[22rem]/header:inline-flex'
           )}
         >

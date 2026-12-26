@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { ResetPasswordForm } from '@/features/auth/components/reset-password-form'
+import { sanitizeTokenParam } from '@/shared/url-hygiene'
 
 export const metadata: Metadata = {
   title: 'Atur Ulang Kata Sandi | Nadi Web'
@@ -15,6 +16,9 @@ export default async function ResetPasswordPage({
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error
 
   return (
-    <ResetPasswordForm token={rawToken?.trim()} invalidTokenError={rawError === 'INVALID_TOKEN'} />
+    <ResetPasswordForm
+      token={sanitizeTokenParam(rawToken)}
+      invalidTokenError={rawError === 'INVALID_TOKEN'}
+    />
   )
 }

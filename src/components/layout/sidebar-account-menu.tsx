@@ -1,10 +1,15 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
 import { EnvelopeSimpleIcon, GearSixIcon, SignOutIcon } from '@phosphor-icons/react'
+import {
+  useDashboardRoleSlug,
+  useDashboardRoutes
+} from '@/components/layout/dashboard-route-context'
 import { THEME_OPTIONS } from '@/components/layout/theme-options'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -90,14 +95,14 @@ function SupportContactDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="px-5 pb-5">
-          <div className="rounded-xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground">
+          <Card className="p-4 text-sm leading-relaxed text-foreground block gap-0">
             <p className="font-medium">Hal yang membantu saat melapor:</p>
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
               <li>Nama toko dan nama pengguna yang sedang dipakai</li>
               <li>Nama halaman atau tombol yang mengalami masalah</li>
               <li>Pesan yang muncul di layar serta perkiraan waktu kejadian</li>
             </ul>
-          </div>
+          </Card>
         </div>
       </DialogContent>
     </Dialog>
@@ -114,6 +119,8 @@ export function SidebarAccountMenu({
   roleName: string | null
 }) {
   const router = useRouter()
+  const roleSlug = useDashboardRoleSlug()
+  const routes = useDashboardRoutes()
   const { theme, setTheme } = useTheme()
   const signOutMutation = useSignOutMutation()
   const [contactOpen, setContactOpen] = useState(false)
@@ -164,13 +171,15 @@ export function SidebarAccountMenu({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <ThemeSubMenu activeTheme={activeTheme} onSelect={setTheme} />
-              <DropdownMenuItem
-                render={<Link href={ROUTES.SETTINGS_ACCOUNT} />}
-                className="min-h-9"
-              >
-                <GearSixIcon aria-hidden="true" />
-                <span>Pengaturan akun</span>
-              </DropdownMenuItem>
+              {roleSlug && (
+                <DropdownMenuItem
+                  render={<Link href={routes.SETTINGS_ACCOUNT} />}
+                  className="min-h-9"
+                >
+                  <GearSixIcon aria-hidden="true" />
+                  <span>Pengaturan akun</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setContactOpen(true)}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
                 <span>Hubungi bantuan</span>

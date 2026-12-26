@@ -1,4 +1,4 @@
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardPath, DASHBOARD_SUBPATHS, parseDashboardPath, ROUTES } from '@/shared/routes'
 
 export type PageMeta = {
   title: string
@@ -7,7 +7,7 @@ export type PageMeta = {
 }
 
 const PAGE_META_MAP: Record<string, PageMeta> = {
-  [ROUTES.DASHBOARD]: {
+  [DASHBOARD_SUBPATHS.ROOT]: {
     title: 'Hari Ini',
     subtitle: 'Ringkasan omzet dan tugas toko',
     helpTips: [
@@ -16,7 +16,7 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Tekan Cek Kondisi Toko di kanan atas untuk meminta pemeriksaan terbaru. Di HP, tombolnya ada di menu titik tiga.'
     ]
   },
-  [ROUTES.POS]: {
+  [DASHBOARD_SUBPATHS.POS]: {
     title: 'Kasir',
     subtitle: 'Catat penjualan dan antrean',
     helpTips: [
@@ -24,7 +24,7 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Gunakan tombol Bayar untuk menyelesaikan pesanan dan mencetak atau menyimpan nomor struk.'
     ]
   },
-  [ROUTES.KITCHEN]: {
+  [DASHBOARD_SUBPATHS.KITCHEN]: {
     title: 'Antrean Dapur',
     subtitle: 'Pantau pesanan yang sedang dibuat',
     helpTips: [
@@ -32,7 +32,7 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Pesanan yang sudah dibatalkan otomatis hilang dari antrean aktif.'
     ]
   },
-  [ROUTES.CUSTOMERS]: {
+  [DASHBOARD_SUBPATHS.CUSTOMERS]: {
     title: 'Pelanggan',
     subtitle: 'Catat pelanggan dan kelompok belanja',
     helpTips: [
@@ -40,28 +40,20 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Saat asisten membaca data pelanggan, nama dan nomor telepon selalu disamarkan.'
     ]
   },
-  [ROUTES.APPROVALS]: {
-    title: 'Perlu Izin',
-    subtitle: 'Tinjau saran penting sebelum berjalan',
+  [DASHBOARD_SUBPATHS.APPROVALS]: {
+    title: 'Perlu Keputusan',
+    subtitle: 'Saran asisten yang menunggu jawabanmu',
     helpTips: [
-      'Periksa ringkasan Sebelum dan Sesudah dalam Rupiah sebelum menekan tombol Setujui.',
-      'Saran yang ditolak tidak mengubah apa pun di tokomu.'
+      'Tekan Ubah dulu kalau jumlah atau harganya belum pas.',
+      'Yang ditolak tidak muncul lagi selama 7 hari.'
     ]
   },
-  [ROUTES.APPROVAL_SUGGESTIONS]: {
-    title: 'Saran Ringan',
-    subtitle: 'Ide dari asisten yang belum diajukan',
-    helpTips: [
-      'Tekan Ajukan Izin jika saran ingin kamu kerjakan. Saran itu pindah ke halaman Perlu Izin.',
-      'Pilih Lewati jika saran tidak perlu dikerjakan sekarang.'
-    ]
-  },
-  [ROUTES.APPROVAL_MESSAGES]: {
+  [DASHBOARD_SUBPATHS.APPROVAL_MESSAGES]: {
     title: 'Pesan Pelanggan',
-    subtitle: 'Contoh pesan yang disiapkan asisten',
-    helpTips: ['Pesan di halaman ini hanya contoh dan tidak dikirim ke nomor pelanggan.']
+    subtitle: 'Pesan yang siap kamu kirim lewat WhatsApp',
+    helpTips: ['Pesan tidak terkirim sendiri. Buka di WhatsApp, lalu tekan kirim.']
   },
-  [ROUTES.APPROVAL_HISTORY]: {
+  [DASHBOARD_SUBPATHS.APPROVAL_HISTORY]: {
     title: 'Riwayat Cek',
     subtitle: 'Catatan pemeriksaan toko oleh asisten',
     helpTips: [
@@ -69,71 +61,85 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Tekan Tandai dibaca pada catatan yang sudah kamu periksa.'
     ]
   },
-  [ROUTES.PRODUCTS]: {
-    title: 'Barang & Stok',
+  [DASHBOARD_SUBPATHS.PRODUCTS]: {
+    title: 'Menu & Stok',
     subtitle: 'Kelola harga jual dan sisa stok',
     helpTips: [
       'Gunakan tombol Ubah Stok untuk menambah atau mengurangi stok dengan catatan alasan yang jelas.',
-      'Barang yang dihapus masuk ke Tempat Sampah dan masih bisa dikembalikan selama 30 hari.'
+      'Menu atau bahan yang dihapus masuk ke Tempat Sampah dan masih bisa dikembalikan selama 30 hari.'
     ]
   },
-  [ROUTES.SUPPLIERS]: {
+  [DASHBOARD_SUBPATHS.CATEGORIES]: {
+    title: 'Kategori',
+    subtitle: 'Kelompokkan menu dan atur urutannya',
+    helpTips: [
+      'Tekan panah naik atau turun untuk mengatur urutan tab kategori di kasir.',
+      'Menu dari kategori yang dihapus pindah ke Umum.'
+    ]
+  },
+  [DASHBOARD_SUBPATHS.MENU_OPTIONS]: {
+    title: 'Pilihan Menu',
+    subtitle: 'Varian dan topping untuk menu',
+    helpTips: [
+      'Isi Minimal pilih 1 kalau pelanggan wajib memilih, misalnya Ukuran.',
+      'Pasang pilihan ke menu lewat formulir di Menu & Stok.'
+    ]
+  },
+  [DASHBOARD_SUBPATHS.SUPPLIERS]: {
     title: 'Pemasok',
     subtitle: 'Simpan kontak pemasok',
     helpTips: [
       'Simpan nama dan nomor telepon pemasok agar mudah dihubungi saat stok menipis.',
-      'Pemasok yang tersimpan bisa dipilih saat membuat Pesanan Stok.'
+      'Pemasok yang tersimpan bisa dipilih saat membuat Belanja Stok.'
     ]
   },
-  [ROUTES.PURCHASE_ORDERS]: {
-    title: 'Pesanan Stok (PO)',
-    subtitle: 'Catat pesanan ke pemasok',
+  [DASHBOARD_SUBPATHS.PURCHASE_ORDERS]: {
+    title: 'Belanja Stok',
+    subtitle: 'Catat belanja ke pemasok',
     helpTips: [
-      'Buat pesanan saat stok menipis, lalu tandai saat barang tiba agar stok bertambah otomatis.'
+      'Buat catatan belanja saat stok menipis, lalu tandai saat kiriman tiba agar stok bertambah otomatis.'
     ]
   },
-  [ROUTES.PROMOS]: {
+  [DASHBOARD_SUBPATHS.PROMOS]: {
     title: 'Promo',
     subtitle: 'Atur potongan harga',
     helpTips: ['Promo yang aktif bisa dipilih kasir saat pembayaran.']
   },
-  [ROUTES.FINANCE]: {
+  [DASHBOARD_SUBPATHS.FINANCE]: {
     title: 'Uang Masuk & Keluar',
     subtitle: 'Catat biaya dan pemasukan lain',
     helpTips: [
       'Catat pengeluaran seperti bahan baku, listrik, atau gaji agar hitungan kas toko tetap rapi.'
     ]
   },
-  [ROUTES.TRANSACTIONS]: {
+  [DASHBOARD_SUBPATHS.TRANSACTIONS]: {
     title: 'Transaksi',
     subtitle: 'Lihat semua struk penjualan',
     helpTips: ['Cari nomor struk untuk melihat rincian belanja atau riwayat pembatalan.']
   },
-  [ROUTES.SHIFTS]: {
+  [DASHBOARD_SUBPATHS.SHIFTS]: {
     title: 'Riwayat Shift',
     subtitle: 'Periksa kas setiap tutup shift',
     helpTips: ['Periksa apakah ada selisih uang kas saat tutup toko.']
   },
-  [ROUTES.PLANNING]: {
+  [DASHBOARD_SUBPATHS.PLANNING]: {
     title: 'Perkiraan Ramai',
-    subtitle: 'Siapkan stok jelang hari ramai',
-    helpTips: [
-      'Lihat perkiraan penjualan 7 hari ke depan untuk tahu barang mana yang perlu disiapkan.'
-    ]
+    subtitle: 'Tahu kapan harus beli stok',
+    helpTips: ['Daftar belanja dihitung sendiri dari penjualan, stok, dan hari libur.']
   },
-  [ROUTES.CALENDAR]: {
+  [DASHBOARD_SUBPATHS.CALENDAR]: {
     title: 'Kalender Toko',
-    subtitle: 'Tandai hari libur dan gajian',
-    helpTips: ['Klik Isi Libur Indonesia agar perkiraan ramai otomatis ikut hari libur dan gajian.']
+    subtitle: 'Lihat hari libur, gajian, dan acara',
+    helpTips: ['Libur nasional dan tanggal gajian sudah terisi dan ikut dihitung di perkiraan.']
   },
-  [ROUTES.IMPORTS]: {
+  [DASHBOARD_SUBPATHS.IMPORTS]: {
     title: 'Impor Data',
     subtitle: 'Masukkan data dari CSV atau Excel',
     helpTips: [
       'Unduh contoh CSV lebih dulu, lalu unggah berkasmu untuk diperiksa sebelum disimpan.'
     ]
   },
-  [ROUTES.SETTINGS]: {
+  [DASHBOARD_SUBPATHS.SETTINGS]: {
     title: 'Pengaturan',
     subtitle: 'Akun pribadimu dan toko yang sedang dibuka',
     helpTips: [
@@ -154,13 +160,26 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
 }
 
 export function resolvePageMeta(pathname: string): PageMeta {
-  return PAGE_META_MAP[pathname] ?? PAGE_META_MAP[ROUTES.DASHBOARD]
+  const parsed = parseDashboardPath(pathname)
+  if (parsed.isAdmin) return PAGE_META_MAP[ROUTES.ADMIN]
+  return (
+    PAGE_META_MAP[parsed.subpath] ??
+    PAGE_META_MAP[pathname] ??
+    PAGE_META_MAP[DASHBOARD_SUBPATHS.ROOT]
+  )
 }
 
 export function resolveBreadcrumbTrail(
-  pathname: string
+  pathname: string,
+  roleSlug?: string | null
 ): readonly { label: string; href?: string }[] {
-  const homeTitle = resolvePageMeta(ROUTES.DASHBOARD).title
-  if (pathname === ROUTES.DASHBOARD) return [{ label: homeTitle }]
-  return [{ label: homeTitle, href: ROUTES.DASHBOARD }, { label: resolvePageMeta(pathname).title }]
+  const parsed = parseDashboardPath(pathname)
+  if (parsed.isAdmin) return [{ label: PAGE_META_MAP[ROUTES.ADMIN].title }]
+  const homeTitle = PAGE_META_MAP[DASHBOARD_SUBPATHS.ROOT].title
+  if (parsed.subpath === DASHBOARD_SUBPATHS.ROOT && pathname !== ROUTES.ADMIN) {
+    return [{ label: homeTitle }]
+  }
+  const activeRole = roleSlug ?? parsed.roleSlug
+  const homeHref = activeRole ? buildDashboardPath(activeRole) : ROUTES.DASHBOARD
+  return [{ label: homeTitle, href: homeHref }, { label: resolvePageMeta(pathname).title }]
 }

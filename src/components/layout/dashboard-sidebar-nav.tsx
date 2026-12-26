@@ -6,6 +6,7 @@ import {
   canAccessPermissions,
   DASHBOARD_NAV_GROUPS,
   PINNED_NAV_GROUP,
+  resolveNavItemHref,
   type DashboardNavGroup
 } from '@/components/layout/dashboard-nav'
 import {
@@ -24,6 +25,7 @@ import type { Permission } from '@/shared/permissions'
 
 type SidebarNavProps = {
   pathname: string
+  roleSlug: string | null
   permissions: readonly Permission[]
   isSuperAdmin: boolean
   pendingApprovalsCount: number
@@ -32,16 +34,22 @@ type SidebarNavProps = {
 function SidebarNavGroup({
   group,
   pathname,
+  roleSlug,
   permissions,
   isSuperAdmin,
   pendingApprovalsCount
 }: SidebarNavProps & { group: DashboardNavGroup }) {
   const { setOpenMobile } = useSidebar()
-  const items = group.items.filter(
-    (item) =>
-      (!item.requireSuperAdmin || isSuperAdmin) &&
-      canAccessPermissions(permissions, item.anyPermissions)
-  )
+  const items = group.items
+    .filter(
+      (item) =>
+        (!item.requireSuperAdmin || isSuperAdmin) &&
+        canAccessPermissions(permissions, item.anyPermissions)
+    )
+    .map((item) => ({ item, resolvedHref: resolveNavItemHref(item, roleSlug) }))
+    .filter((entry): entry is { item: DashboardNavGroup['items'][number]; resolvedHref: string } =>
+      Boolean(entry.resolvedHref)
+    )
   if (items.length === 0) return null
 
   return (
@@ -49,18 +57,18 @@ function SidebarNavGroup({
       {group !== PINNED_NAV_GROUP && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
       <SidebarGroupContent>
         <SidebarMenu>
-          {items.map((item) => {
+          {items.map(({ item, resolvedHref }) => {
             const Icon = item.icon
-            const active = pathname === item.href
+            const active = pathname === resolvedHref
             return (
-              <SidebarMenuItem key={item.href}>
+              <SidebarMenuItem key={resolvedHref}>
                 <SidebarMenuButton
                   isActive={active}
                   tooltip={item.label}
                   className="h-9 text-sm"
                   render={
                     <Link
-                      href={item.href}
+                      href={resolvedHref}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => setOpenMobile(false)}
                     />
@@ -94,9 +102,10 @@ export function DashboardSidebarNav(props: SidebarNavProps) {
   return (
     <>
       <SidebarContent ref={contentRef} role="navigation" aria-label="Menu utama">
-        {DASHBOARD_NAV_GROUPS.map((group) => (
-          <SidebarNavGroup key={group.label} group={group} {...props} />
-        ))}
+        {props.roleSlug &&
+          DASHBOARD_NAV_GROUPS.map((group) => (
+            <SidebarNavGroup key={group.label} group={group} {...props} />
+          ))}
       </SidebarContent>
       <nav aria-label="Menu pengaturan" className="shrink-0 border-t border-sidebar-border">
         <SidebarNavGroup group={PINNED_NAV_GROUP} {...props} />

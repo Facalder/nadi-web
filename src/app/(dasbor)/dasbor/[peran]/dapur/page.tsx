@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { KitchenQueueView } from '@/features/finance/components/kitchen-queue-view'
+import { KitchenQueueView } from '@/features/kitchen/components/kitchen-queue-view'
 
 export const metadata: Metadata = { title: 'Antrean Dapur | Nadi Web' }
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowsClockwiseIcon, ShieldWarningIcon, WarningCircleIcon } from '@phosphor-icons/react'
@@ -38,10 +39,10 @@ export function DataLoadingState({ rows = 4 }: { rows?: number }) {
   }, [])
 
   return (
-    <div
+    <Card
       role="status"
       aria-live="polite"
-      className="relative flex flex-col gap-3 overflow-hidden rounded-xl border border-border bg-card p-5"
+      className="relative flex flex-col gap-3 overflow-hidden p-5"
     >
       <span className="text-xs font-medium text-muted-foreground">{LOADING_MESSAGES[stage]}</span>
       {Array.from({ length: rows }).map((_, index) => (
@@ -51,7 +52,7 @@ export function DataLoadingState({ rows = 4 }: { rows?: number }) {
           style={{ animationDelay: `${index * 90}ms` }}
         />
       ))}
-    </div>
+    </Card>
   )
 }
 
@@ -86,6 +87,30 @@ export function DataErrorState({
     <Alert variant="destructive" role="alert">
       <WarningCircleIcon aria-hidden="true" />
       <AlertTitle>Gagal memuat data</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+      {onRetry && (
+        <AlertAction>
+          <Button type="button" variant="outline" size="sm" onClick={onRetry} className="gap-1.5">
+            <ArrowsClockwiseIcon aria-hidden="true" />
+            <span>Coba lagi</span>
+          </Button>
+        </AlertAction>
+      )}
+    </Alert>
+  )
+}
+
+export function StaleDataNotice({
+  message = 'Yang tampil adalah data terakhir yang berhasil dimuat.',
+  onRetry
+}: {
+  message?: string
+  onRetry?: () => void
+}) {
+  return (
+    <Alert variant="warning" role="status" className="shrink-0">
+      <WarningCircleIcon aria-hidden="true" />
+      <AlertTitle>Data belum diperbarui</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
       {onRetry && (
         <AlertAction>

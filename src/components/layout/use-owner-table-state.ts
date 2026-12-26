@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { updateUrlSearchParams, useUrlSearchString } from '@/hooks/use-table-state'
 import { safeStorage } from '@/lib/safe-storage'
 

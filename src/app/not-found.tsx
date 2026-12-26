@@ -11,7 +11,7 @@ export default function NotFoundPage() {
       </Link>
       <h1 className="type-display">Halaman tidak ditemukan</h1>
       <p className="type-body text-muted-foreground">
-        Rute yang Anda tuju tidak tersedia atau telah dipindahkan.
+        Halaman yang kamu buka tidak tersedia atau sudah dipindahkan.
       </p>
       <Button nativeButton={false} render={<Link href={ROUTES.HOME} />}>
         Kembali ke Beranda

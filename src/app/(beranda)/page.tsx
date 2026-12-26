@@ -1,30 +1,28 @@
 import Link from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
-import { HealthStatusCard } from '@/features/health'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
 const CAPABILITY_CARDS = [
   {
-    href: ROUTES.POS,
+    href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.POS),
     title: 'Kasir & Shift',
     description:
       'Catat penjualan tunai maupun non-tunai, kelola buka tutup shift, dan kirim pesanan ke dapur.'
   },
   {
-    href: ROUTES.PRODUCTS,
-    title: 'Barang & Stok',
-    description:
-      'Pantau sisa stok, atur harga jual, kelola pemasok, pesanan stok (PO), dan promo aktif.'
+    href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.PRODUCTS),
+    title: 'Menu & Stok',
+    description: 'Pantau sisa stok, atur harga jual, kelola pemasok, belanja stok, dan promo aktif.'
   },
   {
-    href: ROUTES.FINANCE,
+    href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.FINANCE),
     title: 'Uang & Rekap',
     description:
       'Catat pengeluaran harian, periksa selisih kas shift, dan telusuri seluruh riwayat transaksi.'
   },
   {
-    href: ROUTES.APPROVALS,
+    href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.APPROVALS),
     title: 'Kontrol Penuh Pemilik',
     description: 'Tinjau perkiraan ramai dan setiap saran operasional sebelum dijalankan ke tokomu.'
   }
@@ -38,8 +36,8 @@ export default function MarketingHomePage() {
           Operasional kasir, stok, dan rekap harian dalam satu tempat.
         </h1>
         <p className="type-lead prose-measure text-muted-foreground">
-          Catat transaksi di kasir, pantau persediaan barang, dan periksa ringkasan uang toko setiap
-          hari tanpa spreadsheet terpisah.
+          Catat transaksi di kasir, pantau stok menu dan bahan, lalu periksa ringkasan uang toko
+          setiap hari dari satu tempat.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link href={ROUTES.LOGIN} className={cn(buttonVariants({ variant: 'default' }))}>
@@ -72,10 +70,6 @@ export default function MarketingHomePage() {
             </Link>
           ))}
         </div>
-      </section>
-
-      <section aria-label="Status infrastruktur" className="max-w-5xl">
-        <HealthStatusCard />
       </section>
     </div>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { Label } from '@/components/ui/label'
 import type { RefObject } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -102,6 +103,44 @@ export function WorkspaceNameField({
   )
 }
 
+export function BusinessTypeLabelField({
+  id,
+  value,
+  error,
+  disabled,
+  onBlur,
+  onChange
+}: {
+  id: string
+  value: string
+  error: string | undefined
+  disabled?: boolean
+  onBlur: () => void
+  onChange: (value: string) => void
+}) {
+  return (
+    <Field data-invalid={error ? 'true' : undefined}>
+      <FieldLabel htmlFor={id}>Jenis usaha kamu</FieldLabel>
+      <Input
+        id={id}
+        name="businessTypeLabel"
+        type="text"
+        autoComplete="off"
+        maxLength={40}
+        placeholder="Contoh: Angkringan, kedai jamu…"
+        disabled={disabled}
+        value={value}
+        aria-invalid={error ? 'true' : 'false'}
+        aria-describedby={error ? `${id}-error` : `${id}-desc`}
+        onBlur={onBlur}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <FieldDescription id={`${id}-desc`}>Tetap untuk usaha makanan atau minuman.</FieldDescription>
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+    </Field>
+  )
+}
+
 export function WorkspaceStarterOption({
   checked,
   disabled,
@@ -112,9 +151,9 @@ export function WorkspaceStarterOption({
   onChange: (checked: boolean) => void
 }) {
   return (
-    <label
+    <Label
       htmlFor="create-ws-starter"
-      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3 transition-colors duration-150 hover:border-foreground/20"
+      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3 transition-colors duration-150 hover:border-foreground/20 font-normal leading-snug"
     >
       <Checkbox
         id="create-ws-starter"
@@ -127,9 +166,9 @@ export function WorkspaceStarterOption({
       <span className="flex flex-col gap-0.5">
         <span className="text-sm font-medium text-foreground">Isi contoh menu awal</span>
         <span className="text-[13px] text-muted-foreground">
-          Tambahkan contoh barang sesuai jenis usaha agar kasir langsung siap dicoba.
+          Tambahkan contoh menu sesuai jenis usaha agar kasir langsung siap dicoba.
         </span>
       </span>
-    </label>
+    </Label>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import Link from 'next/link'
 import { Fragment, useState } from 'react'
 import { useIsFetching, useIsMutating } from '@tanstack/react-query'
@@ -44,9 +45,13 @@ import {
   SheetTitle
 } from '@/components/ui/sheet'
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
+import { ScanResultDialog } from '@/features/approvals'
 import { NotificationBell } from '@/features/notifications'
+import {
+  useDashboardRoleSlug,
+  useDashboardRoutes
+} from '@/components/layout/dashboard-route-context'
 import { formatBadgeCount, formatIdr } from '@/shared/format'
-import { ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
 function HeaderMobileMenu({
@@ -56,6 +61,7 @@ function HeaderMobileMenu({
   status: HeaderStatus
   onOpenHelp: () => void
 }) {
+  const routes = useDashboardRoutes()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -69,21 +75,21 @@ function HeaderMobileMenu({
           />
         }
       >
-        <DotsThreeIcon aria-hidden="true" />
+        <DotsThreeIcon weight="duotone" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuGroup>
           {status.canScanAi && (
             <DropdownMenuItem disabled={status.scanPending} onClick={status.triggerScan}>
-              <ArrowsClockwiseIcon aria-hidden="true" />
+              <ArrowsClockwiseIcon weight="duotone" aria-hidden="true" />
               <span>{status.scanPending ? 'Memeriksa…' : 'Cek Kondisi Toko'}</span>
             </DropdownMenuItem>
           )}
           {status.canReadAi && (
-            <DropdownMenuItem render={<Link href={ROUTES.APPROVALS} />}>
-              <CheckCircleIcon aria-hidden="true" />
+            <DropdownMenuItem render={<Link href={routes.APPROVALS} />}>
+              <CheckCircleIcon weight="duotone" aria-hidden="true" />
               <span>
-                Perlu Izin
+                Perlu Keputusan
                 {status.pendingApprovalsCount > 0
                   ? ` (${formatBadgeCount(status.pendingApprovalsCount)})`
                   : ''}
@@ -92,7 +98,7 @@ function HeaderMobileMenu({
           )}
           {status.canReadRevenue && (
             <DropdownMenuItem render={<Link href={status.revenueHref} />}>
-              <WalletIcon aria-hidden="true" />
+              <WalletIcon weight="duotone" aria-hidden="true" />
               <span>
                 Omzet hari ini
                 {status.revenueIdr === null ? '' : `: ${formatIdr(status.revenueIdr)}`}
@@ -100,8 +106,8 @@ function HeaderMobileMenu({
             </DropdownMenuItem>
           )}
           {status.canReadShift && (
-            <DropdownMenuItem render={<Link href={ROUTES.SHIFTS} />}>
-              <ClockCounterClockwiseIcon aria-hidden="true" />
+            <DropdownMenuItem render={<Link href={routes.SHIFTS} />}>
+              <ClockCounterClockwiseIcon weight="duotone" aria-hidden="true" />
               <span>
                 {status.hasOpenShift === null
                   ? 'Riwayat Shift'
@@ -110,7 +116,7 @@ function HeaderMobileMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={onOpenHelp}>
-            <QuestionIcon aria-hidden="true" />
+            <QuestionIcon weight="duotone" aria-hidden="true" />
             <span>Bantuan halaman ini</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -138,12 +144,14 @@ function HeaderHelpSheet({
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
           <ul className="flex flex-col gap-3">
             {meta.helpTips.map((tip) => (
-              <li
+              <Item
+                variant="outline"
+                render={<li />}
                 key={tip}
-                className="rounded-xl border border-border bg-card px-4 py-3 text-[15px] leading-relaxed text-foreground"
+                className="rounded-xl border border-border bg-card px-4 py-3 text-[15px] leading-relaxed text-foreground block gap-0"
               >
                 {tip}
-              </li>
+              </Item>
             ))}
           </ul>
         </div>
@@ -154,12 +162,14 @@ function HeaderHelpSheet({
 
 export function DashboardHeader({ pathname, status }: { pathname: string; status: HeaderStatus }) {
   const { isMobile, state } = useSidebar()
+  const roleSlug = useDashboardRoleSlug()
+  const routes = useDashboardRoutes()
   const [helpOpen, setHelpOpen] = useState(false)
   const isFetching = useIsFetching({ predicate: (query) => query.state.status === 'pending' })
   const isMutating = useIsMutating()
   const isLoading = isFetching > 0 || isMutating > 0
   const meta = resolvePageMeta(pathname)
-  const crumbs = resolveBreadcrumbTrail(pathname)
+  const crumbs = resolveBreadcrumbTrail(pathname, roleSlug)
   const showTrigger = isMobile || state === 'collapsed'
 
   return (
@@ -207,6 +217,7 @@ export function DashboardHeader({ pathname, status }: { pathname: string; status
               className="hidden @2xl/header:inline-flex"
             >
               <ArrowsClockwiseIcon
+                weight="duotone"
                 className={cn(status.scanPending && 'animate-spin')}
                 aria-hidden="true"
               />
@@ -215,14 +226,14 @@ export function DashboardHeader({ pathname, status }: { pathname: string; status
           )}
           {status.canReadAi && status.pendingApprovalsCount > 0 && (
             <Link
-              href={ROUTES.APPROVALS}
+              href={routes.APPROVALS}
               className={cn(
                 buttonVariants({ variant: 'outline' }),
-                'hidden border-primary/35 text-primary hover:border-primary/60 @4xl/header:inline-flex'
+                'hidden @4xl/header:inline-flex'
               )}
             >
               <CheckCircleIcon weight="duotone" aria-hidden="true" />
-              <span>Perlu Izin</span>
+              <span>Perlu Keputusan</span>
               <Badge variant="default" className="type-numeric h-5 min-w-5 px-1.5">
                 {formatBadgeCount(status.pendingApprovalsCount)}
               </Badge>
@@ -230,11 +241,11 @@ export function DashboardHeader({ pathname, status }: { pathname: string; status
           )}
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={() => setHelpOpen(true)}
-            className="hidden text-muted-foreground hover:text-foreground @4xl/header:inline-flex"
+            className="hidden @4xl/header:inline-flex"
           >
-            <QuestionIcon aria-hidden="true" />
+            <QuestionIcon weight="duotone" aria-hidden="true" />
             <span>Bantuan</span>
           </Button>
           <HeaderTodayStatus status={status} />
@@ -244,6 +255,7 @@ export function DashboardHeader({ pathname, status }: { pathname: string; status
         <AdaptiveLoadingBar active={isLoading} className="absolute right-0 -bottom-px left-0" />
       </header>
       <HeaderHelpSheet open={helpOpen} onOpenChange={setHelpOpen} meta={meta} />
+      <ScanResultDialog result={status.scanResult} onClose={status.clearScanResult} />
     </>
   )
 }

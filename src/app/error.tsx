@@ -1,6 +1,6 @@
 'use client'
 
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { NadiLogo } from '@/components/layout/nadi-logo'
 import { Button } from '@/components/ui/button'
@@ -22,11 +22,12 @@ export default function ErrorPage({
         <h1 className="type-heading">Halaman gagal dimuat</h1>
       </div>
       <p className="type-body text-muted-foreground">
-        Terjadi gangguan sementara saat menampilkan halaman ini. Data Anda tetap aman — muat ulang
-        halaman untuk mencoba kembali.
+        Halaman ini sedang mengalami gangguan sementara. Datamu tetap aman. Muat ulang untuk mencoba
+        lagi.
       </p>
       <Button type="button" onClick={() => reset()}>
-        Muat Ulang Halaman
+        <ArrowsClockwiseIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+        <span>Muat Ulang Halaman</span>
       </Button>
     </main>
   )

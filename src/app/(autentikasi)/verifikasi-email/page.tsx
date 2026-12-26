@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { VerifyEmailForm } from '@/features/auth/components/verify-email-form'
+import { sanitizeEmailParam } from '@/shared/url-hygiene'
 
 export const metadata: Metadata = {
   title: 'Verifikasi Email | Nadi Web'
@@ -12,7 +13,9 @@ export default async function VerifyEmailPage({
 }) {
   const params = await searchParams
   const rawEmail = Array.isArray(params.email) ? params.email[0] : params.email
-  const rawOtpSent = Array.isArray(params.otpSent) ? params.otpSent[0] : params.otpSent
+  const rawOtp = Array.isArray(params.otp)
+    ? params.otp[0]
+    : (params.otp ?? (Array.isArray(params.otpSent) ? params.otpSent[0] : params.otpSent))
 
-  return <VerifyEmailForm initialEmail={rawEmail?.trim()} otpSent={rawOtpSent !== '0'} />
+  return <VerifyEmailForm initialEmail={sanitizeEmailParam(rawEmail)} otpSent={rawOtp !== '0'} />
 }

@@ -5,7 +5,7 @@ import './css/globals.css'
 
 export const metadata: Metadata = {
   title: 'Nadi Web',
-  description: 'Fondasi aplikasi web full-stack di atas Next.js, Hono, Cloudflare D1, dan KV'
+  description: 'Kasir, stok menu, dan perkiraan ramai untuk usaha makanan dan minuman.'
 }
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

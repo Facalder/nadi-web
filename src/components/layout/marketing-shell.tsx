@@ -14,12 +14,12 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/components/ui/sheet'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
 const NAV_LINKS = [
   { href: ROUTES.DASHBOARD, label: 'Ringkasan' },
-  { href: ROUTES.POS, label: 'Kasir' }
+  { href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.POS), label: 'Kasir' }
 ] as const
 
 export function MarketingShell({ children }: { children: ReactNode }) {
@@ -72,7 +72,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon-lg"
+                    size="icon"
                     aria-label="Buka menu navigasi"
                     className="md:hidden"
                   />

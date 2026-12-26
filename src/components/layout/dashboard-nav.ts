@@ -9,8 +9,9 @@ import {
   ClockCounterClockwiseIcon,
   CookingPotIcon,
   FileArrowUpIcon,
+  FolderSimpleIcon,
   GearSixIcon,
-  LightbulbIcon,
+  ListChecksIcon,
   ListMagnifyingGlassIcon,
   PackageIcon,
   ReceiptIcon,
@@ -22,7 +23,7 @@ import {
   WalletIcon
 } from '@phosphor-icons/react'
 import { hasPermission, type Permission } from '@/shared/permissions'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardPath, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
 
 export type NavIcon = ComponentType<{
   weight?: 'duotone' | 'regular' | 'bold'
@@ -36,6 +37,7 @@ export type DashboardNavItem = {
   icon: NavIcon
   anyPermissions?: readonly Permission[]
   requireSuperAdmin?: boolean
+  isAbsoluteHref?: boolean
   showPendingBadge?: boolean
 }
 
@@ -49,31 +51,31 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     label: 'Utama',
     items: [
       {
-        href: ROUTES.DASHBOARD,
+        href: DASHBOARD_SUBPATHS.ROOT,
         label: 'Hari Ini',
         icon: SquaresFourIcon
       },
       {
-        href: ROUTES.POS,
+        href: DASHBOARD_SUBPATHS.POS,
         label: 'Kasir',
         icon: CashRegisterIcon,
         anyPermissions: ['pos:transact', 'pos:shift']
       },
       {
-        href: ROUTES.KITCHEN,
+        href: DASHBOARD_SUBPATHS.KITCHEN,
         label: 'Antrean Dapur',
         icon: CookingPotIcon,
         anyPermissions: ['pos:kitchen']
       },
       {
-        href: ROUTES.APPROVALS,
-        label: 'Perlu Izin',
+        href: DASHBOARD_SUBPATHS.APPROVALS,
+        label: 'Perlu Keputusan',
         icon: CheckCircleIcon,
         anyPermissions: ['ai:read'],
         showPendingBadge: true
       },
       {
-        href: ROUTES.CUSTOMERS,
+        href: DASHBOARD_SUBPATHS.CUSTOMERS,
         label: 'Pelanggan',
         icon: UsersIcon,
         anyPermissions: ['customers:read']
@@ -81,28 +83,40 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     ]
   },
   {
-    label: 'Barang',
+    label: 'Menu & Stok',
     items: [
       {
-        href: ROUTES.PRODUCTS,
-        label: 'Barang & Stok',
+        href: DASHBOARD_SUBPATHS.PRODUCTS,
+        label: 'Menu & Stok',
         icon: PackageIcon,
         anyPermissions: ['products:read']
       },
       {
-        href: ROUTES.SUPPLIERS,
+        href: DASHBOARD_SUBPATHS.CATEGORIES,
+        label: 'Kategori',
+        icon: FolderSimpleIcon,
+        anyPermissions: ['products:read']
+      },
+      {
+        href: DASHBOARD_SUBPATHS.MENU_OPTIONS,
+        label: 'Pilihan Menu',
+        icon: ListChecksIcon,
+        anyPermissions: ['products:read']
+      },
+      {
+        href: DASHBOARD_SUBPATHS.SUPPLIERS,
         label: 'Pemasok',
         icon: TruckIcon,
         anyPermissions: ['suppliers:read']
       },
       {
-        href: ROUTES.PURCHASE_ORDERS,
-        label: 'Pesanan Stok (PO)',
+        href: DASHBOARD_SUBPATHS.PURCHASE_ORDERS,
+        label: 'Belanja Stok',
         icon: ClipboardTextIcon,
         anyPermissions: ['suppliers:read']
       },
       {
-        href: ROUTES.PROMOS,
+        href: DASHBOARD_SUBPATHS.PROMOS,
         label: 'Promo',
         icon: TagIcon,
         anyPermissions: ['promos:read']
@@ -113,19 +127,19 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     label: 'Uang',
     items: [
       {
-        href: ROUTES.FINANCE,
+        href: DASHBOARD_SUBPATHS.FINANCE,
         label: 'Uang Masuk & Keluar',
         icon: WalletIcon,
         anyPermissions: ['cashflow:read']
       },
       {
-        href: ROUTES.TRANSACTIONS,
+        href: DASHBOARD_SUBPATHS.TRANSACTIONS,
         label: 'Transaksi',
         icon: ReceiptIcon,
         anyPermissions: ['pos:transact']
       },
       {
-        href: ROUTES.SHIFTS,
+        href: DASHBOARD_SUBPATHS.SHIFTS,
         label: 'Riwayat Shift',
         icon: ClockCounterClockwiseIcon,
         anyPermissions: ['pos:shift']
@@ -136,19 +150,19 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     label: 'Perkiraan & Impor',
     items: [
       {
-        href: ROUTES.PLANNING,
+        href: DASHBOARD_SUBPATHS.PLANNING,
         label: 'Perkiraan Ramai',
         icon: ChartLineUpIcon,
         anyPermissions: ['forecast:read']
       },
       {
-        href: ROUTES.CALENDAR,
+        href: DASHBOARD_SUBPATHS.CALENDAR,
         label: 'Kalender Toko',
         icon: CalendarDotsIcon,
         anyPermissions: ['forecast:read']
       },
       {
-        href: ROUTES.IMPORTS,
+        href: DASHBOARD_SUBPATHS.IMPORTS,
         label: 'Impor Data',
         icon: FileArrowUpIcon,
         anyPermissions: ['imports:manage']
@@ -159,19 +173,13 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     label: 'Asisten',
     items: [
       {
-        href: ROUTES.APPROVAL_SUGGESTIONS,
-        label: 'Saran Ringan',
-        icon: LightbulbIcon,
-        anyPermissions: ['ai:read']
-      },
-      {
-        href: ROUTES.APPROVAL_MESSAGES,
+        href: DASHBOARD_SUBPATHS.APPROVAL_MESSAGES,
         label: 'Pesan Pelanggan',
         icon: ChatCircleTextIcon,
         anyPermissions: ['ai:read']
       },
       {
-        href: ROUTES.APPROVAL_HISTORY,
+        href: DASHBOARD_SUBPATHS.APPROVAL_HISTORY,
         label: 'Riwayat Cek',
         icon: ListMagnifyingGlassIcon,
         anyPermissions: ['ai:read']
@@ -183,14 +191,21 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
 export const PINNED_NAV_GROUP: DashboardNavGroup = {
   label: 'Pengaturan',
   items: [
-    { href: ROUTES.SETTINGS, label: 'Pengaturan', icon: GearSixIcon },
+    { href: DASHBOARD_SUBPATHS.SETTINGS, label: 'Pengaturan', icon: GearSixIcon },
     {
       href: ROUTES.ADMIN,
       label: 'Panel Platform',
       icon: ShieldCheckIcon,
-      requireSuperAdmin: true
+      requireSuperAdmin: true,
+      isAbsoluteHref: true
     }
   ]
+}
+
+export function resolveNavItemHref(item: DashboardNavItem, roleSlug: string | null): string | null {
+  if (item.isAbsoluteHref) return item.href
+  if (!roleSlug) return null
+  return buildDashboardPath(roleSlug, item.href)
 }
 
 export function canAccessPermissions(

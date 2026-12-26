@@ -1,5 +1,6 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import type { ReactNode } from 'react'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import type {
@@ -109,13 +110,12 @@ export function ServerBatchControls({
 }) {
   if (!serverPagination.hasPrevious && !serverPagination.hasMore) return null
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground">
-      <span>Terdapat data lain di server di luar daftar saat ini.</span>
-      <div className="flex items-center gap-1.5">
+    <Card className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs text-muted-foreground flex-row">
+      <span>Masih ada data lain di luar daftar yang tampil saat ini.</span>
+      <div className="flex flex-wrap items-center gap-1.5">
         <Button
           type="button"
           variant="outline"
-          size="xs"
           disabled={!serverPagination.hasPrevious || serverPagination.isLoading}
           onClick={serverPagination.onPrevious}
           className="gap-1"
@@ -126,7 +126,6 @@ export function ServerBatchControls({
         <Button
           type="button"
           variant="outline"
-          size="xs"
           disabled={!serverPagination.hasMore || serverPagination.isLoading}
           onClick={serverPagination.onNext}
           className="gap-1"
@@ -135,7 +134,7 @@ export function ServerBatchControls({
           <CaretRightIcon aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }
 

@@ -1,11 +1,13 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
+  BusinessTypeLabelField,
   WORKSPACE_BUSINESS_OPTIONS,
   WORKSPACE_TIMEZONES,
   WorkspaceNameField,
@@ -22,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { triggerInitialScan } from '@/features/approvals'
 import {
   detectBrowserTimezone,
   useCreateWorkspaceMutation,
@@ -33,23 +36,31 @@ import { createWorkspaceFormSchema } from '@/shared/auth-schemas'
 import type { BusinessType } from '@/shared/enums'
 import { ROUTES } from '@/shared/routes'
 
-type FormValues = { name: string; businessType: BusinessType; timezone: string }
+type FormValues = {
+  name: string
+  businessType: BusinessType
+  businessTypeLabel: string
+  timezone: string
+}
 
 const defaultValues = (): FormValues => ({
   name: '',
   businessType: 'coffee_shop',
+  businessTypeLabel: '',
   timezone: detectBrowserTimezone()
 })
 
 function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
+  const queryClient = useQueryClient()
   const router = useRouter()
   const nameInputRef = useRef<HTMLInputElement>(null)
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
   const [seedStarter, setSeedStarter] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const createWorkspace = useCreateWorkspaceMutation()
   const seedStarterCatalog = useSeedStarterMutation()
-  const isSubmitting = createWorkspace.isPending || seedStarterCatalog.isPending
+  const isSubmitting = busy || createWorkspace.isPending || seedStarterCatalog.isPending
 
   function resetDialogState(resetForm: () => void) {
     setSubmitError(null)
@@ -58,15 +69,35 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
     resetForm()
   }
 
+  function syncWorkspaceAiQueries() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['chat'] }),
+      queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+      queryClient.invalidateQueries({ queryKey: ['overview'] }),
+      queryClient.invalidateQueries({ queryKey: ['governance'] }),
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    ])
+  }
+
   const form = useForm({
     defaultValues: defaultValues(),
-    validators: { onBlur: createWorkspaceFormSchema, onSubmit: createWorkspaceFormSchema },
-    onSubmitInvalid: () => nameInputRef.current?.focus(),
+    validators: { onChange: createWorkspaceFormSchema, onSubmit: createWorkspaceFormSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      const nameInvalid = (formApi.getFieldMeta('name')?.errors.length ?? 0) > 0
+      if (nameInvalid) nameInputRef.current?.focus()
+      else document.getElementById('create-ws-business-label')?.focus()
+    },
     onSubmit: async ({ value, formApi }) => {
       setSubmitError(null)
+      setBusy(true)
       try {
         const created = await createWorkspace.mutateAsync({
-          payload: { ...value, name: value.name.trim() },
+          payload: {
+            ...value,
+            name: value.name.trim(),
+            businessTypeLabel:
+              value.businessType === 'other_fnb' ? value.businessTypeLabel.trim() : undefined
+          },
           idempotencyKey: idempotencyKeyRef.current
         })
         const starterFailed = seedStarter
@@ -75,15 +106,23 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
               () => true
             )
           : false
+        setBusy(false)
         resetDialogState(() => formApi.reset(defaultValues()))
         onOpenChange(false)
         const msg = starterFailed
           ? `Toko ${created.workspace.name} dibuat, namun contoh menu gagal ditambahkan.`
-          : `Toko ${created.workspace.name} berhasil dibuat`
+          : `Toko ${created.workspace.name} berhasil dibuat. Asisten sedang menyinkronkan data…`
         toast[starterFailed ? 'info' : 'success'](msg)
-        router.push(ROUTES.DASHBOARD)
+        void syncWorkspaceAiQueries()
+        void triggerInitialScan()
+          .catch(() => undefined)
+          .finally(() => {
+            void syncWorkspaceAiQueries()
+          })
+        router.push(ROUTES.OWNER)
         router.refresh()
       } catch (error) {
+        setBusy(false)
         setSubmitError(normalizeOperationalError(error).message)
       }
     }
@@ -105,6 +144,38 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
     isSubmitting,
     handleOpenChange
   }
+}
+
+function DialogBusinessLabel({
+  form,
+  disabled
+}: {
+  form: ReturnType<typeof useCreateWorkspaceDialogState>['form']
+  disabled: boolean
+}) {
+  return (
+    <form.Subscribe selector={(state) => state.values.businessType === 'other_fnb'}>
+      {(isOther) =>
+        isOther && (
+          <form.Field name="businessTypeLabel">
+            {(field) => (
+              <BusinessTypeLabelField
+                id="create-ws-business-label"
+                value={field.state.value}
+                error={getFirstFieldError(
+                  field.state.meta.errors,
+                  field.state.meta.isBlurred || form.state.submissionAttempts > 0
+                )}
+                disabled={disabled}
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
+        )
+      }
+    </form.Subscribe>
+  )
 }
 
 export function CreateWorkspaceDialog({
@@ -193,6 +264,7 @@ export function CreateWorkspaceDialog({
                 )}
               </form.Field>
             </div>
+            <DialogBusinessLabel form={form} disabled={isSubmitting} />
             <WorkspaceStarterOption
               checked={seedStarter}
               disabled={isSubmitting}

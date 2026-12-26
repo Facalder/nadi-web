@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { CaretUpDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 import { CreateWorkspaceDialog } from '@/components/layout/create-workspace-dialog'
-import { NadiLogo } from '@/components/layout/nadi-logo'
 import { useSelectWorkspace } from '@/components/layout/use-select-workspace'
+import { WorkspaceAvatar } from '@/components/layout/workspace-avatar'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -39,7 +39,10 @@ export function WorkspaceSwitcher({
           disabled={isSwitching}
           className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left transition-colors duration-150 ease-[var(--ease-spring)] hover:bg-sidebar-accent active:scale-[0.98] active:duration-75 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <NadiLogo size="sm" wordmarkClassName="sr-only" />
+          <WorkspaceAvatar
+            name={activeWorkspace?.workspaceName ?? 'Toko'}
+            logoUrl={activeWorkspace?.workspaceLogoUrl}
+          />
           <span
             title={activeWorkspace?.workspaceName ?? 'Pilih toko'}
             className="min-w-0 flex-1 truncate text-sm font-semibold text-sidebar-foreground group-data-[collapsible=icon]:hidden"
@@ -60,20 +63,24 @@ export function WorkspaceSwitcher({
                 <DropdownMenuItem
                   key={ws.workspaceId}
                   onClick={() => void selectWorkspace(ws)}
-                  className="min-h-12 items-center justify-between gap-2 py-2"
+                  className="min-h-12 items-center justify-between gap-2.5 py-2"
                 >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate font-medium text-foreground">{ws.name}</span>
-                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <span>
-                        {formatBusinessType(ws.businessType)} · {ws.roleName}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <WorkspaceAvatar name={ws.name} logoUrl={ws.logoUrl} size="md" />
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-medium text-foreground">{ws.name}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <span>
+                          {formatBusinessType(ws.businessType, ws.businessTypeLabel)} ·{' '}
+                          {ws.roleName}
+                        </span>
+                        {ws.status === 'suspended' && (
+                          <Badge variant="destructive" className="h-4.5 px-1.5 text-[11px]">
+                            Nonaktif
+                          </Badge>
+                        )}
                       </span>
-                      {ws.status === 'suspended' && (
-                        <Badge variant="destructive" className="h-4.5 px-1.5 text-[11px]">
-                          Nonaktif
-                        </Badge>
-                      )}
-                    </span>
+                    </div>
                   </div>
                   {isActive && (
                     <CheckIcon

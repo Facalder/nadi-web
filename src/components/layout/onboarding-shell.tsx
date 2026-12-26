@@ -1,3 +1,5 @@
+import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { NadiLogo } from '@/components/layout/nadi-logo'
@@ -49,14 +51,15 @@ export function OnboardingShell({
         className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/85 px-5 backdrop-blur-xl sm:px-8"
       >
         {onExitRequest ? (
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={onExitRequest}
             aria-label="Kembali ke beranda"
-            className="inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
+            className="h-auto px-0 hover:bg-transparent inline-flex min-h-9 items-center rounded-lg transition-transform duration-150 active:duration-75 active:scale-[0.97]"
           >
             <NadiLogo />
-          </button>
+          </Button>
         ) : (
           <Link
             href={ROUTES.HOME}
@@ -77,14 +80,15 @@ export function OnboardingShell({
         </div>
 
         {onExitRequest ? (
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={onExitRequest}
             aria-label="Keluar dari penyiapan"
-            className={exitClassName}
+            className={cn('h-auto px-0 hover:bg-transparent', exitClassName)}
           >
             <CloseIcon />
-          </button>
+          </Button>
         ) : (
           <Link href={ROUTES.HOME} aria-label="Kembali ke beranda" className={exitClassName}>
             <CloseIcon />

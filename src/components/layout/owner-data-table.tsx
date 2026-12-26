@@ -13,7 +13,7 @@ import {
   type OwnerTableServerPagination,
   type OwnerTableSortDef
 } from '@/components/layout/use-owner-table-state'
-import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { DataErrorState, DataLoadingState, StaleDataNotice } from '@/components/layout/state-views'
 import { Table, TableBody, TableHeader, TablePagination, TableToolbar } from '@/components/ui/table'
 
 export type {
@@ -55,6 +55,7 @@ type OwnerDataTableProps<T> = {
 }
 
 function renderDataContent<T>({
+  hasRows,
   isLoading,
   isError,
   onRetry,
@@ -70,6 +71,7 @@ function renderDataContent<T>({
   pageSizeOptions,
   serverPagination
 }: {
+  hasRows: boolean
   isLoading: boolean
   isError: boolean
   onRetry?: () => void
@@ -86,9 +88,10 @@ function renderDataContent<T>({
   serverPagination?: OwnerTableServerPagination
 }) {
   if (isLoading) return <DataLoadingState />
-  if (isError) return <DataErrorState onRetry={onRetry} />
+  if (isError && !hasRows) return <DataErrorState onRetry={onRetry} />
   return (
     <>
+      {isError && <StaleDataNotice onRetry={onRetry} />}
       <div className="relative min-w-0">
         <Table>
           <TableHeader>{renderHeader(state.visibleCols)}</TableHeader>
@@ -215,6 +218,7 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         {toolbarActions}
       </TableToolbar>
       {renderDataContent({
+        hasRows: rows.length > 0,
         isLoading,
         isError,
         onRetry,
