@@ -91,7 +91,7 @@ function toPromoDraft(
     ...draft,
     riskTier: 2,
     actionType: 'promo_draft',
-    dedupeKey: 'promo:assistant',
+    dedupeKey: `promo:${parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     title: `Promo ${parsed.data.name} diskon ${parsed.data.discountValue}%`,
     estimatedImpactIdr: 0,
     proposedPayload: { ...parsed.data, promoType: 'percentage' },
