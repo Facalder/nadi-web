@@ -10,7 +10,9 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import { cashflowBatchActionSchema } from '@/shared/batch-schemas'
 import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES, CASHFLOW_SUMMARY_PERIODS } from '@/shared/enums'
+import { runCashflowBatchAction } from './pos-cashflow-batch.service'
 import {
   createWorkspaceCashflow,
   deleteWorkspaceCashflow,
@@ -65,6 +67,17 @@ export function mountPosCashflowRoutes(router: Hono<AppEnv>): void {
       jsonOk(
         c,
         await listWorkspaceCashflow(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
+      )
+  )
+
+  router.post(
+    '/cashflow/batch',
+    requireWorkspacePermission('cashflow:manage'),
+    zValidator('json', cashflowBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runCashflowBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
       )
   )
 

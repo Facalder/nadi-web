@@ -49,4 +49,5 @@ export type ListCustomersQuery = {
   limit?: number
   q?: string
   segmentTag?: CustomerSegment
+  archived?: boolean
 }

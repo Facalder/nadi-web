@@ -1,7 +1,7 @@
 import 'server-only'
 import { isNull } from 'drizzle-orm'
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
+import { archiveColumns, primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { workspaces } from './workspaces'
 
 export const suppliers = sqliteTable(
@@ -21,6 +21,7 @@ export const suppliers = sqliteTable(
     latitude: real('latitude'),
     longitude: real('longitude'),
     ...timestampColumns(),
+    ...archiveColumns(),
     ...softDeleteColumns()
   },
   (t) => [

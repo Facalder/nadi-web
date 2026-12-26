@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, ne, or } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt, ne, or } from 'drizzle-orm'
 import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import { products, promoItems, promos, workspaceAiPolicies } from '@/server/db/schema'
@@ -22,9 +22,19 @@ const PROMO_FIELDS = {
 
 export async function listPromosCursor(
   db: AppDatabase,
-  params: { workspaceId: string; cursorCreatedAt?: Date; cursorId?: string; limit: number }
+  params: {
+    workspaceId: string
+    archived?: boolean
+    cursorCreatedAt?: Date
+    cursorId?: string
+    limit: number
+  }
 ) {
-  const conditions = [eq(promos.workspaceId, params.workspaceId), isNull(promos.deletedAt)]
+  const conditions = [
+    eq(promos.workspaceId, params.workspaceId),
+    isNull(promos.deletedAt),
+    params.archived ? isNotNull(promos.archivedAt) : isNull(promos.archivedAt)
+  ]
   if (params.cursorCreatedAt && params.cursorId) {
     const cursorFilter = or(
       lt(promos.createdAt, params.cursorCreatedAt),

@@ -14,8 +14,9 @@ import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { seedStarterRequestSchema } from '@/shared/auth-schemas'
+import { productBatchActionSchema } from '@/shared/batch-schemas'
+import { runProductsBatchAction } from './catalog-batch.service'
 import { getWorkspaceProductImage, uploadWorkspaceProductImage } from './catalog-media.service'
-import { mountCatalogDiscoveryRoutes } from './catalog-discovery.controller'
 import { mountCatalogCategoryRoutes } from './catalog-category.controller'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
 import { mountCatalogOptionRoutes } from './catalog-option.controller'
@@ -44,6 +45,10 @@ const listProductsQuerySchema = z.object({
     .transform((v) => v === 'true')
     .optional(),
   lowStockOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  archived: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional()
@@ -107,6 +112,16 @@ function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
 }
 
 function mountProductImageRoutes(router: Hono<AppEnv>): void {
+  router.post(
+    '/products/batch',
+    requireWorkspacePermission('products:manage'),
+    zValidator('json', productBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runProductsBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
+      )
+  )
   router.post('/products/image', requireWorkspacePermission('products:manage'), async (c) => {
     const form = await c.req.formData()
     const file = form.get('file')
@@ -229,7 +244,6 @@ export function createCatalogController() {
   mountCatalogStockRoutes(router)
   mountCatalogOptionRoutes(router)
   mountCatalogCategoryRoutes(router)
-  mountCatalogDiscoveryRoutes(router)
   mountCatalogOpsRoutes(router)
   return router
 }

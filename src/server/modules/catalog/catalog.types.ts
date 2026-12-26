@@ -130,6 +130,7 @@ export type ListProductsQuery = {
   itemType?: ProductItemType
   activeOnly?: boolean
   lowStockOnly?: boolean
+  archived?: boolean
 }
 
 export type SupplierDto = {
@@ -142,8 +143,6 @@ export type SupplierDto = {
   leadTimeDays: number
   notes: string | null
   address: string | null
-  latitude: number | null
-  longitude: number | null
   createdAt: string
   updatedAt: string
 }
@@ -156,8 +155,6 @@ export type CreateSupplierInput = {
   leadTimeDays?: number
   notes?: string | null
   address?: string | null
-  latitude?: number | null
-  longitude?: number | null
 }
 
 export type UpdateSupplierInput = Partial<CreateSupplierInput>
@@ -249,6 +246,7 @@ export type ListCursorQuery = {
   cursor?: string
   limit?: number
   q?: string
+  archived?: boolean
 }
 
 export type StarterTemplateSeedResultDto = {

@@ -80,8 +80,6 @@ export function mapSupplierDto(row: SupplierRow): SupplierDto {
     leadTimeDays: row.leadTimeDays,
     notes: row.notes,
     address: row.address,
-    latitude: row.latitude,
-    longitude: row.longitude,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   }

@@ -2,7 +2,7 @@ import 'server-only'
 import { isNull, sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
-import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
+import { archiveColumns, primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { workspaces } from './workspaces'
 
 export const products = sqliteTable(
@@ -27,6 +27,7 @@ export const products = sqliteTable(
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     catalogVersion: integer('catalog_version').notNull().default(1),
     ...timestampColumns(),
+    ...archiveColumns(),
     ...softDeleteColumns()
   },
   (t) => [

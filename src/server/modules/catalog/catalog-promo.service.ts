@@ -35,6 +35,7 @@ export async function listWorkspacePromos(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listPromosCursor(db, {
     workspaceId: workspace.workspaceId,
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit

@@ -85,6 +85,7 @@ export async function listWorkspaceCustomers(
     likePattern: buildLikePattern(query.q),
     phoneLikePattern: buildLikePattern(normalizedPhoneQuery ?? undefined),
     segmentTag: query.segmentTag,
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit

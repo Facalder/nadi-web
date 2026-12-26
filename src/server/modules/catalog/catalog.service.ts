@@ -50,6 +50,7 @@ export async function listWorkspaceProducts(
     itemType: query.itemType,
     activeOnly: query.activeOnly,
     lowStockOnly: query.lowStockOnly,
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit

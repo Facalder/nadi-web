@@ -10,8 +10,10 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import { customerBatchActionSchema } from '@/shared/batch-schemas'
 import { CUSTOMER_SEGMENTS } from '@/shared/enums'
 import { isValidPhoneNumber } from '@/shared/phone'
+import { runCustomersBatchAction } from './customers-batch.service'
 import {
   createWorkspaceCustomer,
   deleteWorkspaceCustomer,
@@ -29,7 +31,11 @@ const listCustomersQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   q: z.string().trim().max(80).optional(),
-  segmentTag: z.enum(CUSTOMER_SEGMENTS).optional()
+  segmentTag: z.enum(CUSTOMER_SEGMENTS).optional(),
+  archived: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional()
 })
 
 const requiredPhoneSchema = z
@@ -79,6 +85,17 @@ export function createCustomersController() {
       )
       return jsonOk(c, data)
     }
+  )
+
+  router.post(
+    '/batch',
+    requireWorkspacePermission('customers:manage'),
+    zValidator('json', customerBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runCustomersBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
+      )
   )
 
   router.get(

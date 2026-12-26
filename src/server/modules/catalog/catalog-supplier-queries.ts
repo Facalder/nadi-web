@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, suppliers, trash } from '@/server/db/schema'
 
@@ -13,8 +13,6 @@ const SUPPLIER_FIELDS = {
   leadTimeDays: suppliers.leadTimeDays,
   notes: suppliers.notes,
   address: suppliers.address,
-  latitude: suppliers.latitude,
-  longitude: suppliers.longitude,
   createdAt: suppliers.createdAt,
   updatedAt: suppliers.updatedAt
 }
@@ -24,12 +22,17 @@ export async function listSuppliersCursor(
   params: {
     workspaceId: string
     likePattern?: string | null
+    archived?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
-  const conditions = [eq(suppliers.workspaceId, params.workspaceId), isNull(suppliers.deletedAt)]
+  const conditions = [
+    eq(suppliers.workspaceId, params.workspaceId),
+    isNull(suppliers.deletedAt),
+    params.archived ? isNotNull(suppliers.archivedAt) : isNull(suppliers.archivedAt)
+  ]
   if (params.likePattern) {
     const searchFilter = or(
       sql`${suppliers.name} LIKE ${params.likePattern} ESCAPE '\\'`,
@@ -84,8 +87,6 @@ export async function createSupplierBatch(
     leadTimeDays: number
     notes: string | null
     address: string | null
-    latitude: number | null
-    longitude: number | null
     actorId: string
     actorRole: string
     requestId?: string
@@ -103,8 +104,6 @@ export async function createSupplierBatch(
       leadTimeDays: params.leadTimeDays,
       notes: params.notes,
       address: params.address,
-      latitude: params.latitude,
-      longitude: params.longitude,
       createdAt: params.now,
       updatedAt: params.now
     }),
@@ -136,8 +135,6 @@ export async function updateSupplierBatch(
       leadTimeDays?: number
       notes?: string | null
       address?: string | null
-      latitude?: number | null
-      longitude?: number | null
     }
     now: Date
   }

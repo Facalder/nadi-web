@@ -10,8 +10,9 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import { promoBatchActionSchema, supplierBatchActionSchema } from '@/shared/batch-schemas'
 import { PROMO_TYPES } from '@/shared/enums'
-import { latitudeSchema, longitudeSchema } from '@/shared/supplier-discovery'
+import { runPromosBatchAction, runSuppliersBatchAction } from './catalog-batch.service'
 import { mountCatalogPoRoutes } from './catalog-po.controller'
 import {
   createWorkspacePromo,
@@ -29,7 +30,11 @@ import {
 const listQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  q: z.string().trim().max(80).optional()
+  q: z.string().trim().max(80).optional(),
+  archived: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional()
 })
 
 const supplierIdParam = z.object({ supplierId: z.string().uuid('supplierId harus UUID valid') })
@@ -43,9 +48,7 @@ const createSupplierSchema = z
     email: z.string().trim().email().max(120).nullable().optional(),
     leadTimeDays: z.number().int().min(0).max(365).optional(),
     notes: z.string().trim().max(500).nullable().optional(),
-    address: z.string().trim().max(200).nullable().optional(),
-    latitude: latitudeSchema.nullable().optional(),
-    longitude: longitudeSchema.nullable().optional()
+    address: z.string().trim().max(200).nullable().optional()
   })
   .strict()
 
@@ -74,7 +77,7 @@ const createPromoSchema = z
 
 const updatePromoSchema = createPromoSchema.partial().strict()
 
-export function mountCatalogOpsRoutes(router: Hono<AppEnv>): void {
+function mountSupplierRoutes(router: Hono<AppEnv>): void {
   router.get(
     '/suppliers',
     requireWorkspacePermission('suppliers:read'),
@@ -83,6 +86,16 @@ export function mountCatalogOpsRoutes(router: Hono<AppEnv>): void {
       jsonOk(
         c,
         await listWorkspaceSuppliers(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
+      )
+  )
+  router.post(
+    '/suppliers/batch',
+    requireWorkspacePermission('suppliers:manage'),
+    zValidator('json', supplierBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runSuppliersBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
       )
   )
   router.post(
@@ -105,43 +118,48 @@ export function mountCatalogOpsRoutes(router: Hono<AppEnv>): void {
     requireWorkspacePermission('suppliers:manage'),
     zValidator('param', supplierIdParam, zodValidationHook),
     zValidator('json', updateSupplierSchema, zodValidationHook),
-    async (c) => {
-      const { supplierId } = c.req.valid('param')
-      return jsonOk(
+    async (c) =>
+      jsonOk(
         c,
         await updateWorkspaceSupplier(
           getActorOrThrow(c),
-          supplierId,
+          c.req.valid('param').supplierId,
           c.req.valid('json'),
           getBindings(c)
         )
       )
-    }
   )
   router.delete(
     '/suppliers/:supplierId',
     requireWorkspacePermission('suppliers:manage'),
     zValidator('param', supplierIdParam, zodValidationHook),
-    async (c) => {
-      const { supplierId } = c.req.valid('param')
-      return jsonOk(
+    async (c) =>
+      jsonOk(
         c,
         await deleteWorkspaceSupplier(
           getActorOrThrow(c),
-          supplierId,
+          c.req.valid('param').supplierId,
           getBindings(c),
           c.get('requestId')
         )
       )
-    }
   )
+}
 
+function mountPromoRoutes(router: Hono<AppEnv>): void {
   router.get(
     '/promos',
     requireWorkspacePermission('promos:read'),
     zValidator('query', listQuerySchema, zodValidationHook),
     async (c) =>
       jsonOk(c, await listWorkspacePromos(getActorOrThrow(c), c.req.valid('query'), getBindings(c)))
+  )
+  router.post(
+    '/promos/batch',
+    requireWorkspacePermission('promos:manage'),
+    zValidator('json', promoBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(c, await runPromosBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c)))
   )
   router.post(
     '/promos',
@@ -163,26 +181,36 @@ export function mountCatalogOpsRoutes(router: Hono<AppEnv>): void {
     requireWorkspacePermission('promos:manage'),
     zValidator('param', promoIdParam, zodValidationHook),
     zValidator('json', updatePromoSchema, zodValidationHook),
-    async (c) => {
-      const { promoId } = c.req.valid('param')
-      return jsonOk(
+    async (c) =>
+      jsonOk(
         c,
-        await updateWorkspacePromo(getActorOrThrow(c), promoId, c.req.valid('json'), getBindings(c))
+        await updateWorkspacePromo(
+          getActorOrThrow(c),
+          c.req.valid('param').promoId,
+          c.req.valid('json'),
+          getBindings(c)
+        )
       )
-    }
   )
   router.delete(
     '/promos/:promoId',
     requireWorkspacePermission('promos:manage'),
     zValidator('param', promoIdParam, zodValidationHook),
-    async (c) => {
-      const { promoId } = c.req.valid('param')
-      return jsonOk(
+    async (c) =>
+      jsonOk(
         c,
-        await deleteWorkspacePromo(getActorOrThrow(c), promoId, getBindings(c), c.get('requestId'))
+        await deleteWorkspacePromo(
+          getActorOrThrow(c),
+          c.req.valid('param').promoId,
+          getBindings(c),
+          c.get('requestId')
+        )
       )
-    }
   )
+}
 
+export function mountCatalogOpsRoutes(router: Hono<AppEnv>): void {
+  mountSupplierRoutes(router)
+  mountPromoRoutes(router)
   mountCatalogPoRoutes(router)
 }

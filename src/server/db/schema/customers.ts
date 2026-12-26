@@ -2,7 +2,7 @@ import 'server-only'
 import { isNull, sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { CUSTOMER_SEGMENTS } from '@/shared/enums'
-import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
+import { archiveColumns, primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { workspaces } from './workspaces'
 
 export const customers = sqliteTable(
@@ -23,6 +23,7 @@ export const customers = sqliteTable(
     lastTransactionAt: integer('last_transaction_at', { mode: 'timestamp_ms' }),
     doNotContact: integer('do_not_contact', { mode: 'boolean' }).notNull().default(false),
     ...timestampColumns(),
+    ...archiveColumns(),
     ...softDeleteColumns()
   },
   (t) => [

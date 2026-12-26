@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import { availableQtySql } from '@/server/db/recipe-stock'
@@ -37,12 +37,17 @@ export async function listProductsCursor(
     itemType?: ProductItemType
     activeOnly?: boolean
     lowStockOnly?: boolean
+    archived?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
-  const conditions = [eq(products.workspaceId, params.workspaceId), isNull(products.deletedAt)]
+  const conditions = [
+    eq(products.workspaceId, params.workspaceId),
+    isNull(products.deletedAt),
+    params.archived ? isNotNull(products.archivedAt) : isNull(products.archivedAt)
+  ]
   if (params.likePattern) {
     const searchFilter = or(
       sql`${products.name} LIKE ${params.likePattern} ESCAPE '\\'`,

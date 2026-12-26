@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, customers, trash, workspaceAiPolicies } from '@/server/db/schema'
 import type { CustomerSegment } from '@/shared/enums'
@@ -38,12 +38,17 @@ export async function listCustomersCursor(
     likePattern?: string | null
     phoneLikePattern?: string | null
     segmentTag?: CustomerSegment
+    archived?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
-  const conditions = [eq(customers.workspaceId, params.workspaceId), isNull(customers.deletedAt)]
+  const conditions = [
+    eq(customers.workspaceId, params.workspaceId),
+    isNull(customers.deletedAt),
+    params.archived ? isNotNull(customers.archivedAt) : isNull(customers.archivedAt)
+  ]
   if (params.likePattern) {
     const searchFilter = or(
       sql`${customers.fullName} LIKE ${params.likePattern} ESCAPE '\\'`,
@@ -78,25 +83,25 @@ export async function listMaskedCustomersCursor(
   params: {
     workspaceId: string
     segmentTag?: CustomerSegment
+    archived?: boolean
     cursorCreatedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
-  const conditions = [eq(customers.workspaceId, params.workspaceId), isNull(customers.deletedAt)]
-  if (params.segmentTag) {
-    conditions.push(eq(customers.segmentTag, params.segmentTag))
-  }
+  const conditions = [
+    eq(customers.workspaceId, params.workspaceId),
+    isNull(customers.deletedAt),
+    params.archived ? isNotNull(customers.archivedAt) : isNull(customers.archivedAt)
+  ]
+  if (params.segmentTag) conditions.push(eq(customers.segmentTag, params.segmentTag))
   if (params.cursorCreatedAt && params.cursorId) {
     const cursorFilter = or(
       lt(customers.createdAt, params.cursorCreatedAt),
       and(eq(customers.createdAt, params.cursorCreatedAt), lt(customers.id, params.cursorId))
     )
-    if (cursorFilter) {
-      conditions.push(cursorFilter)
-    }
+    if (cursorFilter) conditions.push(cursorFilter)
   }
-
   return db
     .select(CUSTOMER_MASKED_FIELDS)
     .from(customers)
@@ -131,15 +136,13 @@ export async function findCustomerByPhone(
     eq(customers.phone, phone),
     isNull(customers.deletedAt)
   ]
-  if (excludeCustomerId) {
-    conditions.push(ne(customers.id, excludeCustomerId))
-  }
-  const rows = await db
+  if (excludeCustomerId) conditions.push(ne(customers.id, excludeCustomerId))
+  const [row] = await db
     .select({ id: customers.id })
     .from(customers)
     .where(and(...conditions))
     .limit(1)
-  return rows[0] ?? null
+  return row ?? null
 }
 
 export async function findCustomerByMaskCode(
@@ -147,7 +150,7 @@ export async function findCustomerByMaskCode(
   workspaceId: string,
   maskCode: string
 ) {
-  const rows = await db
+  const [row] = await db
     .select({ id: customers.id })
     .from(customers)
     .where(
@@ -158,7 +161,7 @@ export async function findCustomerByMaskCode(
       )
     )
     .limit(1)
-  return rows[0] ?? null
+  return row ?? null
 }
 
 export async function createCustomerBatch(
@@ -216,14 +219,12 @@ export async function updateCustomerBatch(
   params: {
     customerId: string
     workspaceId: string
-    updates: {
-      fullName?: string
-      phone?: string | null
-      email?: string | null
-      address?: string | null
-      segmentTag?: CustomerSegment
-      doNotContact?: boolean
-    }
+    updates: Partial<
+      Pick<
+        typeof customers.$inferInsert,
+        'fullName' | 'phone' | 'email' | 'address' | 'segmentTag' | 'doNotContact'
+      >
+    >
     now: Date
   }
 ): Promise<void> {
@@ -259,38 +260,39 @@ export async function softDeleteCustomerBatch(
     now: Date
   }
 ): Promise<void> {
+  const { workspaceId, customerId, now } = params
   await db.batch([
     db
       .update(customers)
-      .set({ deletedAt: params.now, deletedBy: params.actorId, updatedAt: params.now })
+      .set({ deletedAt: now, deletedBy: params.actorId, updatedAt: now })
       .where(
         and(
-          eq(customers.id, params.customerId),
-          eq(customers.workspaceId, params.workspaceId),
+          eq(customers.id, customerId),
+          eq(customers.workspaceId, workspaceId),
           isNull(customers.deletedAt)
         )
       ),
     db.insert(trash).values({
-      workspaceId: params.workspaceId,
+      workspaceId,
       entityType: 'customer',
-      entityId: params.customerId,
+      entityId: customerId,
       displayName: params.displayName,
       snapshotJson: params.snapshotJson,
       deletedBy: params.actorId,
-      deletedAt: params.now,
+      deletedAt: now,
       purgeAfter: params.purgeAfter
     }),
     db.insert(auditLogs).values({
-      workspaceId: params.workspaceId,
+      workspaceId,
       requestId: params.requestId ?? null,
       eventCategory: 'trash',
       action: 'customer_soft_deleted',
       entityType: 'customer',
-      entityId: params.customerId,
+      entityId: customerId,
       actorId: params.actorId,
       actorRole: params.actorRole,
       executionStatus: 'success',
-      occurredAt: params.now
+      occurredAt: now
     })
   ])
 }
