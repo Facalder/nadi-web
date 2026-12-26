@@ -38,7 +38,7 @@ export function TableCodeChip({ children, className }: { children: string; class
   return (
     <code
       className={cn(
-        'type-mono rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground',
+        'type-mono rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground inset-shadow-btn-surface',
         className
       )}
     >
@@ -168,7 +168,7 @@ export function OwnerTableEmptyRow({
               : emptyDescription}
           </p>
           {hasActiveCriteria ? (
-            <Button type="button" variant="outline" size="sm" onClick={onResetAll} className="mt-1">
+            <Button type="button" variant="outline" onClick={onResetAll} className="mt-1">
               Reset Pencarian & Filter
             </Button>
           ) : (

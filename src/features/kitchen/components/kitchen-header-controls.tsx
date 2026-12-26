@@ -11,6 +11,8 @@ import {
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { Toggle } from '@/components/ui/toggle'
 
 export function KitchenHeaderControls(props: {
   soundEnabled: boolean
@@ -21,12 +23,11 @@ export function KitchenHeaderControls(props: {
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
+      <Toggle
         variant="outline"
-        aria-pressed={props.soundEnabled}
-        onClick={props.onToggleSound}
-        className="gap-1.5 active:scale-[0.98] active:duration-75"
+        pressed={props.soundEnabled}
+        onPressedChange={() => props.onToggleSound()}
+        className="gap-1.5"
       >
         {props.soundEnabled ? (
           <SpeakerHighIcon weight="duotone" aria-hidden="true" />
@@ -36,7 +37,7 @@ export function KitchenHeaderControls(props: {
         <span className="sr-only sm:not-sr-only">
           {props.soundEnabled ? 'Suara Aktif' : 'Suara Mati'}
         </span>
-      </Button>
+      </Toggle>
       <Button
         type="button"
         variant="outline"
@@ -53,10 +54,11 @@ export function KitchenHeaderControls(props: {
         onClick={props.onRefresh}
         className="gap-1.5"
       >
-        <ArrowsClockwiseIcon
-          aria-hidden="true"
-          className={props.isFetching ? 'animate-spin' : undefined}
-        />
+        {props.isFetching ? (
+          <Spinner aria-hidden="true" />
+        ) : (
+          <ArrowsClockwiseIcon aria-hidden="true" />
+        )}
         <span className="sr-only sm:not-sr-only">
           {props.isFetching ? 'Memuat…' : 'Muat Ulang'}
         </span>

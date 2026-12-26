@@ -1,10 +1,11 @@
 'use client'
 
-import { Panel } from '@/components/ui/panel'
-import { CheckIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Item } from '@/components/ui/item'
+import { Panel } from '@/components/ui/panel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatNumberId, ORDER_TYPE_LABELS } from '@/shared/format'
 import type { KitchenOrderFilter, KitchenOrderItem, KitchenStageStatus } from '../types'
 import { ALL_STATION_CATEGORY, type PrepAggregateItem } from '../hooks/kitchen-helpers'
@@ -47,62 +48,43 @@ export function KitchenKpiFilterBar(props: {
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex max-w-full items-center gap-2 overflow-x-auto p-0.5">
-          <div
-            role="group"
+          <ToggleGroup
+            variant="outline"
+            spacing={2}
             aria-label="Filter tipe pesanan"
-            className="flex shrink-0 items-center gap-1.5"
+            value={[props.filter]}
+            onValueChange={(next) => {
+              const selected = next[0] as KitchenOrderFilter | undefined
+              if (selected) props.onFilterChange(selected)
+            }}
+            className="shrink-0"
           >
-            {ORDER_FILTER_OPTIONS.map((opt) => {
-              const active = props.filter === opt.value
-              return (
-                <Button
-                  key={opt.value}
-                  type="button"
-                  variant={active ? 'secondary' : 'outline'}
-                  aria-pressed={active}
-                  onClick={() => props.onFilterChange(opt.value)}
-                  className="gap-1.5 active:scale-[0.98] active:duration-75"
-                >
-                  {active && <CheckIcon aria-hidden="true" />}
-                  {opt.label}
-                </Button>
-              )
-            })}
-          </div>
+            {ORDER_FILTER_OPTIONS.map((opt) => (
+              <ToggleGroupItem key={opt.value} value={opt.value} className="gap-1.5">
+                {opt.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
 
           {props.categories.length > 1 && (
-            <div
-              role="group"
+            <ToggleGroup
+              variant="default"
+              spacing={2}
               aria-label="Filter stasiun kategori"
-              className="flex shrink-0 items-center gap-1.5 border-l border-border pl-2"
+              value={[props.stationCategory]}
+              onValueChange={(next) => {
+                const selected = next[0]
+                if (selected) props.onStationCategoryChange(selected)
+              }}
+              className="shrink-0 border-l border-border pl-2"
             >
-              <Button
-                type="button"
-                variant={props.stationCategory === ALL_STATION_CATEGORY ? 'secondary' : 'ghost'}
-                aria-pressed={props.stationCategory === ALL_STATION_CATEGORY}
-                onClick={() => props.onStationCategoryChange(ALL_STATION_CATEGORY)}
-                className="gap-1.5"
-              >
-                {props.stationCategory === ALL_STATION_CATEGORY && <CheckIcon aria-hidden="true" />}
-                Semua Stasiun
-              </Button>
-              {props.categories.map((cat) => {
-                const active = props.stationCategory === cat
-                return (
-                  <Button
-                    key={cat}
-                    type="button"
-                    variant={active ? 'secondary' : 'ghost'}
-                    aria-pressed={active}
-                    onClick={() => props.onStationCategoryChange(cat)}
-                    className="gap-1.5"
-                  >
-                    {active && <CheckIcon aria-hidden="true" />}
-                    {cat}
-                  </Button>
-                )
-              })}
-            </div>
+              <ToggleGroupItem value={ALL_STATION_CATEGORY}>Semua Stasiun</ToggleGroupItem>
+              {props.categories.map((cat) => (
+                <ToggleGroupItem key={cat} value={cat}>
+                  {cat}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           )}
         </div>
 
@@ -124,12 +106,15 @@ export function KitchenPrepStrip({ items }: { items: readonly PrepAggregateItem[
       <h2 className="shrink-0 text-xs font-semibold text-muted-foreground">Perlu dibuat</h2>
       <ul className="flex items-center gap-1.5">
         {items.map((item) => (
-          <li
+          <Item
             key={item.name}
-            className="shrink-0 rounded-lg border border-border bg-popover px-2.5 py-1"
+            variant="outline"
+            size="xs"
+            render={<li />}
+            className="w-auto shrink-0 rounded-lg px-2.5 py-1"
           >
             {item.name} <span className="type-numeric font-bold">×{item.qty}</span>
-          </li>
+          </Item>
         ))}
       </ul>
     </section>
@@ -142,7 +127,7 @@ function KitchenStageColumn(props: {
   orders: readonly KitchenOrderItem[]
   nowMs: number
   checkedLineIds: ReadonlySet<string>
-  pendingTxId: string | null
+  pendingTxIds: ReadonlySet<string>
   onToggleLine: (lineId: string) => void
   onChangeStage: (txId: string, nextStatus: KitchenStageStatus) => void
 }) {
@@ -155,11 +140,9 @@ function KitchenStageColumn(props: {
         </Badge>
       </div>
       {props.orders.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border bg-popover/50 p-6 text-center">
-          <p className="max-w-52 text-xs leading-relaxed text-muted-foreground">
-            {props.emptyText}
-          </p>
-        </div>
+        <Empty className="p-6">
+          <EmptyDescription className="max-w-52 text-xs">{props.emptyText}</EmptyDescription>
+        </Empty>
       ) : (
         <div className="flex flex-col gap-3">
           {props.orders.map((order) => (
@@ -168,7 +151,7 @@ function KitchenStageColumn(props: {
               order={order}
               nowMs={props.nowMs}
               checkedLineIds={props.checkedLineIds}
-              isUpdating={props.pendingTxId === order.id}
+              isUpdating={props.pendingTxIds.has(order.id)}
               onToggleLine={props.onToggleLine}
               onChangeStage={props.onChangeStage}
             />
@@ -187,7 +170,7 @@ export function KitchenKanbanBoard(props: {
   onStageChange: (next: 'queued' | 'preparing' | 'ready') => void
   nowMs: number
   checkedLineIds: ReadonlySet<string>
-  pendingTxId: string | null
+  pendingTxIds: ReadonlySet<string>
   onToggleLine: (lineId: string) => void
   onChangeStage: (txId: string, nextStatus: KitchenStageStatus) => void
 }) {
@@ -208,7 +191,7 @@ export function KitchenKanbanBoard(props: {
             orders={byStage[stage.key]}
             nowMs={props.nowMs}
             checkedLineIds={props.checkedLineIds}
-            pendingTxId={props.pendingTxId}
+            pendingTxIds={props.pendingTxIds}
             onToggleLine={props.onToggleLine}
             onChangeStage={props.onChangeStage}
           />
@@ -244,7 +227,7 @@ export function KitchenKanbanBoard(props: {
               orders={byStage[stage.key]}
               nowMs={props.nowMs}
               checkedLineIds={props.checkedLineIds}
-              pendingTxId={props.pendingTxId}
+              pendingTxIds={props.pendingTxIds}
               onToggleLine={props.onToggleLine}
               onChangeStage={props.onChangeStage}
             />

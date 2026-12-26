@@ -1,11 +1,13 @@
 'use client'
 
-import { Toggle } from '@/components/ui/toggle'
-import { ArrowUUpLeftIcon, CheckIcon, ClockIcon, NoteIcon, UserIcon } from '@phosphor-icons/react'
-import { OrderLineDetails } from '@/components/layout/order-line-details'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Toggle } from '@/components/ui/toggle'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ArrowUUpLeftIcon, CheckIcon, ClockIcon, NoteIcon, UserIcon } from '@phosphor-icons/react'
+import { OrderLineDetails } from '@/components/layout/order-line-details'
 import { ORDER_TYPE_LABELS } from '@/shared/format'
 import { formatQueueNumber } from '@/shared/phone'
 import { cn } from 'cn'
@@ -171,7 +173,6 @@ export function KitchenTicketCard(props: {
     <article aria-label={`Pesanan ${queueLabel}`} className="list-item-enter">
       <Card
         className={cn(
-          'bg-popover transition-colors duration-150 ease-[var(--ease-spring)]',
           urgency === 'critical' && 'border-destructive/60',
           urgency === 'warning' && 'border-amber-500/60'
         )}
@@ -186,14 +187,12 @@ export function KitchenTicketCard(props: {
 
         <CardContent className="flex flex-col gap-3 pt-0">
           {order.notes && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed font-medium text-foreground">
-              <NoteIcon
-                weight="duotone"
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-              />
-              <span>{order.notes}</span>
-            </div>
+            <Alert variant="warning">
+              <NoteIcon weight="duotone" aria-hidden="true" />
+              <AlertDescription className="py-2 text-xs leading-relaxed font-medium text-foreground">
+                {order.notes}
+              </AlertDescription>
+            </Alert>
           )}
           <ul className="flex flex-col gap-1">
             {order.items.map((line) => (
@@ -211,24 +210,30 @@ export function KitchenTicketCard(props: {
         {nextStage && (
           <CardFooter className="gap-2 pt-3">
             {prevStage && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={isUpdating}
-                aria-label={`Kembalikan pesanan ${queueLabel} ke tahap sebelumnya`}
-                title="Kembalikan ke tahap sebelumnya"
-                onClick={() => props.onChangeStage(order.id, prevStage)}
-              >
-                <ArrowUUpLeftIcon aria-hidden="true" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={isUpdating}
+                      aria-label={`Kembalikan pesanan ${queueLabel} ke tahap sebelumnya`}
+                      onClick={() => props.onChangeStage(order.id, prevStage)}
+                    />
+                  }
+                >
+                  <ArrowUUpLeftIcon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>Kembalikan ke tahap sebelumnya</TooltipContent>
+              </Tooltip>
             )}
             <Button
               type="button"
               variant={nextStage.variant}
               disabled={isUpdating}
               onClick={() => props.onChangeStage(order.id, nextStage.status)}
-              className="h-auto min-h-9 flex-1 py-1.5 whitespace-normal active:scale-[0.98] active:duration-75"
+              className="h-auto min-h-9 flex-1 py-1.5 whitespace-normal"
             >
               {isUpdating
                 ? 'Memperbarui…'

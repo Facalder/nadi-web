@@ -123,7 +123,6 @@ export function useKitchenUiState(workspaceId: string | undefined) {
   const [stationCategory, setStationCategory] = useState(ALL_STATION_CATEGORY)
   const [soundEnabled, setSoundEnabled] = usePersistedBoolean('kitchen_sound', true)
   const [railSheetOpen, setRailSheetOpen] = useState(false)
-  const [pendingTxId, setPendingTxId] = useState<string | null>(null)
   const scope = workspaceId ?? 'default'
   const [checkedLineIds, toggleLine] = usePersistedIds(`kitchen:checked:${scope}`, 300)
   const [ackVoidIds, toggleAckVoid] = usePersistedIds(`nadi:kitchen:ack-void:${scope}`, 50)
@@ -145,8 +144,6 @@ export function useKitchenUiState(workspaceId: string | undefined) {
     setRailSheetOpen,
     checkedLineIds,
     toggleLine,
-    pendingTxId,
-    setPendingTxId,
     ackVoidIds,
     acknowledgeVoid
   }

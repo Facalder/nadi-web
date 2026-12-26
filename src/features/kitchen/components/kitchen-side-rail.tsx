@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -32,8 +33,8 @@ const RECENT_LIMIT = 3
 
 function railListClass(expanded: boolean, maxHeightClass: string) {
   return expanded
-    ? `flex ${maxHeightClass} flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border bg-popover`
-    : 'flex flex-col divide-y divide-border rounded-xl border border-border bg-popover'
+    ? `flex ${maxHeightClass} flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface`
+    : 'flex flex-col divide-y divide-border rounded-xl border border-border bg-popover inset-shadow-ui-surface'
 }
 
 function ExpandListButton(props: {
@@ -174,11 +175,11 @@ function KitchenStockSection(props: {
 
 function RecentRecallSection({
   orders,
-  pendingTxId,
+  pendingTxIds,
   onRecall
 }: {
   orders: readonly KitchenOrderItem[]
-  pendingTxId: string | null
+  pendingTxIds: ReadonlySet<string>
   onRecall: (txId: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -225,7 +226,7 @@ function RecentRecallSection({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={pendingTxId === order.id}
+                      disabled={pendingTxIds.has(order.id)}
                       onClick={() => onRecall(order.id)}
                       className="gap-1.5"
                     >
@@ -257,14 +258,14 @@ export function KitchenRailDrawer(props: {
 }) {
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent side="right">
         <SheetHeader>
           <SheetTitle>Ringkasan &amp; Panggil Ulang</SheetTitle>
           <SheetDescription>
             Rekap porsi yang perlu diracik, stok menipis, dan pesanan selesai 60 menit terakhir.
           </SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-4 px-5 pb-5">{props.children}</div>
+        <SheetBody>{props.children}</SheetBody>
       </SheetContent>
     </Sheet>
   )
@@ -276,7 +277,7 @@ export function KitchenSideRail(props: {
   productsPending: boolean
   lowStockItems: readonly KitchenProductStockItem[]
   recentOrders: readonly KitchenOrderItem[]
-  pendingTxId: string | null
+  pendingTxIds: ReadonlySet<string>
   onRecall: (txId: string) => void
 }) {
   return (
@@ -289,7 +290,7 @@ export function KitchenSideRail(props: {
       />
       <RecentRecallSection
         orders={props.recentOrders}
-        pendingTxId={props.pendingTxId}
+        pendingTxIds={props.pendingTxIds}
         onRecall={props.onRecall}
       />
     </aside>

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -10,9 +11,11 @@ import {
 } from '@/lib/api-feedback'
 import { toast } from '@/lib/toast'
 import type { NotificationCategory } from '@/shared/enums'
+import { isSafeInternalActionUrl } from '@/shared/media-notification-schemas'
 import { fetchNotificationPulse } from '../api/notifications.api'
 import type { NotificationItem } from '../types'
 import { notificationQueryKeys } from './notification-cache'
+import { playNotificationSound, shouldPlaySound } from './notification-sound'
 import { registerNotificationServiceWorker, showOsNotification } from './os-notifications'
 
 const VISIBLE_PULSE_MS = 10_000
@@ -51,7 +54,9 @@ export function useNotificationSync(workspaceId: string | undefined): void {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(NOTIFICATION_SYNC_CHANNEL)
     const handleSync = () => {
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all })
+      for (const queryKey of [notificationQueryKeys.all, ['approvals'], ['chat']]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
     }
     channel.addEventListener('message', handleSync)
     return () => {
@@ -71,6 +76,7 @@ export function useNotificationSync(workspaceId: string | undefined): void {
     void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.lists(workspaceId) })
     if (arrived) {
       void queryClient.invalidateQueries({ queryKey: ['approvals'] })
+      void queryClient.invalidateQueries({ queryKey: ['chat'] })
       void queryClient.invalidateQueries({ queryKey: ['overview'] })
     }
   }, [workspaceId, pulse.data, queryClient])
@@ -80,6 +86,7 @@ export function useNotificationToasts(
   workspaceId: string | undefined,
   items: readonly NotificationItem[] | undefined
 ): void {
+  const router = useRouter()
   const seenRef = useRef<{ workspaceId: string; ids: Set<string> } | null>(null)
 
   useEffect(() => {
@@ -93,10 +100,16 @@ export function useNotificationToasts(
     for (const item of items) {
       seen.ids.add(item.id)
     }
+    const categories = fresh.map((item) => item.category)
+    if (shouldPlaySound(categories, window.location.pathname)) {
+      void playNotificationSound()
+    }
     fresh.forEach((item, index) => {
+      const actionUrl = isSafeInternalActionUrl(item.actionUrl) ? item.actionUrl : null
       const groupOpts = {
         category: `notif:${item.category}`,
-        categoryLabel: TOAST_CATEGORY_LABELS[item.category]
+        categoryLabel: TOAST_CATEGORY_LABELS[item.category],
+        ...(actionUrl ? { action: { label: 'Buka', onClick: () => router.push(actionUrl) } } : {})
       }
       if (item.severity === 'critical') {
         toast.error(item.title, { description: item.body, ...groupOpts })
@@ -109,5 +122,5 @@ export function useNotificationToasts(
         void showOsNotification(item)
       }
     })
-  }, [workspaceId, items])
+  }, [workspaceId, items, router])
 }

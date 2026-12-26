@@ -12,6 +12,7 @@ import { useAuthMeQuery } from '@/features/auth'
 import { hasPermission } from '@/shared/permissions'
 import { extractKitchenCategories, extractKitchenStockSummary } from '../hooks/kitchen-helpers'
 import {
+  useKitchenPendingIds,
   useKitchenProductsQuery,
   useKitchenQueueQuery,
   useKitchenRecentQuery,
@@ -69,12 +70,12 @@ function KitchenMainContent(props: {
   onStageChange: (next: 'queued' | 'preparing' | 'ready') => void
   nowMs: number
   checkedLineIds: ReadonlySet<string>
-  pendingTxId: string | null
+  pendingTxIds: ReadonlySet<string>
   onToggleLine: (lineId: string) => void
   onChangeStage: (txId: string, nextStatus: KitchenStageStatus) => void
   sideRailNode: React.ReactNode
 }) {
-  if (props.isPending) return <DataLoadingState rows={4} />
+  if (props.isPending) return <DataLoadingState variant="board" />
   if (props.isError) return <DataErrorState onRetry={props.onRetry} />
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -86,7 +87,7 @@ function KitchenMainContent(props: {
         onStageChange={props.onStageChange}
         nowMs={props.nowMs}
         checkedLineIds={props.checkedLineIds}
-        pendingTxId={props.pendingTxId}
+        pendingTxIds={props.pendingTxIds}
         onToggleLine={props.onToggleLine}
         onChangeStage={props.onChangeStage}
       />
@@ -106,6 +107,7 @@ function useKitchenViewModel(
   const voidedQuery = useKitchenVoidedQuery(canKitchen)
   const productsQuery = useKitchenProductsQuery(canKitchen && canReadProducts)
   const statusMutation = useKitchenStatusMutation()
+  const pendingTxIds = useKitchenPendingIds()
   const items = queueQuery.data ?? EMPTY_ORDERS
   const unackedVoided = useMemo(
     () => (voidedQuery.data ?? EMPTY_ORDERS).filter((o) => !ui.ackVoidIds.has(o.id)),
@@ -126,8 +128,7 @@ function useKitchenViewModel(
     : 'Menghubungkan…'
 
   const handleStageChange = (txId: string, status: KitchenStageStatus) => {
-    ui.setPendingTxId(txId)
-    statusMutation.mutate({ txId, status }, { onSettled: () => ui.setPendingTxId(null) })
+    statusMutation.mutate({ txId, status })
   }
 
   const handleRefresh = () => {
@@ -155,6 +156,7 @@ function useKitchenViewModel(
     stock,
     lastSyncedLabel,
     handleStageChange,
+    pendingTxIds,
     handleRefresh
   }
 }
@@ -170,7 +172,7 @@ export function KitchenQueueView() {
   if (meQuery.isPending || !canKitchen) {
     return (
       <div className="p-4 sm:p-6">
-        {meQuery.isPending ? <DataLoadingState rows={4} /> : <AccessDeniedState />}
+        {meQuery.isPending ? <DataLoadingState variant="board" /> : <AccessDeniedState />}
       </div>
     )
   }
@@ -182,7 +184,7 @@ export function KitchenQueueView() {
       productsPending={vm.productsQuery.isPending}
       lowStockItems={vm.stock.lowStockItems}
       recentOrders={vm.recentQuery.data ?? EMPTY_ORDERS}
-      pendingTxId={vm.ui.pendingTxId}
+      pendingTxIds={vm.pendingTxIds}
       onRecall={(txId) => vm.handleStageChange(txId, 'ready')}
     />
   )
@@ -232,7 +234,7 @@ export function KitchenQueueView() {
         onStageChange={vm.ui.setActiveStage}
         nowMs={vm.nowMs}
         checkedLineIds={vm.ui.checkedLineIds}
-        pendingTxId={vm.ui.pendingTxId}
+        pendingTxIds={vm.pendingTxIds}
         onToggleLine={vm.ui.toggleLine}
         onChangeStage={vm.handleStageChange}
         sideRailNode={sideRailNode}

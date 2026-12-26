@@ -17,6 +17,11 @@ import {
   type OsNotificationPermissionState
 } from '../hooks/os-notifications'
 import {
+  isNotificationSoundEnabled,
+  playNotificationSound,
+  setNotificationSoundEnabled
+} from '../hooks/notification-sound'
+import {
   useNotificationMutations,
   useNotificationPreferencesQuery
 } from '../hooks/use-notifications'
@@ -134,6 +139,36 @@ function OsNotificationToggleRow() {
   )
 }
 
+function SoundToggleRow() {
+  const stored = useSyncExternalStore(subscribeNoop, isNotificationSoundEnabled, () => true)
+  const [override, setOverride] = useState<boolean | null>(null)
+
+  return (
+    <Card>
+      <CardContent className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground">Suara notifikasi</span>
+          <span id="sound-notif-desc" className="text-sm text-muted-foreground">
+            Bunyikan nada saat ada pemberitahuan baru di perangkat ini.
+          </span>
+        </div>
+        <Switch
+          id="notif-sound"
+          name="notificationSound"
+          aria-label="Suara notifikasi"
+          aria-describedby="sound-notif-desc"
+          checked={override ?? stored}
+          onCheckedChange={(checked) => {
+            setNotificationSoundEnabled(checked)
+            setOverride(checked)
+            if (checked) void playNotificationSound()
+          }}
+        />
+      </CardContent>
+    </Card>
+  )
+}
+
 export function NotificationPreferencesCard({
   permissions
 }: {
@@ -163,6 +198,7 @@ export function NotificationPreferencesCard({
   return (
     <div className="flex flex-col gap-4">
       <OsNotificationToggleRow />
+      <SoundToggleRow />
       <Card>
         <CardContent className="flex flex-col divide-y divide-border">
           {options.map((item) => (

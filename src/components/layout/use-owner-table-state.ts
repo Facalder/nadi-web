@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { toast } from '@/lib/toast'
 import { updateUrlSearchParams, useUrlSearchString } from '@/hooks/use-table-state'
 import { safeStorage } from '@/lib/safe-storage'
@@ -186,13 +186,11 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
     [urlSearch, filters, sortOptions, defaultSortBy, defaultSortDir, defaultPageSize]
   )
   const { visibleCols, toggleColumn } = usePersistedColumns(`table_cols:${searchName}`, columns)
-  const [dataRevision, setDataRevision] = useState(0)
   const wasRefreshingRef = useRef(false)
   const manualRefreshRef = useRef(false)
 
   useEffect(() => {
     if (wasRefreshingRef.current && !isRefreshing) {
-      setDataRevision((prev) => prev + 1)
       if (manualRefreshRef.current) {
         manualRefreshRef.current = false
         if (!isError) toast.success('Data berhasil dimuat ulang.')
@@ -208,7 +206,6 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
   }, [onRefresh])
 
   const activeSearch = searchValue ?? urlState.urlQuery
-  const bump = () => setDataRevision((prev) => prev + 1)
   const filtered = useMemo(
     () =>
       filterAndSortRows(
@@ -242,7 +239,6 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
     sortDir: urlState.sortDir,
     pageSize: urlState.pageSize,
     visibleCols,
-    dataRevision,
     filtered,
     currentPage,
     pageRows,
@@ -258,33 +254,27 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
         [`f_${key}`]: nextList.length > 0 ? nextList.join(',') : null,
         page: null
       })
-      bump()
     },
     handleResetFilters: () => {
       const patch: Record<string, string | null> = { page: null }
       for (const def of filters) patch[`f_${def.key}`] = null
       updateUrlSearchParams(patch)
-      bump()
     },
     handleSortChange: (next: string) => {
       updateUrlSearchParams({ sort: next === defaultSortBy ? null : next })
-      bump()
     },
     handleSortDirChange: (next: 'asc' | 'desc') => {
       updateUrlSearchParams({ dir: next === defaultSortDir ? null : next })
-      bump()
     },
     handleToggleColumn: toggleColumn,
     handlePageChange: (next: number) => {
       updateUrlSearchParams({ page: next <= 1 ? null : String(next) })
-      bump()
     },
     handlePageSizeChange: (nextSize: number) => {
       updateUrlSearchParams({
         size: nextSize === defaultPageSize ? null : String(nextSize),
         page: null
       })
-      bump()
     }
   }
 }

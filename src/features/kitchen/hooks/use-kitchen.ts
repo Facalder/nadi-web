@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+  type QueryClient
+} from '@tanstack/react-query'
 import { broadcastNotificationSync } from '@/lib/api-feedback'
 import { toast } from '@/lib/toast'
 import {
@@ -12,7 +18,8 @@ import {
   fetchKitchenVoided,
   updateKitchenOrderStatus
 } from '../api/kitchen.api'
-import type { KitchenStageStatus } from '../types'
+import type { KitchenOrderItem, KitchenStageStatus } from '../types'
+import { findKitchenOrder, placeKitchenOrder, type KitchenFeeds } from './kitchen-feeds'
 
 export const kitchenQueryKeys = {
   all: ['kitchen'] as const,
@@ -23,6 +30,8 @@ export const kitchenQueryKeys = {
   voided: () => [...kitchenQueryKeys.feeds(), 'voided'] as const,
   products: () => [...kitchenQueryKeys.all, 'products'] as const
 }
+
+const STATUS_MUTATION_KEY = ['kitchen-status'] as const
 
 const PULSE_MS = 10_000
 const FALLBACK_MS = 60_000
@@ -98,12 +107,51 @@ export function useKitchenProductsQuery(enabled: boolean) {
   })
 }
 
+type StatusChange = { txId: string; status: KitchenStageStatus }
+
+function readFeeds(queryClient: QueryClient): KitchenFeeds {
+  return {
+    queue: queryClient.getQueryData<KitchenOrderItem[]>(kitchenQueryKeys.queue()) ?? [],
+    recent: queryClient.getQueryData<KitchenOrderItem[]>(kitchenQueryKeys.recent()) ?? []
+  }
+}
+
+function writeOrder(queryClient: QueryClient, order: KitchenOrderItem) {
+  const feeds = placeKitchenOrder(readFeeds(queryClient), order)
+  queryClient.setQueryData(kitchenQueryKeys.queue(), feeds.queue)
+  queryClient.setQueryData(kitchenQueryKeys.recent(), feeds.recent)
+}
+
+function refreshAfterStatusChange(queryClient: QueryClient) {
+  if (queryClient.isMutating({ mutationKey: STATUS_MUTATION_KEY }) > 1) return
+  for (const queryKey of [kitchenQueryKeys.all, ['notifications'], ['pos'], ['finance']]) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
+}
+
+export function useKitchenPendingIds(): ReadonlySet<string> {
+  const ids = useMutationState({
+    filters: { mutationKey: STATUS_MUTATION_KEY, status: 'pending' },
+    select: (mutation) => (mutation.state.variables as StatusChange).txId
+  })
+  return new Set(ids)
+}
+
 export function useKitchenStatusMutation() {
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (vars: { txId: string; status: KitchenStageStatus }) =>
-      updateKitchenOrderStatus(vars.txId, vars.status),
-    onSuccess: async (_data, vars) => {
+    mutationKey: STATUS_MUTATION_KEY,
+    mutationFn: (vars: StatusChange) => updateKitchenOrderStatus(vars.txId, vars.status),
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: kitchenQueryKeys.feeds() })
+      const previous = findKitchenOrder(readFeeds(queryClient), vars.txId)
+      if (previous) writeOrder(queryClient, { ...previous, fulfillmentStatus: vars.status })
+      return { previous }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) writeOrder(queryClient, context.previous)
+    },
+    onSuccess: (_data, vars) => {
       toast.success(
         STAGE_TOAST[vars.status],
         vars.status === 'completed'
@@ -119,13 +167,8 @@ export function useKitchenStatusMutation() {
       if (vars.status === 'ready' || vars.status === 'completed') {
         broadcastNotificationSync()
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: kitchenQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-        queryClient.invalidateQueries({ queryKey: ['pos'] }),
-        queryClient.invalidateQueries({ queryKey: ['finance'] })
-      ])
-    }
+    },
+    onSettled: () => refreshAfterStatusChange(queryClient)
   })
   return mutation
 }
