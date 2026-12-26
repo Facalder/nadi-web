@@ -16,6 +16,7 @@ export const session = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     impersonatedBy: text('impersonated_by'),
+    lastActiveAt: integer('last_active_at', { mode: 'timestamp_ms' }),
     activeWorkspaceId: text('active_workspace_id').references(() => workspaces.id, {
       onDelete: 'set null'
     }),

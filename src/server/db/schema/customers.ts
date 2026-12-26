@@ -21,6 +21,7 @@ export const customers = sqliteTable(
     totalOrdersCount: integer('total_orders_count').notNull().default(0),
     totalSpentIdr: integer('total_spent_idr').notNull().default(0),
     lastTransactionAt: integer('last_transaction_at', { mode: 'timestamp_ms' }),
+    doNotContact: integer('do_not_contact', { mode: 'boolean' }).notNull().default(false),
     ...timestampColumns(),
     ...softDeleteColumns()
   },

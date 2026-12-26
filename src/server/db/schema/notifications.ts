@@ -16,6 +16,11 @@ export const notifications = sqliteTable(
     permissionScope: text('permission_scope'),
     category: text('category').notNull(),
     severity: text('severity').notNull().default('info'),
+    eventKey: text('event_key').notNull().default('legacy'),
+    sourceModule: text('source_module').notNull().default('system'),
+    dedupKey: text('dedup_key'),
+    requestId: text('request_id'),
+    emailStatus: text('email_status').notNull().default('none'),
     title: text('title').notNull(),
     body: text('body').notNull(),
     actionUrl: text('action_url'),
@@ -26,6 +31,8 @@ export const notifications = sqliteTable(
   },
   (t) => [
     index('idx_notifications_ws_created').on(t.workspaceId, t.createdAt),
+    index('idx_notifications_ws_dedup').on(t.workspaceId, t.dedupKey, t.createdAt),
+    index('idx_notifications_ws_event').on(t.workspaceId, t.eventKey, t.createdAt),
     index('idx_notifications_ws_unread')
       .on(t.workspaceId, t.recipientUserId, t.createdAt)
       .where(isNull(t.readAt))

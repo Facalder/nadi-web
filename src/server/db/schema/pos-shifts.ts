@@ -1,6 +1,6 @@
 import 'server-only'
-import { isNull } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { isNull, sql } from 'drizzle-orm'
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { POS_SHIFT_STATUSES } from '@/shared/enums'
 import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { user } from './user'
@@ -29,6 +29,9 @@ export const posShifts = sqliteTable(
   (t) => [
     index('idx_pos_shifts_ws_status_opened')
       .on(t.workspaceId, t.status, t.openedAt)
-      .where(isNull(t.deletedAt))
+      .where(isNull(t.deletedAt)),
+    uniqueIndex('uq_pos_shifts_ws_cashier_open')
+      .on(t.workspaceId, t.openedBy)
+      .where(sql`${t.status} = 'open' AND ${t.deletedAt} IS NULL`)
   ]
 )
