@@ -148,7 +148,7 @@ export function CalendarFormSheet({
               value={field.state.value}
               onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="Jenis agenda" className="w-full">
                 <SelectValue>{CALENDAR_CATEGORY_LABELS[field.state.value]}</SelectValue>
               </SelectTrigger>
               <SelectContent>

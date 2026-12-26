@@ -184,7 +184,7 @@ function PromoFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
                 value={field.state.value}
                 onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Jenis" className="w-full">
                   <SelectValue>{PROMO_TYPE_LABELS[field.state.value]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>

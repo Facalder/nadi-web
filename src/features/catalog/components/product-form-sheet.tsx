@@ -149,7 +149,7 @@ function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }
                 value={field.state.value}
                 onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Jenis" className="w-full">
                   <SelectValue>{PRODUCT_ITEM_TYPE_LABELS[field.state.value]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -173,7 +173,7 @@ function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }
                 value={field.state.value}
                 onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Satuan" className="w-full">
                   <SelectValue>{PRODUCT_UNIT_LABELS[field.state.value]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>

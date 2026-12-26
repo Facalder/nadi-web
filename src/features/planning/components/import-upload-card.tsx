@@ -43,7 +43,7 @@ export function ImportUploadCard({
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-3">
         <Select value={importType} onValueChange={(v) => v && onTypeChange(v as ImportType)}>
-          <SelectTrigger className="min-w-52 rounded-lg">
+          <SelectTrigger aria-label="Jenis data impor" className="min-w-52 rounded-lg">
             <SelectValue>{IMPORT_TYPE_LABELS[importType]}</SelectValue>
           </SelectTrigger>
           <SelectContent>

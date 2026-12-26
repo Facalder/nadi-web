@@ -224,6 +224,7 @@ function TableToolbar({
           name={searchName}
           autoComplete="off"
           placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder.replace('…', '')}
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
           className={cn(
@@ -235,7 +236,7 @@ function TableToolbar({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Hapus kata kunci pencarian"
             onClick={() => onSearchChange('')}
             className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"

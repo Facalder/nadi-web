@@ -52,6 +52,7 @@ function PickerSearchPanel({
           name="pos-customer-search"
           autoComplete="off"
           placeholder="Cari nama, 4 digit WA, atau PLG…"
+          aria-label="Cari pelanggan"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="pl-8"

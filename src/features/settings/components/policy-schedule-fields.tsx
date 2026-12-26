@@ -92,7 +92,7 @@ function CustomIntervalFields({
                   if (value) field.handleChange(value as ScanIntervalUnit)
                 }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Satuan waktu" className="w-full">
                   <SelectValue>
                     {UNIT_OPTIONS.find((o) => o.value === field.state.value)?.label ??
                       field.state.value}
@@ -159,7 +159,7 @@ export function PolicyScheduleFields({
                 if (value) field.handleChange(value as ScanSchedulePreset)
               }}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="Jadwal pemeriksaan" className="w-full">
                 <SelectValue>
                   {INTERVAL_OPTIONS.find((o) => o.value === field.state.value)?.label ??
                     field.state.value}

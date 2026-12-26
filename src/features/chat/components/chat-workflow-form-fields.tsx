@@ -61,7 +61,7 @@ export function WorkflowSelectField<T extends string>({
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Select value={value} onValueChange={(next) => next && onChange(next as T)}>
-        <SelectTrigger className="w-full">
+        <SelectTrigger aria-label={label} className="w-full">
           <SelectValue>{labels[value]}</SelectValue>
         </SelectTrigger>
         <SelectContent>

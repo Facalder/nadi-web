@@ -59,7 +59,7 @@ function CashflowFields({ form }: { form: ReturnType<typeof useCashflowForm> }) 
               value={field.state.value}
               onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="Jenis catatan" className="w-full">
                 <SelectValue>{CASHFLOW_TYPE_LABELS[field.state.value]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -83,7 +83,7 @@ function CashflowFields({ form }: { form: ReturnType<typeof useCashflowForm> }) 
               value={field.state.value}
               onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="Kategori" className="w-full">
                 <SelectValue>{CASHFLOW_CATEGORY_LABELS[field.state.value]}</SelectValue>
               </SelectTrigger>
               <SelectContent>

@@ -185,7 +185,7 @@ export function WorkflowAdvancedSection({
                   )
                 }
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Langkah tambahan" className="w-full">
                   <SelectValue>
                     {values.secondaryActionType
                       ? WORKFLOW_ACTION_LABELS[values.secondaryActionType]

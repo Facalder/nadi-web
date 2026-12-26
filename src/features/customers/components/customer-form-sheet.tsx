@@ -121,7 +121,7 @@ function CustomerFields({
               value={field.state.value}
               onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label="Kelompok" className="w-full">
                 <SelectValue>{CUSTOMER_SEGMENT_LABELS[field.state.value]}</SelectValue>
               </SelectTrigger>
               <SelectContent>

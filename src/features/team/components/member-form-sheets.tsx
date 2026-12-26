@@ -188,7 +188,7 @@ function AddMemberFields({
                   field.handleBlur()
                 }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Jabatan" className="w-full">
                   <SelectValue placeholder="Pilih jabatan…" />
                 </SelectTrigger>
                 <SelectContent>

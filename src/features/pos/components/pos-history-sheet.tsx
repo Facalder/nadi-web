@@ -237,6 +237,7 @@ export function PosHistorySheet({
                 name="pos-history-search"
                 autoComplete="off"
                 placeholder="Cari no. antrean, struk, atau nama pemesan…"
+                aria-label="Cari riwayat transaksi"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-8"

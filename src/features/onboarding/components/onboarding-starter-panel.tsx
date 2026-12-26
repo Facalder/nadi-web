@@ -61,6 +61,7 @@ export function StarterPackPanel({
             <li key={item.sku} className="flex items-center gap-3 py-3 text-sm">
               <Checkbox
                 id={checkboxId}
+                aria-label={item.name}
                 checked={checked}
                 onCheckedChange={(value) => toggleItem(item.sku, Boolean(value))}
               />

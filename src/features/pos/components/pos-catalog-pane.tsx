@@ -48,6 +48,7 @@ function PosCatalogSearchBar({
           name="pos-catalog-search"
           autoComplete="off"
           placeholder="Cari nama menu atau kode…"
+          aria-label="Cari menu"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           className="h-10 pr-10 pl-9"
