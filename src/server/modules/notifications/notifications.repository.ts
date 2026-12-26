@@ -26,6 +26,15 @@ import type { Permission } from '@/shared/permissions'
 
 export type NotificationRow = typeof notifications.$inferSelect
 
+export type NotificationFeedRow = NotificationRow & {
+  readAt: Date | null
+  requiresAction: boolean
+}
+
+const UNREAD_WINDOW_MS = 30 * 86_400_000
+
+const awaitingDecision = sql<number>`(${notifications.eventKey} = 'hitl.proposals_pending' AND ${notifications.entityId} IS NOT NULL AND EXISTS (SELECT 1 FROM ai_action_proposals p WHERE p.workspace_id = ${notifications.workspaceId} AND p.run_id = ${notifications.entityId} AND p.status = 'pending_approval' AND p.deleted_at IS NULL))`
+
 export async function insertNotificationRow(
   db: AppDatabase,
   input: {
@@ -119,6 +128,10 @@ function audienceConditions(audience: NotificationAudience): SQL[] {
   return conditions.filter((condition): condition is SQL => condition !== undefined)
 }
 
+function withinUnreadWindow() {
+  return gte(notifications.createdAt, new Date(Date.now() - UNREAD_WINDOW_MS))
+}
+
 function readByUser(userId: string) {
   return and(
     eq(notificationReads.notificationId, notifications.id),
@@ -128,7 +141,11 @@ function readByUser(userId: string) {
 
 function selectWithReadState(db: AppDatabase, userId: string) {
   return db
-    .select({ ...getTableColumns(notifications), readAt: notificationReads.readAt })
+    .select({
+      ...getTableColumns(notifications),
+      readAt: notificationReads.readAt,
+      requiresAction: awaitingDecision.mapWith(Boolean)
+    })
     .from(notifications)
     .leftJoin(notificationReads, readByUser(userId))
 }
@@ -147,9 +164,9 @@ export async function listNotificationsCursor(
     cursorId?: string
     limit: number
   }
-): Promise<NotificationRow[]> {
+): Promise<NotificationFeedRow[]> {
   const conditions: Array<SQL | undefined> = audienceConditions(audience)
-  if (input.unreadOnly) conditions.push(isNull(notificationReads.readAt))
+  if (input.unreadOnly) conditions.push(isNull(notificationReads.readAt), withinUnreadWindow())
   if (input.category) conditions.push(eq(notifications.category, input.category))
   if (input.severity) conditions.push(eq(notifications.severity, input.severity))
   if (input.sourceModule) conditions.push(eq(notifications.sourceModule, input.sourceModule))
@@ -188,15 +205,30 @@ export async function countUnreadNotifications(
     .select({ total: count() })
     .from(notifications)
     .leftJoin(notificationReads, readByUser(audience.userId))
-    .where(and(...audienceConditions(audience), isNull(notificationReads.readAt)))
+    .where(
+      and(...audienceConditions(audience), isNull(notificationReads.readAt), withinUnreadWindow())
+    )
   return Number(rows[0]?.total ?? 0)
+}
+
+export async function findLatestNotificationId(
+  db: AppDatabase,
+  audience: NotificationAudience
+): Promise<string | null> {
+  const rows = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(...audienceConditions(audience)))
+    .orderBy(desc(notifications.createdAt), desc(notifications.id))
+    .limit(1)
+  return rows[0]?.id ?? null
 }
 
 export async function findVisibleNotificationById(
   db: AppDatabase,
   audience: NotificationAudience,
   id: string
-): Promise<NotificationRow | null> {
+): Promise<NotificationFeedRow | null> {
   const rows = await selectWithReadState(db, audience.userId)
     .where(and(...audienceConditions(audience), eq(notifications.id, id)))
     .limit(1)
@@ -220,7 +252,6 @@ export async function insertAllVisibleNotificationReads(
   audience: NotificationAudience,
   now: Date
 ): Promise<void> {
-  const notPendingManualApproval = sql`NOT (${notifications.eventKey} = 'hitl.proposals_pending' AND ${notifications.entityId} IS NOT NULL AND EXISTS (SELECT 1 FROM ai_action_proposals p WHERE p.workspace_id = ${notifications.workspaceId} AND p.run_id = ${notifications.entityId} AND p.status = 'pending_approval' AND p.deleted_at IS NULL))`
   await db
     .insert(notificationReads)
     .select(
@@ -231,7 +262,14 @@ export async function insertAllVisibleNotificationReads(
           readAt: sql<Date>`${now.getTime()}`.as('read_at')
         })
         .from(notifications)
-        .where(and(...audienceConditions(audience), notPendingManualApproval))
+        .leftJoin(notificationReads, readByUser(audience.userId))
+        .where(
+          and(
+            ...audienceConditions(audience),
+            isNull(notificationReads.readAt),
+            sql`NOT ${awaitingDecision}`
+          )
+        )
     )
     .onConflictDoNothing()
 }

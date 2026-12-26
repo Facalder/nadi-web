@@ -49,6 +49,7 @@ describe('Rekomendasi alternatif otomatis dan state notifikasi persetujuan manua
     )
     expect(approvalNotif).toBeDefined()
     expect(approvalNotif?.readAt).toBeNull()
+    expect(approvalNotif).toMatchObject({ requiresAction: true })
 
     const readOne = await store.owner<{ read: boolean }>(
       'PATCH',

@@ -26,19 +26,18 @@ import { dispatchNotificationCore } from './notification-dispatcher'
 import { findMutedCategoriesJson, upsertMutedCategories } from './notification-prefs-queries'
 import {
   acknowledgeAllWorkspaceInsights,
-  acknowledgeInsightsByRunId,
-  hasPendingProposalsForRun
+  acknowledgeInsightsByRunId
 } from './notification-read-sync'
-import { bumpNotificationVersion, getNotificationVersion } from './notification-version'
 import {
   countUnreadNotifications,
+  findLatestNotificationId,
   findVisibleNotificationById,
   insertAllVisibleNotificationReads,
   insertNotificationRead,
   insertNotificationRow,
   listNotificationsCursor,
   type NotificationAudience,
-  type NotificationRow
+  type NotificationFeedRow
 } from './notifications.repository'
 import type {
   EmitNotificationInput,
@@ -46,10 +45,9 @@ import type {
   NotificationDto,
   NotificationEvent,
   NotificationListResultDto,
-  NotificationPreferencesDto
+  NotificationPreferencesDto,
+  NotificationPulseDto
 } from './notifications.types'
-
-export { getNotificationVersion } from './notification-version'
 
 async function resolveAudience(db: AppDatabase, actor: AuthActor): Promise<NotificationAudience> {
   const workspace = requireActiveWorkspace(actor)
@@ -62,7 +60,7 @@ async function resolveAudience(db: AppDatabase, actor: AuthActor): Promise<Notif
   }
 }
 
-function toNotificationDto(row: NotificationRow): NotificationDto {
+function toNotificationDto(row: NotificationFeedRow): NotificationDto {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
@@ -77,6 +75,7 @@ function toNotificationDto(row: NotificationRow): NotificationDto {
     entityType: row.entityType,
     entityId: row.entityId,
     readAt: row.readAt ? row.readAt.toISOString() : null,
+    requiresAction: !row.readAt && row.requiresAction,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -114,7 +113,6 @@ export async function emitWorkspaceNotification(
     now
   })
 
-  await bumpNotificationVersion(input.workspaceId, bindings, input.recipientUserId)
   return {
     id,
     workspaceId: input.workspaceId,
@@ -129,6 +127,7 @@ export async function emitWorkspaceNotification(
     entityType: input.entityType ?? null,
     entityId: input.entityId ?? null,
     readAt: null,
+    requiresAction: false,
     createdAt: now.toISOString()
   }
 }
@@ -178,7 +177,7 @@ export async function listActorNotifications(
   const limit = resolvePageLimit(query.limit ?? 20, bindings)
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
 
-  const [rows, unreadCount, version] = await Promise.all([
+  const [rows, unreadCount] = await Promise.all([
     listNotificationsCursor(db, audience, {
       unreadOnly: query.unreadOnly,
       category: query.category,
@@ -190,8 +189,7 @@ export async function listActorNotifications(
       cursorId: cursor?.id,
       limit: limit + 1
     }),
-    countUnreadNotifications(db, audience),
-    getNotificationVersion(audience.workspaceId, bindings, actor.userId)
+    countUnreadNotifications(db, audience)
   ])
 
   const page = buildCursorPage(rows, limit, (row) => ({
@@ -199,7 +197,7 @@ export async function listActorNotifications(
     id: row.id
   }))
 
-  return { ...page, items: page.items.map(toNotificationDto), unreadCount, version }
+  return { ...page, items: page.items.map(toNotificationDto), unreadCount }
 }
 
 export async function markActorNotificationRead(
@@ -211,11 +209,7 @@ export async function markActorNotificationRead(
   const audience = await resolveAudience(db, actor)
   const row = await findVisibleNotificationById(db, audience, id)
   if (!row) throw new NotFoundError('Notifikasi tidak ditemukan')
-  if (
-    row.eventKey === 'hitl.proposals_pending' &&
-    row.entityId &&
-    (await hasPendingProposalsForRun(db, audience.workspaceId, row.entityId))
-  ) {
+  if (row.requiresAction) {
     return { read: false, id, requiresManualApproval: true }
   }
   const now = new Date()
@@ -229,7 +223,6 @@ export async function markActorNotificationRead(
     })
     await bumpModuleCache('hitl', bindings)
   }
-  await bumpNotificationVersion(audience.workspaceId, bindings, actor.userId)
   return { read: true, id }
 }
 
@@ -252,7 +245,6 @@ export async function markAllActorNotificationsRead(
     })
     await bumpModuleCache('hitl', bindings)
   }
-  await bumpNotificationVersion(audience.workspaceId, bindings, actor.userId)
   return { readAll: true }
 }
 
@@ -282,11 +274,15 @@ export async function updateActorNotificationPreferences(
   return { mutedCategories }
 }
 
-export async function getActorStreamVersion(
+export async function getActorNotificationPulse(
   actor: AuthActor,
   bindings: RuntimeBindings
-): Promise<{ workspaceId: string; userId: string; version: string }> {
-  const workspace = requireActiveWorkspace(actor)
-  const version = await getNotificationVersion(workspace.workspaceId, bindings, actor.userId)
-  return { workspaceId: workspace.workspaceId, userId: actor.userId, version }
+): Promise<NotificationPulseDto> {
+  const db = requireDb(bindings)
+  const audience = await resolveAudience(db, actor)
+  const [unreadCount, latestId] = await Promise.all([
+    countUnreadNotifications(db, audience),
+    findLatestNotificationId(db, audience)
+  ])
+  return { unreadCount, latestId }
 }

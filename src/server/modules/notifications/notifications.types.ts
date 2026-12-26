@@ -22,12 +22,17 @@ export type NotificationDto = {
   entityType: string | null
   entityId: string | null
   readAt: string | null
+  requiresAction: boolean
   createdAt: string
 }
 
 export type NotificationListResultDto = CursorPage<NotificationDto> & {
   unreadCount: number
-  version: string
+}
+
+export type NotificationPulseDto = {
+  unreadCount: number
+  latestId: string | null
 }
 
 export type NotificationPreferencesDto = {

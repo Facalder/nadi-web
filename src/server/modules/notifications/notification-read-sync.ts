@@ -12,7 +12,6 @@ import {
   workspaceMembers
 } from '@/server/db/schema'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { bumpNotificationVersion } from './notification-version'
 
 export async function insertEntityNotificationReads(
   db: AppDatabase,
@@ -126,7 +125,6 @@ export async function markEntityNotificationsReadSafe(
       entityId: target.entityId,
       now: new Date()
     })
-    await bumpNotificationVersion(workspace.workspaceId, bindings)
   } catch (error) {
     getLogger().warn(
       { err: error, entityType: target.entityType, entityId: target.entityId },
