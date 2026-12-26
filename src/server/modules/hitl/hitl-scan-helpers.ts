@@ -20,6 +20,7 @@ import type { AgentRunDto, GeneratedInsightDraft, HitlServiceDeps, InsightDto } 
 type ScanInputs = Awaited<ReturnType<typeof loadWorkspaceScanInputs>>
 
 const MODEL_PRODUCT_LIMIT = 80
+const MODEL_OUTPUT_TOKENS = 3000
 
 export function buildRunDto(options: {
   runId: string
@@ -156,7 +157,8 @@ export async function askModel(
       llmFn(
         {
           system: options?.emptyStoreMode ? EMPTY_STORE_SYSTEM_PROMPT : SCAN_SYSTEM_PROMPT,
-          prompt: `Data toko:\n${serialized}`
+          prompt: `Data toko:\n${serialized}`,
+          maxOutputTokens: MODEL_OUTPUT_TOKENS
         },
         bindings as unknown as Record<string, unknown>
       ),

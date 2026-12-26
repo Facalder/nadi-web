@@ -26,6 +26,7 @@ export type LlmGenerateTextOutput = {
   text: string
   modelId: string
   usedWebSearch?: boolean
+  finishReason?: string
   usage: {
     inputTokens: number
     outputTokens: number

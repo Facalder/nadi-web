@@ -122,6 +122,7 @@ async function invokeModelText(params: {
   return {
     text: result.text,
     modelId,
+    finishReason: result.finishReason,
     usedWebSearch: modelId.endsWith(':online'),
     usage: {
       inputTokens: result.usage.inputTokens ?? 0,
