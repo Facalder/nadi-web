@@ -28,7 +28,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/35 transition-opacity duration-260 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-180 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm',
+        'fixed inset-0 isolate z-50 bg-black/35 transition-opacity duration-300 ease-[var(--ease-fluid)] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm',
         className
       )}
       {...props}
@@ -50,7 +50,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 scroll-pb-32 flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover/90 bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-white/50 ring-inset transition-[opacity,scale,transform] duration-260 ease-[var(--ease-fluid)] outline-none supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] sm:max-w-md dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:ring-white/10',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 scroll-pb-32 flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover/90 bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-white/50 ring-inset transition-[opacity,scale,transform] duration-300 ease-[var(--ease-fluid)] outline-none supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] sm:max-w-md dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:ring-white/10',
           className
         )}
         {...props}

@@ -85,7 +85,7 @@ export function EmailChangeDrawer({
       data-open={open ? 'true' : 'false'}
       aria-hidden={!open}
       inert={!open}
-      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-280 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
+      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-300 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
     >
       <div className="min-h-0 overflow-hidden">
         <Item
@@ -101,7 +101,7 @@ export function EmailChangeDrawer({
               }}
             />
           }
-          className="motion-safe-shift flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-transform duration-280 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
+          className="motion-safe-shift flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
         >
           <form.Field name="email">
             {(field) => {

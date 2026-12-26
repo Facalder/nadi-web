@@ -40,7 +40,7 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
-            className="block size-4.5 shrink-0 cursor-grab rounded-full border-2 border-primary bg-background shadow-[0_1px_3px_rgb(0_0_0/0.14)] ring-ring/50 transition-[box-shadow,border-color,transform] duration-180 ease-[var(--ease-spring)] select-none hover:ring-[3px] focus-visible:ring-[3px] focus-visible:outline-hidden active:scale-[1.08] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50"
+            className="block size-4.5 shrink-0 cursor-grab rounded-full border-2 border-primary bg-background shadow-[0_1px_3px_rgb(0_0_0/0.14)] ring-ring/50 transition-[box-shadow,border-color,transform] duration-150 ease-[var(--ease-spring)] select-none hover:ring-[3px] focus-visible:ring-[3px] focus-visible:outline-hidden active:scale-[1.08] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
       </SliderPrimitive.Control>

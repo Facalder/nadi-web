@@ -67,7 +67,7 @@ function NavigationMenuTrigger({
     >
       {children}{' '}
       <CaretDownIcon
-        className="relative top-px ml-1 size-3 transition-transform duration-260 ease-[var(--ease-fluid)] group-data-popup-open/navigation-menu-trigger:rotate-180 group-data-open/navigation-menu-trigger:rotate-180"
+        className="relative top-px ml-1 size-3 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-popup-open/navigation-menu-trigger:rotate-180 group-data-open/navigation-menu-trigger:rotate-180"
         aria-hidden="true"
       />
     </NavigationMenuPrimitive.Trigger>
@@ -79,7 +79,7 @@ function NavigationMenuContent({ className, ...props }: NavigationMenuPrimitive.
     <NavigationMenuPrimitive.Content
       data-slot="navigation-menu-content"
       className={cn(
-        'data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] isolate z-50 h-full w-auto p-2 transition-[opacity,transform,translate,scale] duration-200 ease-[var(--ease-fluid)] group-data-[viewport=false]/navigation-menu:rounded-xl group-data-[viewport=false]/navigation-menu:border group-data-[viewport=false]/navigation-menu:border-border group-data-[viewport=false]/navigation-menu:bg-popover/85 group-data-[viewport=false]/navigation-menu:text-popover-foreground group-data-[viewport=false]/navigation-menu:shadow-[var(--shadow-float)] group-data-[viewport=false]/navigation-menu:backdrop-blur-2xl group-data-[viewport=false]/navigation-menu:backdrop-saturate-150 group-data-[viewport=false]/navigation-menu:data-ending-style:scale-[0.96] group-data-[viewport=false]/navigation-menu:data-ending-style:duration-150 group-data-[viewport=false]/navigation-menu:data-starting-style:scale-[0.96] dark:group-data-[viewport=false]/navigation-menu:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none',
+        'data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] isolate z-50 h-full w-auto p-2 transition-[opacity,transform,translate,scale] duration-220 ease-[var(--ease-fluid)] group-data-[viewport=false]/navigation-menu:rounded-xl group-data-[viewport=false]/navigation-menu:border group-data-[viewport=false]/navigation-menu:border-border group-data-[viewport=false]/navigation-menu:bg-popover/85 group-data-[viewport=false]/navigation-menu:text-popover-foreground group-data-[viewport=false]/navigation-menu:shadow-[var(--shadow-float)] group-data-[viewport=false]/navigation-menu:backdrop-blur-2xl group-data-[viewport=false]/navigation-menu:backdrop-saturate-150 group-data-[viewport=false]/navigation-menu:data-ending-style:scale-[0.96] group-data-[viewport=false]/navigation-menu:data-ending-style:duration-150 group-data-[viewport=false]/navigation-menu:data-starting-style:scale-[0.96] dark:group-data-[viewport=false]/navigation-menu:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none',
         className
       )}
       {...props}
@@ -110,7 +110,7 @@ function NavigationMenuPositioner({
       >
         <NavigationMenuPrimitive.Popup
           data-slot="navigation-menu-popup"
-          className="xs:w-(--popup-width) relative isolate h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,transform,width,height,scale,translate] duration-200 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150"
+          className="xs:w-(--popup-width) relative isolate h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,transform,width,height,scale,translate] duration-220 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150"
         >
           <NavigationMenuPrimitive.Viewport className="relative size-full overflow-hidden" />
         </NavigationMenuPrimitive.Popup>

@@ -39,7 +39,7 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
         {children}
         <CaretDownIcon
           data-slot="accordion-trigger-icon"
-          className="pointer-events-none shrink-0 transition-transform duration-260 ease-[var(--ease-fluid)] group-aria-expanded/accordion-trigger:rotate-180"
+          className="pointer-events-none shrink-0 transition-transform duration-300 ease-[var(--ease-fluid)] group-aria-expanded/accordion-trigger:rotate-180"
         />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
@@ -50,7 +50,7 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-260 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-200 data-starting-style:h-0 data-starting-style:opacity-0"
+      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-300 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-220 data-starting-style:h-0 data-starting-style:opacity-0"
       {...props}
     >
       <div

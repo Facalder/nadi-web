@@ -47,11 +47,11 @@ export function AuthNoticeAlert({
       data-open={open ? 'true' : 'false'}
       aria-hidden={!open}
       inert={!open}
-      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-260 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
+      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-300 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
     >
       <div className="min-h-0 overflow-hidden">
         {renderedNotice && (
-          <div className="motion-safe-shift transition-transform duration-260 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0">
+          <div className="motion-safe-shift transition-transform duration-300 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0">
             <Alert
               variant={renderedNotice.variant}
               role={role}

@@ -43,7 +43,7 @@ function TableBody({
       data-refreshing={isRefreshing ? 'true' : undefined}
       data-animate={animateRows ? 'true' : undefined}
       className={cn(
-        'transition-opacity duration-200 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 [&_tr:last-child]:border-0',
+        'transition-opacity duration-220 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 [&_tr:last-child]:border-0',
         className
       )}
       {...props}
