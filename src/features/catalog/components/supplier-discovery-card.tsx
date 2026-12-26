@@ -51,7 +51,12 @@ export function SupplierDiscoveryCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={busy} onClick={() => discovery.searchFromHere(radiusKm)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => discovery.searchFromHere(radiusKm)}
+          >
             <MapPinIcon weight="duotone" aria-hidden="true" />
             {discovery.locating ? 'Membaca lokasi…' : 'Gunakan lokasi saya'}
           </Button>
