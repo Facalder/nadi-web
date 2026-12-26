@@ -18,7 +18,9 @@ import { useCursorStack, useDebouncedValue, useUrlSearchValue } from '@/hooks/us
 import { hasPermission } from '@/shared/permissions'
 import { useCatalogMutations, useSuppliersQuery } from '../hooks/use-catalog'
 import type { SupplierItem } from '../types'
+import { SupplierDiscoveryCard } from './supplier-discovery-card'
 import { SupplierFormSheet } from './supplier-form-sheet'
+import { SupplierOffersCard } from './supplier-offers-card'
 
 const SUPPLIER_FILTERS: readonly OwnerTableFilterDef<SupplierItem>[] = [
   {
@@ -116,6 +118,35 @@ function renderSupplierHeader(visibleCols: Record<string, boolean>, canManage: b
   )
 }
 
+function SupplierDeleteDialog({
+  target,
+  pending,
+  onClose,
+  onConfirm
+}: {
+  target: SupplierItem | null
+  pending: boolean
+  onClose: () => void
+  onConfirm: (id: string) => void
+}) {
+  return (
+    <ConfirmActionDialog
+      open={Boolean(target)}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+      title="Pindahkan pemasok ke Sampah?"
+      description={target ? `${target.name} dapat dikembalikan selama 30 hari.` : ''}
+      confirmLabel="Pindahkan ke Sampah"
+      destructive
+      pending={pending}
+      onConfirm={() => {
+        if (target) onConfirm(target.id)
+      }}
+    />
+  )
+}
+
 export function SuppliersView() {
   const meQuery = useAuthMeQuery(true)
   const routes = useDashboardRoutes()
@@ -207,6 +238,13 @@ export function SuppliersView() {
         )}
       />
 
+      <SupplierDiscoveryCard
+        canManage={canManage}
+        saving={mutations.saveSupplier.isPending}
+        onSave={(payload) => mutations.saveSupplier.mutate({ payload })}
+      />
+      <SupplierOffersCard canManage={canManage} />
+
       <SupplierFormSheet
         open={open}
         onOpenChange={setOpen}
@@ -216,20 +254,13 @@ export function SuppliersView() {
           await mutations.saveSupplier.mutateAsync({ id: editing?.id, payload })
         }}
       />
-      <ConfirmActionDialog
-        open={Boolean(deleting)}
-        onOpenChange={(n) => {
-          if (!n) setDeleting(null)
-        }}
-        title="Pindahkan pemasok ke Sampah?"
-        description={deleting ? `${deleting.name} dapat dikembalikan selama 30 hari.` : ''}
-        confirmLabel="Pindahkan ke Sampah"
-        destructive
+      <SupplierDeleteDialog
+        target={deleting}
         pending={mutations.removeSupplier.isPending}
-        onConfirm={() => {
-          if (!deleting) return
-          mutations.removeSupplier.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-        }}
+        onClose={() => setDeleting(null)}
+        onConfirm={(id) =>
+          mutations.removeSupplier.mutate(id, { onSuccess: () => setDeleting(null) })
+        }
       />
     </div>
   )

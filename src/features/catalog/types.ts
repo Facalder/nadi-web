@@ -75,6 +75,9 @@ export type SupplierItem = {
   email: string | null
   leadTimeDays: number
   notes: string | null
+  address: string | null
+  latitude: number | null
+  longitude: number | null
 }
 
 export type PromoItem = {
@@ -135,6 +138,9 @@ export type SupplierSavePayload = {
   email?: string | null
   leadTimeDays: number
   notes?: string | null
+  address?: string | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 export type PromoSavePayload = {
