@@ -35,7 +35,9 @@ export function readOrderLines(payload: ProposalItem['proposedPayload']): OrderL
   })
 }
 
-export function previewMessage(item: ProposalItem): string {
+export function previewMessage(
+  item: Pick<ProposalItem, 'proposedPayload' | 'customerName'>
+): string {
   const template = readText(item.proposedPayload.messageTemplate)
   return item.customerName
     ? template.replaceAll('{nama}', item.customerName.trim().split(/\s+/)[0] ?? '')

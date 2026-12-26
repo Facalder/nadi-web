@@ -1,12 +1,55 @@
 'use client'
 
-import Link from 'next/link'
-import { ArrowClockwiseIcon } from '@phosphor-icons/react'
-import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { ArrowClockwiseIcon, ChatCircleDotsIcon } from '@phosphor-icons/react'
+import type { PageMeta } from '@/components/layout/dashboard-page-meta'
+import { HeaderRevenuePeek, HeaderShiftPeek } from '@/components/layout/header-quick-peeks'
 import type { HeaderStatus } from '@/components/layout/use-header-status'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { formatIdr, formatIdrCompact } from '@/shared/format'
-import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
+import { Item } from '@/components/ui/item'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle
+} from '@/components/ui/sheet'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+
+export function HeaderHelpSheet({
+  open,
+  onOpenChange,
+  meta
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  meta: PageMeta
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right">
+        <SheetHeader>
+          <SheetTitle>Panduan: {meta.title}</SheetTitle>
+          <SheetDescription>{meta.subtitle}</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <ul className="flex flex-col gap-3">
+            {meta.helpTips.map((tip) => (
+              <Item
+                variant="outline"
+                render={<li />}
+                key={tip}
+                className="block gap-0 px-4 py-3 text-[15px] leading-relaxed"
+              >
+                {tip}
+              </Item>
+            ))}
+          </ul>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
 
 export function getShiftLabel(hasOpenShift: boolean | null): string {
   if (hasOpenShift === null) return 'Shift …'
@@ -14,72 +57,71 @@ export function getShiftLabel(hasOpenShift: boolean | null): string {
 }
 
 export function HeaderTodayStatus({ status }: { status: HeaderStatus }) {
-  const routes = useDashboardRoutes()
   if (!status.canReadRevenue && !status.canReadShift) return null
   if (status.todayFailed) {
     return (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={status.todayRetrying}
-        onClick={status.retryToday}
-        aria-label="Data hari ini belum termuat. Muat ulang"
-        title="Data hari ini belum termuat. Klik untuk memuat ulang."
-        className="size-9 p-0 sm:w-auto sm:px-3"
-      >
-        <ArrowClockwiseIcon
-          weight="duotone"
-          className={cn(status.todayRetrying && 'animate-spin')}
-          aria-hidden="true"
-        />
-        <span className="hidden sm:inline">Belum termuat</span>
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              disabled={status.todayRetrying}
+              onClick={status.retryToday}
+              aria-label="Data hari ini belum termuat. Muat ulang"
+              className="size-9 p-0 @xl/header:w-auto @xl/header:px-3"
+            />
+          }
+        >
+          {status.todayRetrying ? (
+            <Spinner aria-hidden="true" />
+          ) : (
+            <ArrowClockwiseIcon weight="duotone" aria-hidden="true" />
+          )}
+          <span className="hidden @xl/header:inline">Belum termuat</span>
+        </TooltipTrigger>
+        <TooltipContent>Data hari ini belum termuat. Klik untuk memuat ulang.</TooltipContent>
+      </Tooltip>
     )
   }
-  const revenueText = status.revenueIdr === null ? '…' : formatIdr(status.revenueIdr)
   return (
     <>
       {status.canReadShift && (
-        <Link
-          href={routes.SHIFTS}
-          title="Buka Riwayat Shift"
-          className={cn(
-            buttonVariants({ variant: 'outline' }),
-            'gap-2 px-3 font-medium',
-            status.canReadRevenue && 'hidden @4xl/header:inline-flex'
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-2 shrink-0 rounded-full',
-              status.hasOpenShift ? 'bg-emerald-600' : 'bg-muted-foreground/50'
-            )}
-          />
-          <span className="whitespace-nowrap">{getShiftLabel(status.hasOpenShift)}</span>
-        </Link>
+        <HeaderShiftPeek
+          hasOpenShift={status.hasOpenShift}
+          label={getShiftLabel(status.hasOpenShift)}
+          hideOnSmall={status.canReadRevenue}
+        />
       )}
-      {status.canReadRevenue && (
-        <Link
-          href={status.revenueHref}
-          aria-label={`Omzet hari ini ${revenueText}`}
-          title={`Omzet hari ini ${revenueText}`}
-          className={cn(
-            buttonVariants({ variant: 'outline' }),
-            'hidden gap-1.5 px-3 font-medium @[22rem]/header:inline-flex'
-          )}
-        >
-          <span className="text-muted-foreground">
-            Omzet<span className="hidden @5xl/header:inline"> hari ini</span>
-          </span>
-          <span className="type-numeric whitespace-nowrap @2xl/header:hidden">
-            {status.revenueIdr === null ? '…' : formatIdrCompact(status.revenueIdr)}
-          </span>
-          <span className="type-numeric hidden whitespace-nowrap @2xl/header:inline">
-            {revenueText}
-          </span>
-        </Link>
-      )}
+      {status.canReadRevenue && <HeaderRevenuePeek status={status} />}
     </>
+  )
+}
+
+export function HeaderAssistantButton({
+  chatOpen,
+  onToggleChat
+}: {
+  chatOpen: boolean
+  onToggleChat: () => void
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant={chatOpen ? 'secondary' : 'outline'}
+            aria-label={chatOpen ? 'Tutup asisten toko' : 'Buka asisten toko'}
+            onClick={onToggleChat}
+            className="size-9 gap-1.5 p-0 @xl/header:w-auto @xl/header:px-3"
+          />
+        }
+      >
+        <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
+        <span className="hidden @xl/header:inline">Asisten</span>
+      </TooltipTrigger>
+      <TooltipContent>Asisten Toko (Ctrl+J)</TooltipContent>
+    </Tooltip>
   )
 }

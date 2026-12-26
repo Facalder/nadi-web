@@ -9,14 +9,14 @@ import { combineImpactBps, dateKeyToLocalDate } from '@/shared/calendar-dates'
 import { CALENDAR_CATEGORY_LABELS, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import type { CalendarEventItem, PurchasePlanItem } from '../types'
 
-const longDateFormatter = new Intl.DateTimeFormat('id-ID', {
+export const longDateFormatter = new Intl.DateTimeFormat('id-ID', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
   year: 'numeric'
 })
 
-function formatImpact(impactBps: number): string {
+export function formatImpact(impactBps: number): string {
   return `${Math.round(impactBps / 100)}%`
 }
 
@@ -50,7 +50,7 @@ function DayEventRow({
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={`Hapus ${event.title}`}
           onClick={onDelete}
         >

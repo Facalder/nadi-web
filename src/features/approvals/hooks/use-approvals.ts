@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import { broadcastNotificationSync } from '@/lib/api-feedback'
+import { invalidateAfterDecision } from '@/lib/proposal-invalidation'
 import {
   acknowledgeInsight,
   decideProposal,
@@ -36,15 +37,19 @@ function invalidateApprovalViews(queryClient: ReturnType<typeof useQueryClient>)
 
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
 
-export function useProposalsQuery(params: {
-  riskTier?: number
-  status?: string
-  cursor?: string
-  limit?: number
-}) {
+export function useProposalsQuery(
+  params: {
+    riskTier?: number
+    status?: string
+    cursor?: string
+    limit?: number
+  },
+  enabled = true
+) {
   return useQuery({
     queryKey: approvalsQueryKeys.proposals(params),
     queryFn: ({ signal }) => fetchProposals(params, signal),
+    enabled,
     meta: SUPPRESS_TOAST
   })
 }
@@ -89,13 +94,16 @@ export function useDecideProposalMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: decideProposal,
-    onSuccess: async (_data, vars) => {
+    onSuccess: (_data, vars) => {
       toast.success(
         vars.decision === 'approve'
           ? 'Disetujui dan dijalankan.'
           : 'Ditolak. Saran yang sama tidak muncul lagi selama 7 hari.'
       )
-      await invalidateApprovalViews(queryClient)
+    },
+    onSettled: (data) => {
+      broadcastNotificationSync()
+      return invalidateAfterDecision(queryClient, data?.actionType)
     }
   })
 }

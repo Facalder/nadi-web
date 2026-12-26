@@ -13,6 +13,7 @@ import {
   localDateToDateKey
 } from '@/shared/calendar-dates'
 import type { CalendarEventItem } from '../types'
+import { CalendarEventPreview } from './calendar-event-preview'
 
 const MAX_VISIBLE_EVENTS = 2
 
@@ -118,22 +119,25 @@ function MonthDayButton({
         </>
       )}
       {events.slice(0, MAX_VISIBLE_EVENTS).map((event) => (
-        <span
-          key={event.id}
-          className={cn(
-            'hidden truncate rounded-sm px-1.5 py-0.5 text-[13px] @2xl/month:block',
-            event.eventCategory === 'national_holiday'
-              ? 'bg-destructive/[0.08] text-destructive dark:bg-destructive/15'
-              : 'bg-foreground/[0.06] text-foreground'
-          )}
-        >
-          {event.title}
-        </span>
+        <CalendarEventPreview key={event.id} dateKey={dateKey} events={[event]}>
+          <span
+            className={cn(
+              'hidden truncate rounded-sm px-1.5 py-0.5 text-[13px] @2xl/month:block',
+              event.eventCategory === 'national_holiday'
+                ? 'bg-destructive/[0.08] text-destructive dark:bg-destructive/15'
+                : 'bg-foreground/[0.06] text-foreground'
+            )}
+          >
+            {event.title}
+          </span>
+        </CalendarEventPreview>
       ))}
       {hiddenCount > 0 && (
-        <span className="hidden px-1.5 text-[13px] text-muted-foreground @2xl/month:block">
-          +{hiddenCount} lagi
-        </span>
+        <CalendarEventPreview dateKey={dateKey} events={events.slice(MAX_VISIBLE_EVENTS)}>
+          <span className="hidden px-1.5 text-[13px] text-muted-foreground @2xl/month:block">
+            +{hiddenCount} lagi
+          </span>
+        </CalendarEventPreview>
       )}
     </Button>
   )

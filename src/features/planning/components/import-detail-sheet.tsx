@@ -1,5 +1,6 @@
 'use client'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
@@ -47,7 +48,7 @@ export function ImportDetailSheet({
         if (!next) onClose()
       }}
     >
-      <SheetContent className="flex flex-col sm:max-w-lg">
+      <SheetContent size="lg">
         <SheetHeader>
           <SheetTitle>{item?.originalFilename ?? 'Rincian berkas impor'}</SheetTitle>
           <SheetDescription>
@@ -57,7 +58,7 @@ export function ImportDetailSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 scroll-contain">
+        <div className="flex-1 overflow-y-auto p-5 scroll-contain">
           {query.isPending ? (
             <DataLoadingState rows={3} />
           ) : query.isError || !item ? (
@@ -106,14 +107,15 @@ export function ImportDetailSheet({
                   </h3>
                   <ul className="flex flex-col gap-1.5">
                     {item.errors.map((err, idx) => (
-                      <li
-                        key={`${err.row}-${idx}`}
-                        className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-foreground"
-                      >
-                        <span className="type-mono font-semibold text-destructive">
-                          Baris {err.row}:
-                        </span>{' '}
-                        {err.message}
+                      <li key={`${err.row}-${idx}`}>
+                        <Alert variant="destructive">
+                          <AlertDescription className="py-2 text-xs text-foreground">
+                            <span className="type-mono font-semibold text-destructive">
+                              Baris {err.row}:
+                            </span>{' '}
+                            {err.message}
+                          </AlertDescription>
+                        </Alert>
                       </li>
                     ))}
                   </ul>

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { useEffect, useRef } from 'react'
 import {
   canAccessPermissions,
@@ -20,6 +20,7 @@ import {
   SidebarMenuItem,
   useSidebar
 } from '@/components/ui/sidebar'
+import { Spinner } from '@/components/ui/spinner'
 import { formatBadgeCount } from '@/shared/format'
 import type { Permission } from '@/shared/permissions'
 
@@ -29,6 +30,17 @@ type SidebarNavProps = {
   permissions: readonly Permission[]
   isSuperAdmin: boolean
   pendingApprovalsCount: number
+}
+
+function NavPendingIndicator() {
+  const { pending } = useLinkStatus()
+  if (!pending) return null
+  return (
+    <Spinner
+      aria-label="Membuka halaman"
+      className="loading-appear ml-auto [animation-delay:100ms]"
+    />
+  )
 }
 
 function SidebarNavGroup({
@@ -76,9 +88,10 @@ function SidebarNavGroup({
                 >
                   <Icon weight="duotone" aria-hidden="true" />
                   <span>{item.label}</span>
+                  <NavPendingIndicator />
                 </SidebarMenuButton>
                 {item.showPendingBadge && pendingApprovalsCount > 0 && (
-                  <SidebarMenuBadge className="type-numeric bg-primary text-primary-foreground">
+                  <SidebarMenuBadge className="type-numeric bg-primary text-primary-foreground inset-shadow-btn-default">
                     {formatBadgeCount(pendingApprovalsCount)}
                   </SidebarMenuBadge>
                 )}

@@ -11,7 +11,10 @@ type Cell = { label: string; value: string; detail: string; href: string }
 
 function SummaryCell({ cell }: { cell: Cell }) {
   return (
-    <Link href={cell.href} className="flex min-w-0 flex-col gap-1 p-5 hover:bg-accent/50">
+    <Link
+      href={cell.href}
+      className="flex min-w-0 flex-col gap-1 bg-card p-5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
       <span className="text-sm font-medium text-muted-foreground">{cell.label}</span>
       <span className="type-heading type-numeric text-foreground">{cell.value}</span>
       <span className="text-sm break-words text-muted-foreground">{cell.detail}</span>
@@ -64,13 +67,17 @@ export function AssistantSummary({ canAi, canForecast }: { canAi: boolean; canFo
     )
   }
 
+  const gridCols =
+    cells.length === 1
+      ? 'grid-cols-1'
+      : cells.length === 2
+        ? 'grid-cols-1 sm:grid-cols-2'
+        : 'grid-cols-1 sm:grid-cols-3'
+
   return (
     <section aria-label="Kerja asisten" className="flex flex-col gap-3">
       <h3 className="type-title text-foreground">Kerja asisten</h3>
-      <Panel
-        variant="muted"
-        className="grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-      >
+      <Panel variant="muted" className={`grid gap-px bg-border ${gridCols}`}>
         {cells.map((cell) => (
           <SummaryCell key={cell.label} cell={cell} />
         ))}

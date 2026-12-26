@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
@@ -50,13 +51,13 @@ export default function MarketingHomePage() {
       </section>
 
       <section aria-label="Ringkasan fitur operasional">
-        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="grid grid-cols-1 gap-0 overflow-hidden rounded-2xl p-0 sm:grid-cols-2 lg:grid-cols-4">
           {CAPABILITY_CARDS.map((item, index) => (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                'flex flex-col gap-2 bg-background p-6 transition-colors hover:bg-card focus-visible:z-10',
+                'flex flex-col gap-2 bg-background p-6 inset-shadow-ui-surface transition-[color,background-color,box-shadow] hover:bg-card hover:inset-shadow-btn-surface focus-visible:z-10',
                 index > 0 && 'border-t border-border sm:border-t-0',
                 index % 2 === 1 && 'sm:border-l',
                 index >= 2 && 'sm:border-t lg:border-t-0',
@@ -69,7 +70,7 @@ export default function MarketingHomePage() {
               <span className="type-body-sm text-muted-foreground">{item.description}</span>
             </Link>
           ))}
-        </div>
+        </Card>
       </section>
     </div>
   )

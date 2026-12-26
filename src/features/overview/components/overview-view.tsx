@@ -4,7 +4,8 @@ import { Panel } from '@/components/ui/panel'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import { PageHeader, PageHeaderLink } from '@/components/layout/page-header'
+import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
+import { useQuickActions } from '@/components/layout/quick-action-context'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -68,13 +69,15 @@ function OverviewMetricBand({
   const todayRevenue = summary?.revenueIdr ?? 0
   const todayTx = summary?.transactionCount ?? 0
   const pendingCount = summary?.pendingApprovalCount ?? 0
+  const cellClass =
+    'flex min-w-0 flex-col gap-1 bg-card p-5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
   return (
     <Panel
       variant="muted"
       aria-label="Ringkasan angka toko"
-      className="grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+      className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4"
     >
-      <div className="flex flex-col gap-1 p-5">
+      <Link href={routes.TRANSACTIONS} className={cellClass}>
         <span className="text-sm font-medium text-muted-foreground">Omzet hari ini</span>
         <span className="type-heading type-numeric text-foreground">
           {formatTodayValue(today, summary?.revenueIdr, formatIdr)}
@@ -82,8 +85,8 @@ function OverviewMetricBand({
         <span className="text-sm text-muted-foreground">
           {rangeDays} hari terakhir: {formatIdr(periodRevenue)}
         </span>
-      </div>
-      <div className="flex flex-col gap-1 p-5">
+      </Link>
+      <Link href={routes.TRANSACTIONS} className={cellClass}>
         <span className="text-sm font-medium text-muted-foreground">Transaksi hari ini</span>
         <span className="type-heading type-numeric text-foreground">
           {formatTodayValue(today, summary?.transactionCount, formatNumberId)}
@@ -95,11 +98,8 @@ function OverviewMetricBand({
               ? 'Belum ada transaksi tercatat'
               : 'Jumlah struk yang dibayar'}
         </span>
-      </div>
-      <Link
-        href={routes.PRODUCTS}
-        className="flex flex-col gap-1 p-5 transition-colors hover:bg-accent/50"
-      >
+      </Link>
+      <Link href={routes.PRODUCTS} className={cellClass}>
         <span className="text-sm font-medium text-muted-foreground">Stok hampir habis</span>
         <span className="type-heading type-numeric text-foreground">
           {canProducts ? formatNumberId(lowStockCount) : '0'}
@@ -108,10 +108,7 @@ function OverviewMetricBand({
           {lowStockCount > 0 ? 'Klik untuk cek dan tambah stok' : 'Semua stok aman'}
         </span>
       </Link>
-      <Link
-        href={routes.APPROVALS}
-        className="flex flex-col gap-1 p-5 transition-colors hover:bg-accent/50"
-      >
+      <Link href={routes.APPROVALS} className={cellClass}>
         <span className="text-sm font-medium text-muted-foreground">Perlu keputusanmu</span>
         <span className="type-heading type-numeric text-foreground">
           {formatTodayValue(today, summary?.pendingApprovalCount, formatNumberId)}
@@ -187,11 +184,13 @@ function OverviewChartCard({
 
 export function OverviewView() {
   const routes = useDashboardRoutes()
+  const { openQuickAction } = useQuickActions()
   const [rangeDays, setRangeDays] = useState<7 | 30>(7)
   const [todayDate] = useState(() => new Date())
   const meQuery = useAuthMeQuery(true)
   const me = meQuery.data
   const permissions = me?.activeWorkspace?.effectivePermissions ?? []
+  const canCashflow = hasPermission(permissions, 'cashflow:manage')
   const data = useOverviewData(rangeDays, permissions)
   useAutoInitialScan(
     me?.activeWorkspace?.workspaceId,
@@ -204,15 +203,11 @@ export function OverviewView() {
     [chartData]
   )
   const lowStockItems = useMemo(
-    () =>
-      (data.products.data?.items ?? []).filter(
-        (item) => item.availableQty <= item.minStockThreshold
-      ),
+    () => (data.products.data?.items ?? []).filter((i) => i.availableQty <= i.minStockThreshold),
     [data.products.data?.items]
   )
   const hasOpenShift = data.today.isError ? undefined : data.today.data?.hasOpenShift
   const unreadInsights = data.unreadInsights.data?.items ?? []
-  const latestInsight = unreadInsights[0] ?? null
   const pendingProposals = data.pendingProposals.data?.items ?? []
 
   return (
@@ -222,23 +217,31 @@ export function OverviewView() {
         description={
           <>
             {formatDateId(todayDate)}
-            {typeof hasOpenShift === 'boolean' && (
-              <> · Shift kasir {hasOpenShift ? 'sedang buka' : 'belum dibuka'}</>
-            )}
+            {typeof hasOpenShift === 'boolean' &&
+              ` · Shift kasir ${hasOpenShift ? 'sedang buka' : 'belum dibuka'}`}
           </>
         }
         actions={
           <>
             <PageHeaderLink href={routes.POS}>Buka Kasir</PageHeaderLink>
-            <PageHeaderLink href={routes.FINANCE} variant="outline">
-              Catat Pengeluaran
-            </PageHeaderLink>
+            {canCashflow ? (
+              <PageHeaderButton
+                variant="outline"
+                onClick={() => openQuickAction({ kind: 'cashflow', entryType: 'expense' })}
+              >
+                Catat Pengeluaran
+              </PageHeaderButton>
+            ) : (
+              <PageHeaderLink href={routes.FINANCE} variant="outline">
+                Catat Pengeluaran
+              </PageHeaderLink>
+            )}
           </>
         }
       />
-      {data.canAi && latestInsight && (
+      {data.canAi && unreadInsights[0] && (
         <LatestInsightAlert
-          insight={latestInsight}
+          insight={unreadInsights[0]}
           extraUnreadCount={Math.max(0, unreadInsights.length - 1)}
           showApprovalsLink={pendingProposals.length > 0}
         />
@@ -254,22 +257,11 @@ export function OverviewView() {
         }
         canProducts={data.canProducts}
       />
-      <AssistantSummary canAi={data.canAi} canForecast={data.canForecast} />
-      <OverviewChartCard
-        canForecast={data.canForecast}
-        rangeDays={rangeDays}
-        onRangeChange={setRangeDays}
-        rollups={data.rollups}
-        chartData={chartData}
-      />
       <section aria-label="Hal yang perlu dicek" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="type-title text-foreground">Perlu dicek hari ini</h3>
           {data.canAi && (
-            <Link
-              href={routes.APPROVALS}
-              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
-            >
+            <Link href={routes.APPROVALS} className={cn(buttonVariants({ variant: 'ghost' }))}>
               Lihat semua keputusan
             </Link>
           )}
@@ -278,8 +270,18 @@ export function OverviewView() {
           proposals={pendingProposals}
           lowStock={lowStockItems}
           insights={unreadInsights.slice(1)}
+          canManageStock={hasPermission(permissions, 'products:manage')}
+          canCreateOrder={hasPermission(permissions, 'suppliers:manage')}
         />
       </section>
+      <OverviewChartCard
+        canForecast={data.canForecast}
+        rangeDays={rangeDays}
+        onRangeChange={setRangeDays}
+        rollups={data.rollups}
+        chartData={chartData}
+      />
+      <AssistantSummary canAi={data.canAi} canForecast={data.canForecast} />
     </div>
   )
 }

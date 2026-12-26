@@ -176,10 +176,12 @@ export function resolvePageMeta(pathname: string): PageMeta {
   )
 }
 
+export type BreadcrumbEntry = { label: string; href?: string }
+
 export function resolveBreadcrumbTrail(
   pathname: string,
   roleSlug?: string | null
-): readonly { label: string; href?: string }[] {
+): readonly BreadcrumbEntry[] {
   const parsed = parseDashboardPath(pathname)
   if (parsed.isAdmin) return [{ label: PAGE_META_MAP[ROUTES.ADMIN].title }]
   const homeTitle = PAGE_META_MAP[DASHBOARD_SUBPATHS.ROOT].title

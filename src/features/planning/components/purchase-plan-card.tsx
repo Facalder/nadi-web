@@ -1,6 +1,5 @@
-import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Item,
@@ -13,23 +12,14 @@ import {
 import { formatDateId, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import type { PurchasePlan, PurchasePlanItem } from '../types'
 
-function orderHref(base: string, item: PurchasePlanItem): string {
-  const params = new URLSearchParams({
-    barang: item.productId,
-    jumlah: String(item.suggestedQty)
-  })
-  if (item.supplierId) params.set('pemasok', item.supplierId)
-  return `${base}?${params.toString()}`
-}
-
 function PurchaseRow({
   item,
   today,
-  orderBase
+  onOrder
 }: {
   item: PurchasePlanItem
   today: string
-  orderBase: string | null
+  onOrder: ((item: PurchasePlanItem) => void) | null
 }) {
   const qty = (value: number) => `${formatNumberId(value)} ${PRODUCT_UNIT_LABELS[item.unit]}`
   const isDue = item.orderByDate <= today
@@ -54,14 +44,16 @@ function PurchaseRow({
             : `Belum ada pemasok, dihitung kirim ${item.leadTimeDays} hari`}
         </ItemDescription>
       </ItemContent>
-      {orderBase && (
+      {onOrder && (
         <ItemActions>
-          <Link
-            href={orderHref(orderBase, item)}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={`Buat Belanja Stok ${item.name}`}
+            onClick={() => onOrder(item)}
           >
             Buat Belanja Stok
-          </Link>
+          </Button>
         </ItemActions>
       )}
     </Item>
@@ -70,10 +62,10 @@ function PurchaseRow({
 
 export function PurchasePlanCard({
   plan,
-  orderBase
+  onOrder
 }: {
   plan: PurchasePlan
-  orderBase: string | null
+  onOrder: ((item: PurchasePlanItem) => void) | null
 }) {
   return (
     <Card>
@@ -89,12 +81,7 @@ export function PurchasePlanCard({
         {plan.items.length > 0 ? (
           <ItemGroup>
             {plan.items.map((item) => (
-              <PurchaseRow
-                key={item.productId}
-                item={item}
-                today={plan.today}
-                orderBase={orderBase}
-              />
+              <PurchaseRow key={item.productId} item={item} today={plan.today} onOrder={onOrder} />
             ))}
           </ItemGroup>
         ) : (

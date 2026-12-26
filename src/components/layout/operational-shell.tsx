@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import {
   ArrowLeftIcon,
   ChatCircleDotsIcon,
+  MagnifyingGlassIcon,
   WifiHighIcon,
   WifiSlashIcon
 } from '@phosphor-icons/react'
@@ -12,6 +13,9 @@ import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { OfflineBanner } from '@/components/layout/offline-banner'
 import { OperationalAccountMenu } from '@/components/layout/operational-account-menu'
 import { OperationalNav } from '@/components/layout/operational-nav'
+import { useQuickActions } from '@/components/layout/quick-action-context'
+import { QuickActionSheets } from '@/components/layout/quick-action-sheets'
+import { QuickCommandPalette } from '@/components/layout/quick-command-palette'
 import { WorkspaceAvatar } from '@/components/layout/workspace-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -40,16 +44,72 @@ function OperationalOnlineBadge({ isOnline }: { isOnline: boolean }) {
   )
 }
 
+function OperationalHeaderActions({
+  me,
+  hasWorkspace,
+  isOnline,
+  onOpenCommand,
+  onOpenChat
+}: {
+  me: AuthMeDto | undefined
+  hasWorkspace: boolean
+  isOnline: boolean
+  onOpenCommand: () => void
+  onOpenChat: () => void
+}) {
+  const workspace = me?.activeWorkspace ?? null
+  return (
+    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+      {hasWorkspace && (
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Cari dan aksi cepat (Ctrl+K)"
+          onClick={onOpenCommand}
+          className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
+        >
+          <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
+          <span className="hidden sm:inline">Aksi cepat</span>
+        </Button>
+      )}
+      {hasWorkspace && (
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Buka asisten toko"
+          onClick={onOpenChat}
+          className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
+        >
+          <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
+          <span className="hidden sm:inline">Asisten</span>
+        </Button>
+      )}
+      <NotificationBell workspaceId={workspace?.workspaceId} />
+      <OperationalOnlineBadge isOnline={isOnline} />
+      {me && (
+        <OperationalAccountMenu
+          userName={me.user.name}
+          userEmail={me.user.email}
+          roleName={workspace?.roleName ?? null}
+        />
+      )}
+    </div>
+  )
+}
+
 export function OperationalShell({
   me,
   subpath,
+  roleSlug,
   children
 }: {
   me: AuthMeDto | undefined
   subpath: string
+  roleSlug: string | null
   children: ReactNode
 }) {
   const routes = useDashboardRoutes()
+  const { openCommandPalette } = useQuickActions()
   const isOnline = useOnlineStatus()
   const [chatOpen, setChatOpen] = useState(false)
   const workspace = me?.activeWorkspace ?? null
@@ -65,7 +125,7 @@ export function OperationalShell({
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
       <header
         data-slot="app-header"
-        className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-background/85 px-2 backdrop-blur-md sm:gap-2 sm:px-4"
+        className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-background/85 px-2 inset-shadow-ui-surface backdrop-blur-md sm:gap-2 sm:px-4"
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2 md:shrink">
           {canBackoffice && (
@@ -108,29 +168,13 @@ export function OperationalShell({
           kitchenHref={routes.KITCHEN}
         />
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          {workspace && (
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Buka asisten toko"
-              onClick={() => setChatOpen(true)}
-              className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
-            >
-              <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
-              <span className="hidden sm:inline">Asisten</span>
-            </Button>
-          )}
-          <NotificationBell workspaceId={workspace?.workspaceId} />
-          <OperationalOnlineBadge isOnline={isOnline} />
-          {me && (
-            <OperationalAccountMenu
-              userName={me.user.name}
-              userEmail={me.user.email}
-              roleName={workspace?.roleName ?? null}
-            />
-          )}
-        </div>
+        <OperationalHeaderActions
+          me={me}
+          hasWorkspace={Boolean(workspace)}
+          isOnline={isOnline}
+          onOpenCommand={openCommandPalette}
+          onOpenChat={() => setChatOpen(true)}
+        />
       </header>
       <OfflineBanner />
       <KitchenOrderAlertBanner
@@ -140,13 +184,23 @@ export function OperationalShell({
       />
       <main className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
       {workspace && (
-        <ChatSheet
-          key={workspace.workspaceId}
-          open={chatOpen}
-          onOpenChange={setChatOpen}
-          userName={me?.user.name ?? 'Staf'}
-          permissions={permissions}
-        />
+        <>
+          <ChatSheet
+            key={workspace.workspaceId}
+            open={chatOpen}
+            onOpenChange={setChatOpen}
+            userName={me?.user.name ?? 'Staf'}
+            permissions={permissions}
+          />
+          <QuickCommandPalette
+            workspaceId={workspace.workspaceId}
+            roleSlug={roleSlug}
+            permissions={permissions}
+            isSuperAdmin={me?.user.role === 'super_admin'}
+            onToggleChat={() => setChatOpen((prev) => !prev)}
+          />
+          <QuickActionSheets />
+        </>
       )}
     </div>
   )

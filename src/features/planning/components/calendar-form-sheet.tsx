@@ -1,11 +1,17 @@
 'use client'
 
+import { useState } from 'react'
+import { CalendarBlankIcon } from '@phosphor-icons/react'
 import { Label } from '@/components/ui/label'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
+import { NumberStepperField } from '@/components/layout/number-stepper-field'
+import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -16,9 +22,56 @@ import {
 } from '@/components/ui/select'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import { CALENDAR_EVENT_CATEGORIES } from '@/shared/enums'
-import { CALENDAR_CATEGORY_LABELS } from '@/shared/format'
+import { CALENDAR_CATEGORY_LABELS, formatDateId } from '@/shared/format'
 import { calendarEventFormSchema } from '@/shared/ops-schemas'
 import type { CalendarEventPayload } from '../types'
+
+function parseIsoDate(value: string): Date | undefined {
+  const parts = value.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return undefined
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
+function toIsoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function EventDatePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const selected = parseIsoDate(value)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            id="cal-date"
+            className="w-full justify-between font-normal"
+          />
+        }
+      >
+        <span>{value ? formatDateId(value) : 'Pilih tanggal…'}</span>
+        <CalendarBlankIcon aria-hidden="true" className="text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-0">
+        <Calendar
+          mode="single"
+          selected={selected}
+          defaultMonth={selected}
+          onSelect={(date) => {
+            if (!date) return
+            onChange(toIsoDate(date))
+            setOpen(false)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 function useCalendarForm(
   initialDate: string,
@@ -53,27 +106,19 @@ function ImpactField({
   onChange: (value: number) => void
 }) {
   return (
-    <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor="cal-impact">Dampak ramai (%)</FieldLabel>
-      <Input
-        id="cal-impact"
-        name="impactWeightBps"
-        type="number"
-        min={50}
-        max={300}
-        autoComplete="off"
-        placeholder="120…"
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? 'cal-impact-hint cal-impact-error' : 'cal-impact-hint'}
-        value={Number.isNaN(value) ? '' : value / 100}
-        onChange={(e) => onChange(Math.round(e.target.valueAsNumber * 100))}
-      />
-      <FieldDescription id="cal-impact-hint">
-        Hari biasa 100. Isi 150 kalau biasanya 1,5 kali lebih ramai, atau di bawah 100 kalau lebih
-        sepi.
-      </FieldDescription>
-      {error && <FieldError id="cal-impact-error">{error}</FieldError>}
-    </Field>
+    <NumberStepperField
+      id="cal-impact"
+      name="impactWeightBps"
+      label="Dampak ramai (%)"
+      min={50}
+      max={300}
+      step={5}
+      placeholder="120…"
+      description="Hari biasa 100. Isi 150 kalau biasanya 1,5 kali lebih ramai, atau di bawah 100 kalau lebih sepi."
+      error={error}
+      value={Number.isNaN(value) ? null : value / 100}
+      onValueChange={(next) => onChange(next === null ? Number.NaN : Math.round(next * 100))}
+    />
   )
 }
 
@@ -128,14 +173,9 @@ export function CalendarFormSheet({
         {(field) => (
           <Field>
             <FieldLabel htmlFor="cal-date">Tanggal</FieldLabel>
-            <Input
-              id="cal-date"
-              name="eventDate"
-              type="date"
-              autoComplete="off"
-              placeholder="YYYY-MM-DD…"
+            <EventDatePicker
               value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
+              onChange={(next) => field.handleChange(next)}
             />
           </Field>
         )}

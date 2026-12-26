@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeader, PageHeaderLink } from '@/components/layout/page-header'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
@@ -14,10 +15,16 @@ import {
   TableRow
 } from '@/components/ui/table'
 import { useAuthMeQuery } from '@/features/auth'
+import {
+  PoFormSheet,
+  useCatalogMutations,
+  useProductsQuery,
+  useSuppliersQuery
+} from '@/features/catalog'
 import { formatDateId, formatNumberId } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import { usePurchasePlanQuery } from '../hooks/use-planning'
-import type { PurchasePlan } from '../types'
+import type { PurchasePlan, PurchasePlanItem } from '../types'
 import { PurchasePlanCard } from './purchase-plan-card'
 
 function upliftLabel(percent: number): string {
@@ -98,7 +105,20 @@ export function ForecastsView() {
     meQuery.data?.activeWorkspace?.effectivePermissions ?? [],
     'suppliers:manage'
   )
+  const [selectedItem, setSelectedItem] = useState<PurchasePlanItem | null>(null)
   const query = usePurchasePlanQuery()
+  const suppliersQuery = useSuppliersQuery({ limit: 100 }, canOrder)
+  const productsQuery = useProductsQuery({ limit: 100 }, canOrder)
+  const mutations = useCatalogMutations()
+  const products = productsQuery.data?.items ?? []
+  const prefill = selectedItem
+    ? {
+        productId: selectedItem.productId,
+        supplierId: selectedItem.supplierId ?? '',
+        qtyOrdered: selectedItem.suggestedQty > 0 ? selectedItem.suggestedQty : 10,
+        unitCostIdr: products.find((item) => item.id === selectedItem.productId)?.costPriceIdr ?? 0
+      }
+    : undefined
 
   return (
     <div className="flex flex-col gap-5">
@@ -116,15 +136,30 @@ export function ForecastsView() {
       {query.isError && <DataErrorState onRetry={() => void query.refetch()} />}
       {query.data && (
         <>
-          <PurchasePlanCard
-            plan={query.data}
-            orderBase={canOrder ? routes.PURCHASE_ORDERS : null}
-          />
+          <PurchasePlanCard plan={query.data} onOrder={canOrder ? setSelectedItem : null} />
           <div className="grid items-start gap-5 lg:grid-cols-2">
             <BusyDaysCard days={query.data.busyDays} />
             {query.data.menus.length > 0 && <MenuOutlookCard menus={query.data.menus} />}
           </div>
         </>
+      )}
+
+      {canOrder && (
+        <PoFormSheet
+          open={Boolean(selectedItem)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedItem(null)
+          }}
+          prefill={prefill}
+          suppliers={suppliersQuery.data?.items ?? []}
+          suppliersStatus={suppliersQuery.status}
+          products={products}
+          productsStatus={productsQuery.status}
+          pending={mutations.createPo.isPending}
+          onCreate={async (payload) => {
+            await mutations.createPo.mutateAsync(payload)
+          }}
+        />
       )}
     </div>
   )

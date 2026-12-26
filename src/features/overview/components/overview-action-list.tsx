@@ -1,17 +1,19 @@
 'use client'
 
-import { Card } from '@/components/ui/card'
 import Link from 'next/link'
 import { CheckCircleIcon, PackageIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { useQuickActions } from '@/components/layout/quick-action-context'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 import type { OverviewInsight, OverviewLowStockProduct, OverviewProposal } from '../types'
 
 type AttentionEntry = {
   id: string
+  targetId: string
   kind: 'approval' | 'stock' | 'insight'
   title: string
   detail: string
@@ -19,19 +21,81 @@ type AttentionEntry = {
   badgeLabel: string
 }
 
+function AttentionRowActions({
+  item,
+  canManageStock,
+  canCreateOrder
+}: {
+  item: AttentionEntry
+  canManageStock: boolean
+  canCreateOrder: boolean
+}) {
+  const { openQuickAction } = useQuickActions()
+
+  if (item.kind === 'approval') {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => openQuickAction({ kind: 'approval-review', proposalId: item.targetId })}
+      >
+        Tinjau
+      </Button>
+    )
+  }
+
+  if (item.kind === 'stock' && (canManageStock || canCreateOrder)) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {canManageStock && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => openQuickAction({ kind: 'stock-adjust', productId: item.targetId })}
+          >
+            Ubah Stok
+          </Button>
+        )}
+        {canCreateOrder && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              openQuickAction({ kind: 'purchase-order', prefill: { productId: item.targetId } })
+            }
+          >
+            Belanja Stok
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <Link href={item.href} className={cn(buttonVariants({ variant: 'outline' }))}>
+      Buka
+    </Link>
+  )
+}
+
 export function OverviewActionList({
   proposals,
   lowStock,
-  insights
+  insights,
+  canManageStock = false,
+  canCreateOrder = false
 }: {
   proposals: readonly OverviewProposal[]
   lowStock: readonly OverviewLowStockProduct[]
   insights: readonly OverviewInsight[]
+  canManageStock?: boolean
+  canCreateOrder?: boolean
 }) {
   const routes = useDashboardRoutes()
   const items: AttentionEntry[] = [
     ...proposals.slice(0, 2).map((item) => ({
       id: `p-${item.id}`,
+      targetId: item.id,
       kind: 'approval' as const,
       title: item.title,
       detail:
@@ -43,6 +107,7 @@ export function OverviewActionList({
     })),
     ...lowStock.slice(0, 2).map((item) => ({
       id: `s-${item.id}`,
+      targetId: item.id,
       kind: 'stock' as const,
       title: `Stok ${item.name} menipis`,
       detail: `Tersisa ${item.availableQty} ${item.unit} (batas aman ${item.minStockThreshold} ${item.unit})`,
@@ -51,6 +116,7 @@ export function OverviewActionList({
     })),
     ...insights.slice(0, 2).map((item) => ({
       id: `i-${item.id}`,
+      targetId: item.id,
       kind: 'insight' as const,
       title: item.title,
       detail: item.summaryText,
@@ -61,7 +127,7 @@ export function OverviewActionList({
 
   if (items.length === 0) {
     return (
-      <Card className="rounded-2xl p-6 text-center block gap-0">
+      <Card className="block gap-0 rounded-2xl p-6 text-center">
         <p className="font-heading text-base font-semibold text-foreground">
           Semua terlihat rapi hari ini
         </p>
@@ -73,46 +139,55 @@ export function OverviewActionList({
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-popover">
-      {items.map((item) => (
-        <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            {item.kind === 'approval' ? (
-              <CheckCircleIcon
-                weight="duotone"
-                className="mt-0.5 size-5 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-            ) : item.kind === 'stock' ? (
-              <PackageIcon
-                weight="duotone"
-                className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400"
-                aria-hidden="true"
-              />
-            ) : (
-              <WarningCircleIcon
-                weight="duotone"
-                className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-heading text-[15px] font-semibold text-foreground">
-                  {item.title}
+    <Card className="block gap-0 overflow-hidden rounded-2xl p-0">
+      <ul className="flex flex-col divide-y divide-border">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              {item.kind === 'approval' ? (
+                <CheckCircleIcon
+                  weight="duotone"
+                  className="mt-0.5 size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              ) : item.kind === 'stock' ? (
+                <PackageIcon
+                  weight="duotone"
+                  className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+              ) : (
+                <WarningCircleIcon
+                  weight="duotone"
+                  className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-heading text-[15px] font-semibold text-foreground">
+                    {item.title}
+                  </p>
+                  <Badge variant={item.kind === 'approval' ? 'default' : 'secondary'}>
+                    {item.badgeLabel}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                  {item.detail}
                 </p>
-                <Badge variant={item.kind === 'approval' ? 'default' : 'secondary'}>
-                  {item.badgeLabel}
-                </Badge>
               </div>
-              <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{item.detail}</p>
             </div>
-          </div>
-          <Link href={item.href} className={cn(buttonVariants({ variant: 'outline' }))}>
-            Buka
-          </Link>
-        </li>
-      ))}
-    </ul>
+            <AttentionRowActions
+              item={item}
+              canManageStock={canManageStock}
+              canCreateOrder={canCreateOrder}
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
