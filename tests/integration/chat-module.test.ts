@@ -218,7 +218,8 @@ describe('Pencarian web dan rekomendasi pemasok di chat', () => {
           {
             title: 'TBK Sahabat Kue',
             url: 'https://sahabatkue.example',
-            snippet: 'Distributor bahan kue grosir: tepung, mentega, gula halus.'
+            snippet:
+              'Distributor bahan kue grosir: tepung, mentega, gula halus. Hubungi Ibu Sari 081234567890, order@sahabatkue.example.'
           }
         ],
         generateLlm: async () => ({
