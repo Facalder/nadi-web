@@ -23,7 +23,21 @@ export function ChatProposalAlert({
 }) {
   const routes = useDashboardRoutes()
   const decide = useDecideChatProposalMutation()
+  const [excludedIds, setExcludedIds] = useState<string[]>([])
   const isPending = proposal.status === 'pending_approval'
+  const isBatch = proposal.actionType === 'catalog_batch_apply'
+
+  function toggleExclude(id: string) {
+    setExcludedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    )
+  }
+
+  function handleApprove() {
+    const modifiedPayload =
+      isBatch && excludedIds.length > 0 ? { ...proposal.proposedPayload, excludedIds } : undefined
+    decide.mutate({ proposalId: proposal.id, decision: 'approve', modifiedPayload })
+  }
 
   return (
     <Alert variant={isPending ? 'info' : 'default'} role="status" className="chat-surface-enter">
@@ -31,7 +45,11 @@ export function ChatProposalAlert({
       <AlertTitle>{proposal.title}</AlertTitle>
       <AlertDescription className="space-y-1.5">
         <p>{proposal.rationaleSummary}</p>
-        <ProposalBreakdown item={{ ...proposal, customerName: null }} />
+        <ProposalBreakdown
+          item={{ ...proposal, customerName: null }}
+          excludedIds={isBatch ? excludedIds : undefined}
+          onToggleExclude={isBatch && isPending ? toggleExclude : undefined}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           {proposal.estimatedImpactIdr > 0 && (
             <span className="font-medium text-foreground">
@@ -66,10 +84,12 @@ export function ChatProposalAlert({
               variant="default"
               className="w-full"
               disabled={decide.isPending}
-              onClick={() => decide.mutate({ proposalId: proposal.id, decision: 'approve' })}
+              onClick={handleApprove}
             >
               <CheckIcon aria-hidden="true" />
-              <span>{decide.isPending ? 'Menjalankan…' : 'Setujui'}</span>
+              <span>
+                {decide.isPending ? 'Menjalankan…' : isBatch ? 'Setujui semua' : 'Setujui'}
+              </span>
             </Button>
           </div>
         </AlertAction>

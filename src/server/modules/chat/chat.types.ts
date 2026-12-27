@@ -35,10 +35,13 @@ export type ChatThreadDto = {
   createdAt: string
 }
 
+export type ChatMessageStatus = 'processing' | 'complete' | 'failed'
+
 export type ChatMessageDto = {
   id: string
   threadId: string
   role: 'user' | 'assistant'
+  status: ChatMessageStatus
   content: string
   proposal: ChatProposalCardDto | null
   workflowId: string | null
@@ -72,6 +75,7 @@ export type WorkflowRunResultDto = {
 export type SendChatMessageInput = {
   message: string
   threadId?: string
+  clientMessageId?: string
   attachments?: ChatAttachmentInput[]
 }
 

@@ -1,12 +1,10 @@
 import 'server-only'
-import type { BatchItem } from 'drizzle-orm/batch'
 import { and, count, desc, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { aiWorkflows, auditLogs, notifications, trash, workspaces } from '@/server/db/schema'
+import { aiWorkflows, auditLogs, trash, workspaces } from '@/server/db/schema'
 import type { ChatWorkflowActionValue, ChatWorkflowTriggerValue } from '@/shared/chat-schemas'
 import { APP_CONSTANTS } from '@/shared/constants'
-
-type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
+export { recordWorkflowRunBatch } from './chat-workflows-run.repository'
 
 const WORKFLOW_COLUMNS = {
   id: aiWorkflows.id,
@@ -166,65 +164,6 @@ export async function updateWorkflowBatch(
       occurredAt: params.now
     })
   ])
-}
-
-export async function recordWorkflowRunBatch(
-  db: AppDatabase,
-  params: {
-    workspaceId: string
-    workflowId: string
-    workflowName: string
-    summary: string
-    notificationId: string | null
-    severity?: 'info' | 'warning' | 'critical'
-    actorId: string | null
-    actorRole: string
-    requestId?: string
-    now: Date
-  }
-) {
-  const statements: BatchItem<'sqlite'>[] = [
-    db
-      .update(aiWorkflows)
-      .set({ lastRunAt: params.now, updatedAt: params.now })
-      .where(
-        and(eq(aiWorkflows.id, params.workflowId), eq(aiWorkflows.workspaceId, params.workspaceId))
-      ),
-    db.insert(auditLogs).values({
-      workspaceId: params.workspaceId,
-      requestId: params.requestId ?? null,
-      eventCategory: 'hitl',
-      action: 'ai_workflow.executed',
-      entityType: 'ai_workflow',
-      entityId: params.workflowId,
-      actorId: params.actorId,
-      actorRole: params.actorRole,
-      executionStatus: 'success',
-      occurredAt: params.now
-    })
-  ]
-
-  if (params.notificationId) {
-    statements.push(
-      db.insert(notifications).values({
-        id: params.notificationId,
-        workspaceId: params.workspaceId,
-        recipientUserId: null,
-        permissionScope: 'ai:read',
-        category: 'ai_approval',
-        severity: params.severity ?? 'info',
-        eventKey: 'ai.workflow.executed',
-        sourceModule: 'chat',
-        title: `Alur otomatis: ${params.workflowName}`,
-        body: params.summary.slice(0, 400),
-        entityType: 'ai_workflow',
-        entityId: params.workflowId,
-        createdAt: params.now
-      })
-    )
-  }
-
-  await db.batch(statements as Batch)
 }
 
 export async function softDeleteWorkflowBatch(

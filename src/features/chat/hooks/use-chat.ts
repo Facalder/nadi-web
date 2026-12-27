@@ -41,6 +41,9 @@ export function useThreadMessagesQuery(threadId: string | null) {
     queryKey: chatQueryKeys.messages(threadId ?? 'none'),
     queryFn: ({ signal }) => fetchThreadMessages(threadId!, signal),
     enabled: Boolean(threadId),
+    refetchInterval: (query) =>
+      query.state.data?.some((message) => message.status === 'processing') ? 1_500 : false,
+    refetchIntervalInBackground: false,
     meta: SUPPRESS
   })
 }
@@ -98,46 +101,46 @@ export function useDecideChatProposalMutation() {
 
 export function useWorkflowMutations() {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: chatQueryKeys.workflows() })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: chatQueryKeys.workflows() })
+  }
   return {
     create: useMutation({
       mutationFn: createChatWorkflowApi,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Alur kerja otomatis dibuat dan aktif.')
-        await refresh()
+        refresh()
       }
     }),
     toggle: useMutation({
       mutationFn: (vars: { id: string; isActive: boolean }) =>
         toggleChatWorkflowApi(vars.id, vars.isActive),
-      onSuccess: async (wf) => {
+      onSuccess: (wf) => {
         toast.success(wf.isActive ? 'Alur kerja diaktifkan.' : 'Alur kerja dijeda.')
-        await refresh()
+        refresh()
       }
     }),
     update: useMutation({
       mutationFn: (vars: { id: string; payload: UpdateWorkflowPayload }) =>
         updateChatWorkflowApi(vars.id, vars.payload),
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Perubahan alur kerja tersimpan.')
-        await refresh()
+        refresh()
       }
     }),
     runNow: useMutation({
       mutationFn: runChatWorkflowApi,
-      onSuccess: async (res) => {
+      onSuccess: (res) => {
         toast.success(`Berhasil dijalankan: ${res.summary.slice(0, 100)}`)
-        await Promise.all([
-          refresh(),
-          queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        ])
+        refresh()
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       }
     }),
     remove: useMutation({
       mutationFn: deleteChatWorkflowApi,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Alur kerja dipindahkan ke Tempat Sampah.')
-        await refresh()
+        refresh()
       }
     })
   }

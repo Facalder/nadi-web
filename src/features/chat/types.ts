@@ -34,10 +34,13 @@ export type ChatThread = {
   createdAt: string
 }
 
+export type ChatMessageStatus = 'processing' | 'complete' | 'failed'
+
 export type ChatMessage = {
   id: string
   threadId: string
   role: 'user' | 'assistant'
+  status: ChatMessageStatus
   content: string
   proposal: ChatProposalCard | null
   workflowId: string | null

@@ -147,6 +147,48 @@ function WorkflowFormHeader({ editing, onCancel }: { editing: boolean; onCancel:
   )
 }
 
+const PROPOSAL_CAPABLE_ACTIONS = new Set(['restock_draft', 'promo_suggest'])
+const NON_PROPOSAL_CHANNELS = WORKFLOW_OUTPUT_CHANNELS.filter((ch) => ch !== 'proposal')
+
+function WorkflowActionAndOutput({
+  values,
+  onActionChange,
+  onFieldChange
+}: {
+  values: WorkflowFormValues
+  onActionChange: (next: WorkflowFormValues['actionType']) => void
+  onFieldChange: (name: keyof WorkflowFormValues, value: unknown) => void
+}) {
+  return (
+    <>
+      <WorkflowSelectField
+        label="Apa yang dilakukan asisten"
+        value={values.actionType}
+        options={CHAT_WORKFLOW_ACTION_VALUES}
+        labels={WORKFLOW_ACTION_LABELS}
+        onChange={onActionChange}
+      />
+      {values.actionType === 'custom_prompt' && (
+        <WorkflowCustomPromptInput
+          value={values.customPrompt}
+          onChange={(next) => onFieldChange('customPrompt', next)}
+        />
+      )}
+      <WorkflowSelectField
+        label="Kirim hasil ke"
+        value={values.outputChannel}
+        options={
+          PROPOSAL_CAPABLE_ACTIONS.has(values.actionType)
+            ? WORKFLOW_OUTPUT_CHANNELS
+            : NON_PROPOSAL_CHANNELS
+        }
+        labels={WORKFLOW_OUTPUT_CHANNEL_LABELS}
+        onChange={(next) => onFieldChange('outputChannel', next)}
+      />
+    </>
+  )
+}
+
 export function NewWorkflowCard({
   workspaceId,
   editing,
@@ -227,25 +269,15 @@ export function NewWorkflowCard({
               onChange={(next) => form.setFieldValue('triggerType', next)}
             />
             <WorkflowTriggerDetails values={values} onFieldChange={setField} />
-            <WorkflowSelectField
-              label="Apa yang dilakukan asisten"
-              value={values.actionType}
-              options={CHAT_WORKFLOW_ACTION_VALUES}
-              labels={WORKFLOW_ACTION_LABELS}
-              onChange={(next) => form.setFieldValue('actionType', next)}
-            />
-            {values.actionType === 'custom_prompt' && (
-              <WorkflowCustomPromptInput
-                value={values.customPrompt}
-                onChange={(next) => setField('customPrompt', next)}
-              />
-            )}
-            <WorkflowSelectField
-              label="Kirim hasil ke"
-              value={values.outputChannel}
-              options={WORKFLOW_OUTPUT_CHANNELS}
-              labels={WORKFLOW_OUTPUT_CHANNEL_LABELS}
-              onChange={(next) => form.setFieldValue('outputChannel', next)}
+            <WorkflowActionAndOutput
+              values={values}
+              onActionChange={(next) => {
+                form.setFieldValue('actionType', next)
+                if (values.outputChannel === 'proposal' && !PROPOSAL_CAPABLE_ACTIONS.has(next)) {
+                  form.setFieldValue('outputChannel', 'notification')
+                }
+              }}
+              onFieldChange={setField}
             />
             <WorkflowAdvancedSection values={values} onFieldChange={setField} />
             {typeof formError === 'string' && <FieldError>{formError}</FieldError>}

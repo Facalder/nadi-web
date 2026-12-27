@@ -13,6 +13,13 @@ import { permissionSchema } from '@/shared/permissions'
 
 const productNameSchema = z.string().trim().min(2).max(100)
 
+const recipeIngredientInputSchema = z.object({
+  name: productNameSchema,
+  unit: z.enum(PRODUCT_UNITS).default('gram'),
+  qty: z.number().positive().max(100_000),
+  costPerUnitIdr: z.number().int().min(0).max(10_000_000).default(0)
+})
+
 const recommendedSupplierSchema = z.object({
   name: z.string().trim().min(2).max(100),
   contactName: z.string().trim().max(80).optional(),
@@ -75,22 +82,71 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
           category: z.string().trim().min(2).max(60).default('Minuman'),
           sellPriceIdr: z.number().int().min(0).max(100_000_000),
           requiresKitchen: z.boolean().default(false),
-          ingredients: z
-            .array(
-              z.object({
-                name: productNameSchema,
-                unit: z.enum(PRODUCT_UNITS).default('gram'),
-                qty: z.number().int().min(1).max(100_000),
-                costPerUnitIdr: z.number().int().min(0).max(10_000_000).default(0)
-              })
-            )
-            .min(1)
-            .max(8)
+          ingredients: z.array(recipeIngredientInputSchema).min(1).max(16)
         })
       )
       .min(1)
-      .max(3),
+      .max(10),
     suppliers: z.array(recommendedSupplierSchema).max(5).optional()
+  }),
+  z.object({
+    kind: z.literal('catalog_batch'),
+    requestedItems: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+    addIngredients: z
+      .array(
+        z.object({
+          name: productNameSchema,
+          unit: z.enum(PRODUCT_UNITS).default('gram'),
+          costPriceIdr: z.number().int().min(0).max(10_000_000).default(0),
+          stockQty: z.number().int().min(0).max(1_000_000).default(0),
+          minStockThreshold: z.number().int().min(0).max(1_000_000).default(5)
+        })
+      )
+      .max(30)
+      .optional(),
+    addMenus: z
+      .array(
+        z.object({
+          name: productNameSchema,
+          category: z.string().trim().min(2).max(60).default('Minuman'),
+          sellPriceIdr: z.number().int().min(0).max(100_000_000),
+          requiresKitchen: z.boolean().default(false),
+          ingredients: z.array(recipeIngredientInputSchema).min(1).max(16)
+        })
+      )
+      .max(10)
+      .optional(),
+    updates: z
+      .array(
+        z.object({
+          productName: productNameSchema,
+          newName: productNameSchema.optional(),
+          newCategory: z.string().trim().min(2).max(60).optional(),
+          newSellPriceIdr: z.number().int().min(1).max(100_000_000).optional(),
+          qtyDelta: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+          newMinStockThreshold: z.number().int().min(0).max(1_000_000).optional(),
+          replaceIngredients: z.array(recipeIngredientInputSchema).max(16).optional()
+        })
+      )
+      .max(30)
+      .optional(),
+    archives: z
+      .array(
+        z.object({
+          productName: productNameSchema,
+          archive: z.boolean().default(true)
+        })
+      )
+      .max(30)
+      .optional(),
+    deletes: z
+      .array(
+        z.object({
+          productName: productNameSchema
+        })
+      )
+      .max(30)
+      .optional()
   }),
   z.object({
     kind: z.literal('recommend_suppliers'),

@@ -83,6 +83,7 @@ export async function listThreadMessagesWithProposals(
       id: aiChatMessages.id,
       threadId: aiChatMessages.threadId,
       role: aiChatMessages.role,
+      status: aiChatMessages.status,
       content: aiChatMessages.content,
       proposalId: aiChatMessages.proposalId,
       workflowId: aiChatMessages.workflowId,

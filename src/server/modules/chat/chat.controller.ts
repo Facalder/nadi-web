@@ -56,12 +56,20 @@ export function createChatController() {
     aiRateLimitMiddleware(),
     zValidator('json', chatMessageInputSchema, zodValidationHook),
     async (c) => {
+      const waitUntil = (promise: Promise<unknown>) => {
+        try {
+          c.executionCtx.waitUntil(promise)
+        } catch {
+          void promise
+        }
+      }
       const result = await sendChatMessage(
         getActorOrThrow(c),
         c.req.valid('json'),
         getBindings(c),
         undefined,
-        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER),
+        waitUntil
       )
       return jsonCreated(c, result)
     }

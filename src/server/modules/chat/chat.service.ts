@@ -1,29 +1,32 @@
 import 'server-only'
-import { ConflictError, NotFoundError } from '@/server/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { parseJsonObjectSafe } from '@/server/modules/hitl/hitl-analyzer'
-import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
-import { loadChatStoreContext } from './chat-context'
+import { executeChatTurnWork } from './chat-turn-executor'
+import {
+  findChatMessageOwnership,
+  findChatThreadOwnership,
+  findPairedAssistantMessage,
+  markStaleProcessingMessagesFailed,
+  persistChatTurnPendingBatch
+} from './chat-turn.repository'
 import {
   findOwnedChatThread,
-  findPendingProposalByDedupe,
   isWorkspaceKillSwitchActive,
   listThreadMessagesWithProposals,
-  listUserChatThreads,
-  persistChatTurnBatch
+  listUserChatThreads
 } from './chat.repository'
 import type {
   ChatMessageDto,
+  ChatMessageStatus,
   ChatServiceDeps,
   ChatThreadDto,
   ChatTraceStep,
   SendChatMessageInput,
   SendChatMessageResultDto
 } from './chat.types'
-
-const AWAITING_APPROVAL_NOTE = 'Ini masih saran dan belum dijalankan. Setujui dulu agar berlaku.'
 
 export {
   createWorkflow,
@@ -60,6 +63,57 @@ function mapThread(row: {
   }
 }
 
+function mapMessageRow(row: {
+  id: string
+  threadId: string
+  role: 'user' | 'assistant'
+  status: ChatMessageStatus
+  content: string
+  proposalId: string | null
+  workflowId: string | null
+  traceJson: string
+  followupsJson: string
+  createdAt: Date
+  proposalActionType: ChatMessageDto['proposal'] extends infer P
+    ? P extends { actionType: infer A }
+      ? A | null
+      : never
+    : never
+  proposalStatus: ChatMessageDto['proposal'] extends infer P
+    ? P extends { status: infer S }
+      ? S | null
+      : never
+    : never
+  proposalTitle: string | null
+  proposalRationale: string | null
+  proposalImpactIdr: number | null
+  proposalPayloadJson: string | null
+}): ChatMessageDto {
+  return {
+    id: row.id,
+    threadId: row.threadId,
+    role: row.role,
+    status: row.status,
+    content: row.content,
+    proposal:
+      row.proposalId && row.proposalActionType && row.proposalStatus && row.proposalTitle
+        ? {
+            id: row.proposalId,
+            actionType: row.proposalActionType,
+            status: row.proposalStatus,
+            title: row.proposalTitle,
+            rationaleSummary: row.proposalRationale ?? '',
+            estimatedImpactIdr: row.proposalImpactIdr ?? 0,
+            proposedPayload: parsePayload(row.proposalPayloadJson)
+          }
+        : null,
+    workflowId: row.workflowId,
+    traces: parseJsonArray<ChatTraceStep>(row.traceJson),
+    followups: parseJsonArray<string>(row.followupsJson),
+    createdAt: row.createdAt.toISOString()
+  }
+}
+
 export async function listChatThreads(
   actor: AuthActor,
   bindings: RuntimeBindings
@@ -80,105 +134,64 @@ export async function getThreadMessages(
   if (!thread) {
     throw new NotFoundError('Obrolan tidak ditemukan')
   }
+  await markStaleProcessingMessagesFailed(db, workspace.workspaceId, threadId, new Date())
   const rows = await listThreadMessagesWithProposals(db, workspace.workspaceId, threadId)
-  return rows.map((row) => ({
-    id: row.id,
-    threadId: row.threadId,
-    role: row.role,
-    content: row.content,
-    proposal:
-      row.proposalId && row.proposalActionType && row.proposalStatus && row.proposalTitle
-        ? {
-            id: row.proposalId,
-            actionType: row.proposalActionType,
-            status: row.proposalStatus,
-            title: row.proposalTitle,
-            rationaleSummary: row.proposalRationale ?? '',
-            estimatedImpactIdr: row.proposalImpactIdr ?? 0,
-            proposedPayload: parsePayload(row.proposalPayloadJson)
-          }
-        : null,
-    workflowId: row.workflowId,
-    traces: parseJsonArray<ChatTraceStep>(row.traceJson),
-    followups: parseJsonArray<string>(row.followupsJson),
-    createdAt: row.createdAt.toISOString()
-  }))
+  return rows.map(mapMessageRow)
 }
 
-function buildSendChatResult(params: {
-  threadId: string
-  threadTitle: string
-  existingCreatedAt?: Date
-  userMessageId: string
-  cleanMessage: string
-  assistantMessageId: string
-  finalReply: string
-  traces: ChatTraceStep[]
-  followups: string[]
-  artifacts: ReturnType<typeof buildChatActionArtifacts>
-  now: Date
-}): SendChatMessageResultDto {
-  const iso = params.now.toISOString()
-  const proposal = params.artifacts.proposal
-    ? {
-        id: params.artifacts.proposal.id,
-        actionType: params.artifacts.proposal.actionType,
-        status: 'pending_approval' as const,
-        title: params.artifacts.proposal.title,
-        rationaleSummary: params.artifacts.proposal.rationaleSummary,
-        estimatedImpactIdr: params.artifacts.proposal.estimatedImpactIdr,
-        proposedPayload: params.artifacts.proposal.proposedPayload as Record<string, unknown>
+async function resolveIdempotentReplay(
+  db: ReturnType<typeof requireDb>,
+  workspaceId: string,
+  userId: string,
+  clientMessageId: string
+): Promise<SendChatMessageResultDto | null> {
+  const existing = await findChatMessageOwnership(db, clientMessageId)
+  if (!existing) return null
+  if (existing.workspaceId !== workspaceId || existing.threadUserId !== userId) {
+    throw new ForbiddenError('ID pesan milik pengguna atau toko lain')
+  }
+  const paired = await findPairedAssistantMessage(
+    db,
+    workspaceId,
+    existing.threadId,
+    existing.createdAt
+  )
+  const assistantMessage: ChatMessageDto = paired
+    ? mapMessageRow(paired)
+    : {
+        id: crypto.randomUUID(),
+        threadId: existing.threadId,
+        role: 'assistant',
+        status: 'processing',
+        content: '',
+        proposal: null,
+        workflowId: null,
+        traces: [],
+        followups: [],
+        createdAt: new Date(existing.createdAt.getTime() + 1).toISOString()
       }
-    : null
   return {
     thread: {
-      id: params.threadId,
-      title: params.threadTitle,
-      createdAt: params.existingCreatedAt?.toISOString() ?? iso,
-      updatedAt: iso
+      id: existing.threadId,
+      title: existing.threadTitle,
+      createdAt: existing.threadCreatedAt.toISOString(),
+      updatedAt: existing.threadUpdatedAt.toISOString()
     },
     userMessage: {
-      id: params.userMessageId,
-      threadId: params.threadId,
+      id: existing.id,
+      threadId: existing.threadId,
       role: 'user',
-      content: params.cleanMessage,
+      status: 'complete',
+      content: existing.content,
       proposal: null,
       workflowId: null,
       traces: [],
       followups: [],
-      createdAt: iso
+      createdAt: existing.createdAt.toISOString()
     },
-    assistantMessage: {
-      id: params.assistantMessageId,
-      threadId: params.threadId,
-      role: 'assistant',
-      content: params.finalReply,
-      proposal,
-      workflowId: null,
-      traces: params.traces,
-      followups: params.followups,
-      createdAt: new Date(params.now.getTime() + 1).toISOString()
-    },
-    suggestedWorkflow: params.artifacts.suggestedWorkflow ?? null
+    assistantMessage,
+    suggestedWorkflow: null
   }
-}
-
-async function reusePendingProposal(
-  db: ReturnType<typeof requireDb>,
-  workspaceId: string,
-  artifacts: ReturnType<typeof buildChatActionArtifacts>
-) {
-  if (!artifacts.proposal) return null
-  const pending = await findPendingProposalByDedupe(db, workspaceId, artifacts.proposal.dedupeKey)
-  if (!pending) return null
-  const { proposedPayloadJson, ...saved } = pending
-  artifacts.proposal = {
-    ...artifacts.proposal,
-    ...saved,
-    proposedPayload: parsePayload(proposedPayloadJson)
-  }
-  artifacts.extraNote = 'Saran yang sama masih menunggu persetujuanmu, jadi tidak saya buat ulang.'
-  return pending
 }
 
 export async function sendChatMessage(
@@ -186,7 +199,8 @@ export async function sendChatMessage(
   input: SendChatMessageInput,
   bindings: RuntimeBindings,
   deps?: ChatServiceDeps,
-  requestId?: string
+  requestId?: string,
+  waitUntil?: (promise: Promise<unknown>) => void
 ): Promise<SendChatMessageResultDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
@@ -196,99 +210,70 @@ export async function sendChatMessage(
       'KILL_SWITCH_ACTIVE'
     )
   }
-  const now = new Date()
 
-  const existingThread = input.threadId
-    ? await findOwnedChatThread(db, workspace.workspaceId, actor.userId, input.threadId)
-    : null
-  const isNewThread = !existingThread
-  const threadId = existingThread?.id ?? crypto.randomUUID()
-  const cleanMessage = input.message.trim()
-  const threadTitle = existingThread?.title ?? cleanMessage.slice(0, 60)
-
-  const [ctx, priorRows] = await Promise.all([
-    loadChatStoreContext(
+  if (input.clientMessageId) {
+    const replay = await resolveIdempotentReplay(
       db,
       workspace.workspaceId,
-      workspace.roleName,
-      workspace.effectivePermissions,
-      now
-    ),
-    existingThread
-      ? listThreadMessagesWithProposals(db, workspace.workspaceId, existingThread.id)
-      : Promise.resolve([])
-  ])
-  const recentConversation = priorRows.slice(-6).map((row) => ({
-    role: row.role,
-    content: row.content
-  }))
+      actor.userId,
+      input.clientMessageId
+    )
+    if (replay) return replay
+  }
+
+  const now = new Date()
+  const existingThread = input.threadId ? await findChatThreadOwnership(db, input.threadId) : null
+  if (
+    existingThread &&
+    (existingThread.workspaceId !== workspace.workspaceId || existingThread.userId !== actor.userId)
+  ) {
+    throw new ForbiddenError('Obrolan ini milik pengguna atau toko lain')
+  }
+
+  const isNewThread = !existingThread
+  const threadId = existingThread?.id ?? input.threadId ?? crypto.randomUUID()
+  const cleanMessage = input.message.trim()
+  const threadTitle = existingThread?.title ?? cleanMessage.slice(0, 60)
   const attachments = input.attachments ?? []
   const storedUserContent =
     attachments.length > 0
       ? `${cleanMessage}\n\n[Lampiran: ${attachments.map((item) => item.name).join(', ')}]`
       : cleanMessage
-  const resolved = await resolveAssistantReply(
-    cleanMessage,
-    workspace.roleName,
-    ctx,
-    bindings,
-    deps,
-    recentConversation,
-    attachments
-  )
-  const traces: ChatTraceStep[] = resolved.inScope
-    ? [{ title: `Memeriksa data ${ctx.workspaceName}`, status: 'done' }, ...resolved.traces]
-    : []
-  const artifacts = buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
-  const pending = await reusePendingProposal(db, workspace.workspaceId, artifacts)
-  if (artifacts.proposal) {
-    traces.push({ title: `Menyiapkan saran: ${artifacts.proposal.title}`, status: 'done' })
-  }
-  if (artifacts.suggestedWorkflow) {
-    traces.push({
-      title: `Menyiapkan draf pengingat: ${artifacts.suggestedWorkflow.name}`,
-      status: 'done'
-    })
-  }
-  const approvalNote = artifacts.proposal && !pending ? AWAITING_APPROVAL_NOTE : null
-  const notes = resolved.inScope ? [resolved.actionNote, artifacts.extraNote, approvalNote] : []
-  const finalReply = [artifacts.replyOverride ?? resolved.reply, ...notes]
-    .filter(Boolean)
-    .join('\n\n')
 
-  const userMessageId = crypto.randomUUID()
+  const userMessageId = input.clientMessageId ?? crypto.randomUUID()
   const assistantMessageId = crypto.randomUUID()
-  await persistChatTurnBatch(db, {
+  await persistChatTurnPendingBatch(db, {
     workspaceId: workspace.workspaceId,
     userId: actor.userId,
-    actorRole: workspace.roleSlug,
     threadId,
     isNewThread,
     threadTitle,
     userMessageId,
     userContent: storedUserContent,
     assistantMessageId,
-    assistantContent: finalReply,
-    modelId: resolved.modelId,
-    traceJson: JSON.stringify(traces),
-    followupsJson: JSON.stringify(resolved.followups),
-    proposal: pending ? undefined : artifacts.proposal,
-    linkedProposalId: pending?.id,
-    requestId,
     now
   })
 
-  return buildSendChatResult({
+  const workPromise = executeChatTurnWork({
+    db,
+    bindings,
+    actor,
+    workspace,
     threadId,
     threadTitle,
     existingCreatedAt: existingThread?.createdAt,
+    hasExistingThread: Boolean(existingThread),
     userMessageId,
-    cleanMessage: storedUserContent,
     assistantMessageId,
-    finalReply,
-    traces,
-    followups: resolved.followups,
-    artifacts,
+    cleanMessage,
+    storedUserContent,
+    attachments,
+    deps,
+    requestId,
     now
   })
+  if (waitUntil) {
+    waitUntil(workPromise.catch(() => undefined))
+  }
+  return workPromise
 }

@@ -5,6 +5,7 @@ import { formatIdr } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import type { StarterDataSeedPayload, StarterSeedProduct } from '@/shared/starter-seed-schemas'
 import type { ParsedChatAction } from './chat-action-schema'
+import { convertRecipeUnit } from './chat-catalog-units'
 import type { ChatStoreContext } from './chat-context'
 import { verifySupplier, type ChatGrounding } from './chat-supplier-artifacts'
 
@@ -26,8 +27,8 @@ type Draft = Plan & {
   skus: Set<string>
 }
 
-const MAX_MATERIALS = 12
-const MAX_RECIPES = 24
+const MAX_MATERIALS = 30
+const MAX_RECIPES = 60
 const key = (value: string) => value.trim().toLowerCase()
 const clean = (value: string, max: number) => redactFreeTextPii(value).trim().slice(0, max)
 
@@ -72,8 +73,14 @@ function planRecipe(draft: Draft, menu: MenuAction['menus'][number], productSku:
   for (const line of menu.ingredients) {
     const material = resolveMaterial(draft, line)
     if (!material || draft.recipes.length >= MAX_RECIPES) continue
-    costPriceIdr += material.costPriceIdr * line.qty
-    draft.recipes.push({ productSku, ingredientSku: material.sku, qtyRequired: line.qty })
+    const converted = convertRecipeUnit(line.qty, line.unit, material.unit)
+    const isMassVolCross =
+      (line.unit === 'gram' && material.unit === 'ml') ||
+      (line.unit === 'ml' && material.unit === 'gram')
+    const qty = converted.ok ? converted.qty : isMassVolCross ? Math.round(line.qty) : null
+    if (!qty || qty < 1) continue
+    costPriceIdr += material.costPriceIdr * qty
+    draft.recipes.push({ productSku, ingredientSku: material.sku, qtyRequired: qty })
   }
   return costPriceIdr
 }

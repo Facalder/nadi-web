@@ -6,7 +6,17 @@ import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import type { ChatStoreContext } from './chat-context'
 
 const PROMPT_PRODUCT_LIMIT = 40
+const PROMPT_RAW_MATERIAL_LIMIT = 200
 const PROMPT_SUPPLIER_LIMIT = 40
+const PII_COLUMN_PATTERN =
+  /(?:nama|name|pelanggan|customer|telepon|telp|phone|hp|wa|whatsapp|email|e-mail|alamat|address)/i
+
+function maskCsvCell(value: string, isPiiColumn: boolean): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (isPiiColumn) return '[DATA_PRIBADI_MASKED]'
+  return redactFreeTextPii(trimmed)
+}
 
 export function summarizeAttachments(attachments: readonly ChatAttachmentInput[]) {
   const images = attachments
@@ -19,7 +29,12 @@ export function summarizeAttachments(attachments: readonly ChatAttachmentInput[]
     .map((item) => {
       const matrix = parseCsvMatrix(item.content)
       const headers = (matrix[0] ?? []).slice(0, 20)
-      const rows = matrix.slice(1, 26).map((row) => row.slice(0, 20))
+      const piiColumnFlags = headers.map((header) => PII_COLUMN_PATTERN.test(header))
+      const rows = matrix
+        .slice(1, 26)
+        .map((row) =>
+          row.slice(0, 20).map((cell, idx) => maskCsvCell(cell ?? '', piiColumnFlags[idx] ?? false))
+        )
       return {
         name: item.name,
         headers,
@@ -54,9 +69,22 @@ export function buildChatLlmPrompt(params: {
   webResults: LlmWebSearchResult[]
   parsedAttachments: ReturnType<typeof summarizeAttachments>
   recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>
+  lastProposalSummary?: string | null
   cleanMessage: string
 }): string {
-  const { roleName, ctx, webResults, parsedAttachments, recentConversation, cleanMessage } = params
+  const {
+    roleName,
+    ctx,
+    webResults,
+    parsedAttachments,
+    recentConversation,
+    lastProposalSummary,
+    cleanMessage
+  } = params
+  const rawMaterials = ctx.products
+    .filter((p) => p.itemType === 'raw_material')
+    .slice(0, PROMPT_RAW_MATERIAL_LIMIT)
+    .map((p) => ({ name: p.name, unit: p.unit, costIdr: p.costPriceIdr }))
   return JSON.stringify({
     userRole: roleName,
     allowedPermissions: ctx.permissions,
@@ -77,6 +105,7 @@ export function buildChatLlmPrompt(params: {
         unit: p.unit,
         hasRecipe: p.hasRecipe
       })),
+      ...(rawMaterials.length > 0 ? { rawMaterials } : {}),
       suppliers: ctx.supplierNames.slice(0, PROMPT_SUPPLIER_LIMIT),
       roles: ctx.roleNames.slice(0, 15),
       customerCount: ctx.customerCount,
@@ -89,6 +118,7 @@ export function buildChatLlmPrompt(params: {
       activePromos: ctx.activePromos.map((p) => p.name),
       rejectedMenus: ctx.rejectedMenus
     },
+    ...(lastProposalSummary ? { lastProposalSummary } : {}),
     ...(webResults.length > 0 ? { webSearchResults: webResults } : {}),
     ...(parsedAttachments.csvFiles.length > 0
       ? { attachedCsvFiles: parsedAttachments.csvFiles }
@@ -98,7 +128,7 @@ export function buildChatLlmPrompt(params: {
       : {}),
     recentConversation: recentConversation.slice(-6).map((m) => ({
       role: m.role,
-      content: redactFreeTextPii(m.content).slice(0, 400)
+      content: redactFreeTextPii(m.content).slice(0, 500)
     })),
     message: redactFreeTextPii(cleanMessage)
   })

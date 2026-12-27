@@ -9,6 +9,9 @@ import { workspaces } from './workspaces'
 export const CHAT_MESSAGE_ROLES = ['user', 'assistant'] as const
 export type ChatMessageRole = (typeof CHAT_MESSAGE_ROLES)[number]
 
+export const CHAT_MESSAGE_STATUSES = ['processing', 'complete', 'failed'] as const
+export type ChatMessageStatus = (typeof CHAT_MESSAGE_STATUSES)[number]
+
 export const CHAT_WORKFLOW_TRIGGERS = [
   'daily_morning',
   'daily_evening',
@@ -93,6 +96,7 @@ export const aiChatMessages = sqliteTable(
       .notNull()
       .references(() => aiChatThreads.id, { onDelete: 'cascade' }),
     role: text('role', { enum: CHAT_MESSAGE_ROLES }).notNull(),
+    status: text('status', { enum: CHAT_MESSAGE_STATUSES }).notNull().default('complete'),
     content: text('content').notNull(),
     proposalId: text('proposal_id').references(() => aiActionProposals.id, {
       onDelete: 'set null'

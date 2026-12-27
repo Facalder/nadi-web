@@ -17,6 +17,7 @@ const BY_ACTION: Record<AiActionType, readonly string[]> = {
   expense_categorization: ['finance'],
   cashflow_create: ['finance'],
   starter_data_seed: ['catalog', 'pos'],
+  catalog_batch_apply: ['catalog', 'pos'],
   role_create: ['team'],
   calendar_event_create: ['planning']
 }

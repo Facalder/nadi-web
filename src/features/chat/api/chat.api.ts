@@ -34,6 +34,7 @@ export async function fetchThreadMessages(
 export async function sendChatMessageApi(payload: {
   message: string
   threadId?: string
+  clientMessageId?: string
   attachments?: ChatAttachmentInput[]
 }): Promise<SendChatResponse> {
   const response = await apiClient.post<ApiResponse<SendChatResponse>>(`${BASE}/messages`, payload)
@@ -82,9 +83,13 @@ export async function deleteChatWorkflowApi(id: string): Promise<{ deleted: true
 export async function decideChatProposalApi(payload: {
   proposalId: string
   decision: 'approve' | 'reject'
+  modifiedPayload?: Record<string, unknown>
 }): Promise<{ id: string; status: string; actionType: AiActionType }> {
   const response = await apiClient.post<
     ApiResponse<{ id: string; status: string; actionType: AiActionType }>
-  >(`${API_ROUTES.HITL}/proposals/${payload.proposalId}/decide`, { decision: payload.decision })
+  >(`${API_ROUTES.HITL}/proposals/${payload.proposalId}/decide`, {
+    decision: payload.decision,
+    ...(payload.modifiedPayload ? { modifiedPayload: payload.modifiedPayload } : {})
+  })
   return unwrapApiResponse(response)
 }

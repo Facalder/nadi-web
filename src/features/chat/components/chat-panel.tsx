@@ -56,10 +56,11 @@ export function ChatPanel({
 }) {
   const canReadWorkflows = hasPermission(permissions, 'ai:read')
   const ctrl = useChatPanelController(workspaceId, pinned, onClose)
+  const isBusy = ctrl.sendMutation.isPending || ctrl.hasServerProcessing
   const alternatives = useMenuAlternatives({
     threadId: ctrl.activeThreadId,
     messages: ctrl.messagesQuery.data ?? NO_MESSAGES,
-    sending: ctrl.sendMutation.isPending,
+    sending: isBusy,
     send: (text) => void ctrl.handleSend(text, { keepDraft: true })
   })
   const handleSubmit = (text: string) => {
@@ -102,7 +103,7 @@ export function ChatPanel({
             suggestedWorkflow={ctrl.suggestedWorkflow}
             userName={userName}
             permissions={permissions}
-            sending={ctrl.sendMutation.isPending}
+            sending={isBusy}
             onPickPrompt={handleSubmit}
             onRetry={handleRetry}
             onWorkflowConfirmed={() => ctrl.setSuggestedWorkflow(null)}
@@ -122,7 +123,7 @@ export function ChatPanel({
             inputRef={ctrl.inputRef}
             draft={ctrl.draft}
             attachments={ctrl.attachments}
-            pending={ctrl.sendMutation.isPending}
+            pending={isBusy}
             errorMessage={ctrl.sendError}
             onChange={ctrl.setDraft}
             onAddAttachments={(items) => ctrl.setAttachments((prev) => [...prev, ...items])}

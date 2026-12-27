@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql, hasRecipeSql } from '@/server/db/recipe-stock'
 import { posShifts, products, promos, suppliers, workspaces } from '@/server/db/schema'
 import type { BusinessType } from '@/shared/enums'
@@ -113,13 +114,7 @@ export async function loadChatStoreContext(
               hasRecipe: hasRecipeSql
             })
             .from(products)
-            .where(
-              and(
-                eq(products.workspaceId, workspaceId),
-                eq(products.isActive, true),
-                isNull(products.deletedAt)
-              )
-            )
+            .where(and(eq(products.workspaceId, workspaceId), activeProductFilter()))
             .orderBy(asc(products.name))
             .limit(PRODUCT_LOAD_LIMIT)
         : Promise.resolve([]),

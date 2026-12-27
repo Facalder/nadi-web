@@ -130,6 +130,7 @@ export type ChatAttachmentInput = z.infer<typeof chatAttachmentSchema>
 export const chatMessageInputSchema = z.object({
   message: z.string().trim().min(1, 'Tulis pesan terlebih dahulu.').max(1500),
   threadId: z.string().uuid().optional(),
+  clientMessageId: z.string().uuid().optional(),
   attachments: z.array(chatAttachmentSchema).max(3).optional()
 })
 

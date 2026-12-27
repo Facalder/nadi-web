@@ -34,8 +34,42 @@ export {
 }
 
 const CHAT_OUTPUT_TOKENS = 3000
+const CHAT_BATCH_OUTPUT_TOKENS = 4500
 const INVALID_ACTION_NOTE =
   'Saran belum bisa saya siapkan karena rinciannya belum lengkap. Coba sebutkan nama, jumlah, atau harganya.'
+
+function findMissingBatchItems(
+  action: Extract<ParsedChatAction, { kind: 'catalog_batch' }>
+): string[] {
+  const requested = action.requestedItems ?? []
+  if (requested.length === 0) return []
+  const produced = [
+    ...(action.addMenus ?? []).map((m) => m.name),
+    ...(action.addIngredients ?? []).map((i) => i.name),
+    ...(action.updates ?? []).map((u) => u.productName),
+    ...(action.archives ?? []).map((a) => a.productName),
+    ...(action.deletes ?? []).map((d) => d.productName)
+  ].map((s) => s.trim().toLowerCase())
+  return requested.filter((req) => {
+    const lower = req.trim().toLowerCase()
+    return !produced.some((p) => p === lower || p.includes(lower) || lower.includes(p))
+  })
+}
+
+function mergeCatalogBatches(
+  base: Extract<ParsedChatAction, { kind: 'catalog_batch' }>,
+  extra: Extract<ParsedChatAction, { kind: 'catalog_batch' }>
+): Extract<ParsedChatAction, { kind: 'catalog_batch' }> {
+  return {
+    kind: 'catalog_batch',
+    requestedItems: base.requestedItems,
+    addIngredients: [...(base.addIngredients ?? []), ...(extra.addIngredients ?? [])].slice(0, 30),
+    addMenus: [...(base.addMenus ?? []), ...(extra.addMenus ?? [])].slice(0, 10),
+    updates: [...(base.updates ?? []), ...(extra.updates ?? [])].slice(0, 30),
+    archives: [...(base.archives ?? []), ...(extra.archives ?? [])].slice(0, 30),
+    deletes: [...(base.deletes ?? []), ...(extra.deletes ?? [])].slice(0, 30)
+  }
+}
 
 type LlmFn = typeof generateLlmText
 
@@ -80,8 +114,31 @@ async function askAssistant(
     }
   }
   if (!best.parsed) return null
+  let finalParsed = best.parsed
+  if (finalParsed.action?.kind === 'catalog_batch' && Date.now() - startedAt < timeoutMs * 0.6) {
+    const missing = findMissingBatchItems(finalParsed.action)
+    if (missing.length > 0) {
+      const followupPrompt = `${request.prompt}\n\nItem berikut belum masuk ke catalog_batch: ${missing.join(', ')}. Kembalikan JSON catalog_batch HANYA untuk item yang belum masuk tersebut.`
+      try {
+        const extra = await callModel(
+          llmFn,
+          { ...request, prompt: followupPrompt },
+          envRecord,
+          Math.max(5_000, timeoutMs - (Date.now() - startedAt))
+        )
+        if (extra.parsed?.action?.kind === 'catalog_batch') {
+          finalParsed = {
+            ...finalParsed,
+            action: mergeCatalogBatches(finalParsed.action, extra.parsed.action)
+          }
+        }
+      } catch (error) {
+        getLogger().warn({ err: error }, 'Permintaan ulang item batch yang kurang gagal')
+      }
+    }
+  }
   return {
-    parsed: best.parsed,
+    parsed: finalParsed,
     modelId: best.output.modelId,
     usedWebSearch: Boolean(best.output.usedWebSearch)
   }
@@ -108,7 +165,8 @@ export async function resolveAssistantReply(
   bindings: RuntimeBindings,
   deps?: ChatServiceDeps,
   recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> = [],
-  attachments: readonly ChatAttachmentInput[] = []
+  attachments: readonly ChatAttachmentInput[] = [],
+  lastProposalSummary?: string | null
 ): Promise<{
   inScope: boolean
   reply: string
@@ -143,18 +201,22 @@ export async function resolveAssistantReply(
         webResults,
         parsedAttachments,
         recentConversation,
+        lastProposalSummary,
         cleanMessage
       })
       const images = parsedAttachments.images.map(({ dataUrl, mimeType }) => ({
         dataUrl,
         mimeType
       }))
+      const maxOutputTokens = isMenuCreationRequest(cleanMessage)
+        ? CHAT_BATCH_OUTPUT_TOKENS
+        : CHAT_OUTPUT_TOKENS
       const answer = await askAssistant(
         llmFn,
         {
           system: CHAT_SYSTEM_PROMPT,
           prompt,
-          maxOutputTokens: CHAT_OUTPUT_TOKENS,
+          maxOutputTokens,
           enableWebSearch: wantsWebSearch && webResults.length === 0,
           ...(images.length > 0 ? { images } : {})
         },

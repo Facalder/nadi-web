@@ -187,7 +187,9 @@ describe('Lampiran gambar dan CSV pada chat asisten', () => {
     )
 
     expect(capturedPrompt).toContain('pelanggan.csv')
-    expect(capturedPrompt).toContain('Dina Kartika')
+    expect(capturedPrompt).toContain('[DATA_PRIBADI_MASKED]')
+    expect(capturedPrompt).not.toContain('Dina Kartika')
+    expect(capturedPrompt).not.toContain('081299887766')
     expect(capturedImagesCount).toBe(1)
     expect(
       turn.assistantMessage.traces.some((step) => step.title === 'Membaca lampiran (2 berkas)')

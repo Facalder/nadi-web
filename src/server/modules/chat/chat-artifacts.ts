@@ -22,6 +22,7 @@ import {
   buildProductsCreateArtifact,
   buildRoleCreateArtifact
 } from './chat-module-artifacts'
+import { buildCatalogBatchArtifact } from './chat-catalog-batch'
 import { buildMenuCreateArtifact } from './chat-menu-artifacts'
 import {
   buildPriceChangeArtifact,
@@ -219,6 +220,9 @@ export function buildChatActionArtifacts(
   }
   if (action.kind === 'create_menu') {
     return buildMenuCreateArtifact(action, ctx, grounding)
+  }
+  if (action.kind === 'catalog_batch') {
+    return buildCatalogBatchArtifact(action, ctx)
   }
   if (action.kind === 'adjust_stock') {
     return buildStockAdjustArtifact(action, ctx)

@@ -183,8 +183,9 @@ export function ChatMessageList({
   const canApprove = hasPermission(permissions, 'ai:approve_critical')
   const canManageWorkflows = hasPermission(permissions, 'ai:approve_draft')
   const lastAssistantId = [...messages].reverse().find((item) => item.role === 'assistant')?.id
+  const hasServerProcessing = messages.some((item) => item.status === 'processing')
   const userSections = messages.filter((item) => item.role === 'user')
-  const scrollTrigger = `${messages.length}:${pendingUserText ?? ''}:${sending ? 1 : 0}`
+  const scrollTrigger = `${messages.length}:${pendingUserText ?? ''}:${sending ? 1 : 0}:${hasServerProcessing ? 1 : 0}`
 
   if (loading && messages.length === 0 && !pendingUserText) {
     return (
@@ -227,23 +228,33 @@ export function ChatMessageList({
                 <MarkerContent>Percakapan asisten toko</MarkerContent>
               </Marker>
             </MessageScrollerItem>
-            {messages.map((msg) => (
-              <ChatMessageRow
-                key={msg.id}
-                msg={msg}
-                canApprove={canApprove}
-                canManageWorkflows={canManageWorkflows}
-                sending={sending}
-                isLatestAssistant={msg.id === lastAssistantId}
-                suggestedWorkflow={
-                  suggestedWorkflow?.messageId === msg.id ? suggestedWorkflow.payload : null
-                }
-                onPickPrompt={onPickPrompt}
-                onWorkflowConfirmed={onWorkflowConfirmed}
-                onWorkflowDismiss={onWorkflowDismiss}
-              />
-            ))}
-            <PendingChatIndicators pendingUserText={pendingUserText} sending={sending} />
+            {messages.map((msg, idx) => {
+              const prevUser =
+                msg.role === 'assistant' && msg.status === 'failed'
+                  ? [...messages.slice(0, idx)].reverse().find((item) => item.role === 'user')
+                  : undefined
+              return (
+                <ChatMessageRow
+                  key={msg.id}
+                  msg={msg}
+                  canApprove={canApprove}
+                  canManageWorkflows={canManageWorkflows}
+                  sending={sending || hasServerProcessing}
+                  isLatestAssistant={msg.id === lastAssistantId}
+                  suggestedWorkflow={
+                    suggestedWorkflow?.messageId === msg.id ? suggestedWorkflow.payload : null
+                  }
+                  retryPrompt={prevUser?.content}
+                  onPickPrompt={onPickPrompt}
+                  onWorkflowConfirmed={onWorkflowConfirmed}
+                  onWorkflowDismiss={onWorkflowDismiss}
+                />
+              )
+            })}
+            <PendingChatIndicators
+              pendingUserText={hasServerProcessing ? null : pendingUserText}
+              sending={sending && !hasServerProcessing}
+            />
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton direction="end" size="default" className="gap-1.5 px-3">

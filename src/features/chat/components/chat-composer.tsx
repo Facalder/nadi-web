@@ -106,6 +106,16 @@ type ChatComposerProps = {
   onDismissError: () => void
 }
 
+function ImagePrivacyHint({ attachments }: { attachments: readonly ChatAttachmentDraft[] }) {
+  if (!attachments.some((att) => att.kind === 'image')) return null
+  return (
+    <p className="text-xs text-muted-foreground">
+      Foto dikirim apa adanya ke asisten tanpa penyamaran otomatis. Hindari menyertakan data pribadi
+      sensitif di dalam gambar.
+    </p>
+  )
+}
+
 export function ChatComposer({
   inputRef,
   draft,
@@ -159,6 +169,7 @@ export function ChatComposer({
         pending={pending}
         onRemove={onRemoveAttachment}
       />
+      <ImagePrivacyHint attachments={attachments} />
       <Input
         ref={fileRef}
         type="file"

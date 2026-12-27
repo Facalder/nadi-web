@@ -85,6 +85,20 @@ function readPersistedChat(storageKey: string): PersistedChatState {
   }
 }
 
+function resolveActiveThread(
+  isNewConversation: boolean,
+  selectedThreadId: string | null,
+  threads: ReadonlyArray<{ id: string }> | undefined,
+  isPending: boolean
+): string | null {
+  if (isNewConversation) return null
+  const valid =
+    selectedThreadId && (!threads || threads.some((t) => t.id === selectedThreadId) || isPending)
+      ? selectedThreadId
+      : null
+  return valid ?? threads?.[0]?.id ?? null
+}
+
 export function useChatPanelController(
   workspaceId: string | undefined,
   pinned: boolean | undefined,
@@ -102,17 +116,18 @@ export function useChatPanelController(
   const [suggestedWorkflow, setSuggestedWorkflow] = useState(initial.suggestedWorkflow)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const threadsQuery = useChatThreadsQuery(true)
-  const validSelectedThreadId =
-    selectedThreadId &&
-    (!threadsQuery.data || threadsQuery.data.some((t) => t.id === selectedThreadId))
-      ? selectedThreadId
-      : null
-  const activeThreadId = isNewConversation
-    ? null
-    : (validSelectedThreadId ?? threadsQuery.data?.[0]?.id ?? null)
-  const messagesQuery = useThreadMessagesQuery(activeThreadId)
   const sendMutation = useSendChatMessageMutation()
+  const activeThreadId = resolveActiveThread(
+    isNewConversation,
+    selectedThreadId,
+    threadsQuery.data,
+    sendMutation.isPending
+  )
+  const messagesQuery = useThreadMessagesQuery(activeThreadId)
+  const hasServerProcessing =
+    messagesQuery.data?.some((message) => message.status === 'processing') ?? false
 
+  const isBusy = sendMutation.isPending || hasServerProcessing
   useUnloadWarning(sendMutation.isPending)
   useEscapeClose(!pinned, onClose)
   useEffect(() => {
@@ -122,7 +137,7 @@ export function useChatPanelController(
     tab,
     selectedThreadId,
     isNewConversation,
-    draft: pendingUserText ?? draft,
+    draft,
     attachments,
     suggestedWorkflow
   })
@@ -139,24 +154,27 @@ export function useChatPanelController(
   async function handleSend(text: string, options?: { keepDraft: boolean }) {
     const clean =
       text.trim() || (attachments.length > 0 ? 'Tolong baca dan proses lampiran ini.' : '')
-    if (!clean || sendMutation.isPending) return
+    if (!clean || isBusy) return
     const currentAttachments = options?.keepDraft ? [] : attachments
+    const targetThreadId = activeThreadId ?? crypto.randomUUID()
     setSendError(null)
     if (!options?.keepDraft) {
       setDraft('')
       setAttachments([])
     }
     setTab('chat')
+    setIsNewConversation(false)
+    setSelectedThreadId(targetThreadId)
     setPendingUserText(formatPendingUserText(clean, currentAttachments))
     try {
       const result = await sendMutation.mutateAsync({
         message: clean,
-        ...(activeThreadId ? { threadId: activeThreadId } : {}),
+        threadId: targetThreadId,
+        clientMessageId: crypto.randomUUID(),
         ...(currentAttachments.length > 0
           ? { attachments: toAttachmentInputs(currentAttachments) }
           : {})
       })
-      setIsNewConversation(false)
       setSelectedThreadId(result.thread.id)
       setSuggestedWorkflow(
         result.suggestedWorkflow
@@ -164,14 +182,14 @@ export function useChatPanelController(
           : null
       )
     } catch (error) {
-      if (!options?.keepDraft) {
+      const op = normalizeOperationalError(error)
+      if (!options?.keepDraft && op.status !== undefined && op.status >= 400 && op.status < 500) {
         setDraft(text.trim())
         setAttachments(currentAttachments)
+      } else {
+        void messagesQuery.refetch()
       }
-      setSendError(
-        normalizeOperationalError(error).message ||
-          'Gagal menghubungi asisten. Periksa koneksi lalu coba lagi.'
-      )
+      setSendError(op.message || 'Gagal menghubungi asisten. Periksa koneksi lalu coba lagi.')
     } finally {
       setPendingUserText(null)
     }
@@ -193,6 +211,7 @@ export function useChatPanelController(
     threadsQuery,
     activeThreadId,
     messagesQuery,
+    hasServerProcessing,
     sendMutation,
     resetChatContext,
     handleSend

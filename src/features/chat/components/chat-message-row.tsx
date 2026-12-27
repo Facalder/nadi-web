@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowBendDownRightIcon, CheckCircleIcon, CheckIcon, CopyIcon } from '@phosphor-icons/react'
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -85,6 +86,68 @@ function FollowupSuggestions({
   )
 }
 
+function ChatMessageBody({
+  msg,
+  isUser,
+  sending,
+  retryPrompt,
+  onPickPrompt
+}: {
+  msg: ChatMessage
+  isUser: boolean
+  sending: boolean
+  retryPrompt?: string
+  onPickPrompt: (prompt: string) => void
+}) {
+  if (!isUser && msg.status === 'processing') {
+    return (
+      <Trace>
+        <TraceLine status="running">
+          <TraceTitle>Asisten sedang menyiapkan jawaban…</TraceTitle>
+        </TraceLine>
+      </Trace>
+    )
+  }
+  if (!isUser && msg.status === 'failed') {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {msg.content || 'Gagal menyiapkan jawaban. Coba kirim ulang.'}
+        </AlertDescription>
+        {retryPrompt && (
+          <AlertAction>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sending}
+              onClick={() => onPickPrompt(retryPrompt)}
+            >
+              Coba lagi
+            </Button>
+          </AlertAction>
+        )}
+      </Alert>
+    )
+  }
+  return (
+    <>
+      <Bubble variant={isUser ? 'default' : 'muted'} align={isUser ? 'end' : 'start'}>
+        <BubbleContent>
+          {isUser ? (
+            <span className="whitespace-pre-wrap">{msg.content}</span>
+          ) : (
+            <FluidMessageText text={msg.content} />
+          )}
+        </BubbleContent>
+      </Bubble>
+      <MessageFooter className="flex items-center gap-1">
+        <span>{formatDateTimeId(msg.createdAt)}</span>
+        {!isUser && <CopyReplyButton text={msg.content} />}
+      </MessageFooter>
+    </>
+  )
+}
+
 export function ChatMessageRow({
   msg,
   canApprove,
@@ -92,6 +155,7 @@ export function ChatMessageRow({
   sending,
   isLatestAssistant,
   suggestedWorkflow,
+  retryPrompt,
   onPickPrompt,
   onWorkflowConfirmed,
   onWorkflowDismiss
@@ -102,6 +166,7 @@ export function ChatMessageRow({
   sending: boolean
   isLatestAssistant: boolean
   suggestedWorkflow: CreateWorkflowPayload | null
+  retryPrompt?: string
   onPickPrompt: (prompt: string) => void
   onWorkflowConfirmed: () => void
   onWorkflowDismiss: () => void
@@ -150,19 +215,13 @@ export function ChatMessageRow({
                 </TraceCollapsible>
               </Trace>
             )}
-            <Bubble variant={isUser ? 'default' : 'muted'} align={isUser ? 'end' : 'start'}>
-              <BubbleContent>
-                {isUser ? (
-                  <span className="whitespace-pre-wrap">{msg.content}</span>
-                ) : (
-                  <FluidMessageText text={msg.content} />
-                )}
-              </BubbleContent>
-            </Bubble>
-            <MessageFooter className="flex items-center gap-1">
-              <span>{formatDateTimeId(msg.createdAt)}</span>
-              {!isUser && <CopyReplyButton text={msg.content} />}
-            </MessageFooter>
+            <ChatMessageBody
+              msg={msg}
+              isUser={isUser}
+              sending={sending}
+              retryPrompt={retryPrompt}
+              onPickPrompt={onPickPrompt}
+            />
           </MessageContent>
         </Message>
         {!isUser && msg.proposal && (
