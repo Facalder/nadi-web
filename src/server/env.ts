@@ -133,6 +133,7 @@ export const serverEnvSchema = z
 export type ServerEnv = z.infer<typeof serverEnvSchema>
 
 let cachedServerEnv: ServerEnv | null = null
+let bindingServerEnvCache = new WeakMap<object, ServerEnv>()
 
 export function validateServerEnv(raw: Record<string, unknown>): ServerEnv {
   return serverEnvSchema.parse(raw)
@@ -140,11 +141,18 @@ export function validateServerEnv(raw: Record<string, unknown>): ServerEnv {
 
 export function resetServerEnvCache(): void {
   cachedServerEnv = null
+  bindingServerEnvCache = new WeakMap<object, ServerEnv>()
 }
 
 export function getServerEnv(bindingOverrides?: Record<string, unknown>): ServerEnv {
   if (!bindingOverrides && cachedServerEnv) {
     return cachedServerEnv
+  }
+  if (bindingOverrides) {
+    const cached = bindingServerEnvCache.get(bindingOverrides)
+    if (cached) {
+      return cached
+    }
   }
   const merged: Record<string, unknown> = { ...process.env }
   if (bindingOverrides) {
@@ -157,7 +165,9 @@ export function getServerEnv(bindingOverrides?: Record<string, unknown>): Server
     }
   }
   const parsed = validateServerEnv(merged)
-  if (!bindingOverrides) {
+  if (bindingOverrides) {
+    bindingServerEnvCache.set(bindingOverrides, parsed)
+  } else {
     cachedServerEnv = parsed
   }
   return parsed

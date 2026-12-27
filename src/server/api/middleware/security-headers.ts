@@ -17,5 +17,6 @@ export function securityHeadersMiddleware(): MiddlewareHandler<AppEnv> {
       c.header(entry.key, entry.value)
     }
     c.header('Cache-Control', APP_CONSTANTS.NO_STORE_CACHE_CONTROL)
+    c.header('X-Robots-Tag', 'noindex, nofollow')
   }
 }

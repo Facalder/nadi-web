@@ -1,6 +1,5 @@
 import 'server-only'
 import { createElement, type ReactElement } from 'react'
-import { render } from 'react-email'
 import type { EmailMessage } from './resend'
 import {
   AccountBanStatusEmail,
@@ -60,6 +59,7 @@ export async function renderEmailMessage(params: {
   subject: string
   element: ReactElement
 }): Promise<EmailMessage> {
+  const { render } = await import('react-email')
   const [html, text] = await Promise.all([
     render(params.element),
     render(params.element, { plainText: true })

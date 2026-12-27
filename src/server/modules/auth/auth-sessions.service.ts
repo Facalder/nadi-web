@@ -14,17 +14,21 @@ import type { AccountDevice, AuthActor } from './auth.types'
 const ACTIVITY_WRITE_INTERVAL_MS = 60_000
 const ACTIVE_NOW_WINDOW_MS = 120_000
 
-export async function recordSessionActivity(
+export function recordSessionActivity(
   bindings: RuntimeBindings,
-  record: { id: string; lastActiveAt?: Date | string | null }
-): Promise<void> {
+  record: { id: string; lastActiveAt?: Date | string | null },
+  waitUntil?: (promise: Promise<unknown>) => void
+): void {
   const now = new Date()
   const lastMs = record.lastActiveAt ? new Date(record.lastActiveAt).getTime() : 0
   if (now.getTime() - lastMs < ACTIVITY_WRITE_INTERVAL_MS) return
-  try {
-    await touchSessionActivity(requireDb(bindings), record.id, now)
-  } catch (error) {
+  const task = touchSessionActivity(requireDb(bindings), record.id, now).catch((error) => {
     getLogger().warn({ err: error }, 'Gagal mencatat aktivitas sesi')
+  })
+  if (waitUntil) {
+    waitUntil(task)
+  } else {
+    void task
   }
 }
 

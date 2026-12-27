@@ -1,7 +1,7 @@
 import { IconContext } from '@phosphor-icons/react'
 import { useEffect, type ReactNode } from 'react'
 import { Toaster } from '@/components/ui/sonner'
-import '../src/app/css/globals.css'
+import './ladle.css'
 
 type LadleGlobalProviderProps = {
   children: ReactNode

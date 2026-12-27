@@ -13,7 +13,8 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "incremental": false,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/tsconfig.tsbuildinfo",
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "node"],
     "paths": {
       "@/*": ["./src/*"]

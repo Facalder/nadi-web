@@ -56,6 +56,7 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: publicEnv.NEXT_PUBLIC_QUERY_STALE_TIME_MS,
+        gcTime: 30 * 60 * 1000,
         retry: (failureCount, error) =>
           shouldRetryQuery(failureCount, error, publicEnv.NEXT_PUBLIC_QUERY_RETRY_COUNT),
         refetchOnWindowFocus: false

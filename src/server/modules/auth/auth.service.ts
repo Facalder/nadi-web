@@ -4,11 +4,8 @@ import { requireDb } from '@/server/api/module-helpers'
 import { createBetterAuth } from '@/server/auth/better-auth'
 import { isUserBanned, sendPasswordChangedNotice } from '@/server/auth/better-auth-hooks'
 import { hashPassword, verifyPassword } from '@/server/auth/password'
-import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
-import { getServerEnv } from '@/server/env'
-import { getLogger } from '@/server/logging/logger'
 import { USER_ROLES, type UserRole } from '@/shared/enums'
 import {
   parseExtraPermissionsJson,
@@ -110,75 +107,48 @@ export async function forwardBetterAuthJson(
 
 async function resolveWorkspaceAccess(params: {
   db: AppDatabase
-  bindings: RuntimeBindings
   userId: string
   workspaceId: string
 }): Promise<WorkspaceAccessContext | null> {
-  const env = getServerEnv(params.bindings)
-  const cache = getCacheStore(params.bindings.CACHE_KV, params.bindings)
-  const namespace = `rbac:${params.workspaceId}`
-  let cacheKey: string | null = null
-
-  try {
-    const version = await cache.getVersion(namespace)
-    cacheKey = `rbac:v${version}:${params.workspaceId}:${params.userId}`
-    const cached = await cache.get<WorkspaceAccessContext>(cacheKey)
-    if (cached) {
-      return cached
-    }
-  } catch (error) {
-    getLogger().warn({ err: error, workspaceId: params.workspaceId }, 'Gagal membaca cache RBAC')
-  }
-
   const row = await findActiveMembershipWithRole(params.db, params.userId, params.workspaceId)
   if (!row || !row.memberIsActive) {
     return null
   }
-
-  const access = toWorkspaceAccessContext(row)
-
-  if (cacheKey) {
-    try {
-      await cache.set(cacheKey, access, env.CACHE_DEFAULT_TTL_SECONDS)
-    } catch (error) {
-      getLogger().warn({ err: error, workspaceId: params.workspaceId }, 'Gagal menulis cache RBAC')
-    }
-  }
-
-  return access
+  return toWorkspaceAccessContext(row)
 }
 
 export async function resolveActorFromHeaders(
   headers: Headers,
-  bindings: RuntimeBindings
+  bindings: RuntimeBindings,
+  options?: {
+    waitUntil?: (promise: Promise<unknown>) => void
+    timings?: { sessionMs?: number; rbacMs?: number }
+  }
 ): Promise<AuthActor | null> {
   const auth = createBetterAuth({ bindings })
+  const sessionStart = Date.now()
   const sessionResult = await auth.api.getSession({ headers })
-  if (!sessionResult?.user || !sessionResult?.session) {
-    return null
-  }
+  if (options?.timings) options.timings.sessionMs = Date.now() - sessionStart
+  if (!sessionResult?.user || !sessionResult?.session) return null
 
   const sessionUser = sessionResult.user as unknown as BetterAuthSessionUser
   const sessionData = sessionResult.session as unknown as BetterAuthSessionRecord
-  if (sessionUser.deletedAt !== null && sessionUser.deletedAt !== undefined) {
-    return null
-  }
+  if (sessionUser.deletedAt !== null && sessionUser.deletedAt !== undefined) return null
   if (isUserBanned(sessionUser)) {
     throw new ForbiddenError('Akun sedang diblokir sementara', 'USER_BANNED')
   }
-
-  await recordSessionActivity(bindings, sessionData)
+  recordSessionActivity(bindings, sessionData, options?.waitUntil)
 
   const activeWorkspaceId = sessionData.activeWorkspaceId ?? null
-  const db = requireDb(bindings)
+  const rbacStart = Date.now()
   const workspace = activeWorkspaceId
     ? await resolveWorkspaceAccess({
-        db,
-        bindings,
+        db: requireDb(bindings),
         userId: sessionUser.id,
         workspaceId: activeWorkspaceId
       })
     : null
+  if (options?.timings) options.timings.rbacMs = Date.now() - rbacStart
 
   return {
     userId: sessionUser.id,

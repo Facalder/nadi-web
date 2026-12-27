@@ -12,13 +12,28 @@ export function getBindings(c: Context<AppEnv>): RuntimeBindings {
   return c.get('bindings') ?? c.env ?? {}
 }
 
+function createWaitUntil(c: Context<AppEnv>): (promise: Promise<unknown>) => void {
+  return (promise) => {
+    try {
+      c.executionCtx.waitUntil(promise)
+    } catch {
+      void promise
+    }
+  }
+}
+
 async function ensureAuthenticatedActor(
   c: Context<AppEnv>,
   allowMustChangePassword = false
 ): Promise<AuthActor> {
   let actor = c.get('actor')
   if (!actor) {
-    actor = await resolveActorFromHeaders(c.req.raw.headers, getBindings(c))
+    const timings = c.get('timings') ?? {}
+    c.set('timings', timings)
+    actor = await resolveActorFromHeaders(c.req.raw.headers, getBindings(c), {
+      waitUntil: createWaitUntil(c),
+      timings
+    })
     c.set('actor', actor)
   }
   if (!actor) {
@@ -102,6 +117,19 @@ export function requireWorkspacePermission(permission: Permission): MiddlewareHa
     const actor = await ensureAuthenticatedActor(c)
     const workspace = assertActiveWorkspace(actor)
     if (!hasPermission(workspace.effectivePermissions, permission)) {
+      throw new ForbiddenError('Kamu tidak memiliki izin untuk melakukan tindakan ini')
+    }
+    await next()
+  }
+}
+
+export function requireAnyWorkspacePermission(
+  permissions: readonly Permission[]
+): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const actor = await ensureAuthenticatedActor(c)
+    const workspace = assertActiveWorkspace(actor)
+    if (!permissions.some((perm) => hasPermission(workspace.effectivePermissions, perm))) {
       throw new ForbiddenError('Kamu tidak memiliki izin untuk melakukan tindakan ini')
     }
     await next()
