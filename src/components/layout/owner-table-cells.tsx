@@ -7,11 +7,12 @@ import type {
   OwnerTableFilterGroupSpec,
   OwnerTableServerPagination
 } from '@/components/layout/use-owner-table-state'
+import { TableSelectCheckbox, type useTableSelection } from '@/components/layout/table-batch-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { TableCell, TableRow } from '@/components/ui/table'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { cn } from 'cn'
 
 export type TableStatusTone = 'active' | 'info' | 'warn' | 'danger' | 'muted'
@@ -104,14 +105,20 @@ export function TableFilterPopoverBody({
 }
 
 export function ServerBatchControls({
-  serverPagination
+  serverPagination,
+  loadedCount
 }: {
   serverPagination: OwnerTableServerPagination
+  loadedCount?: number
 }) {
   if (!serverPagination.hasPrevious && !serverPagination.hasMore) return null
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs text-muted-foreground flex-row">
-      <span>Masih ada data lain di luar daftar yang tampil saat ini.</span>
+    <Card className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs text-muted-foreground">
+      <span>
+        {loadedCount !== undefined && serverPagination.hasMore
+          ? `${loadedCount} data dimuat, masih ada lagi. Urut dan filter berlaku pada data yang dimuat.`
+          : 'Masih ada data lain di luar daftar yang tampil saat ini.'}
+      </span>
       <div className="flex flex-wrap items-center gap-1.5">
         <Button
           type="button"
@@ -136,6 +143,42 @@ export function ServerBatchControls({
       </div>
     </Card>
   )
+}
+
+export function buildHeaderSelectionCtx(sel: ReturnType<typeof useTableSelection> | null) {
+  if (!sel) return null
+  return {
+    leadingCell: (
+      <TableHead resizable={false}>
+        <TableSelectCheckbox
+          checked={sel.allSelected}
+          indeterminate={sel.someSelected}
+          ariaLabel="Pilih semua baris di halaman ini"
+          onToggle={sel.toggleAll}
+        />
+      </TableHead>
+    )
+  }
+}
+
+export function buildRowSelectionCtx(
+  sel: ReturnType<typeof useTableSelection> | null,
+  rowId: string
+) {
+  if (!sel) return null
+  const selected = sel.isSelected(rowId)
+  return {
+    selected,
+    leadingCell: (
+      <TableCell data-row-click-ignore="">
+        <TableSelectCheckbox
+          checked={selected}
+          ariaLabel="Pilih baris ini"
+          onToggle={(shiftKey) => sel.toggleRow(rowId, shiftKey)}
+        />
+      </TableCell>
+    )
+  }
 }
 
 export function OwnerTableEmptyRow({

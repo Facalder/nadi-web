@@ -43,7 +43,12 @@ export function WorkspaceSelectField({
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
-      <Select disabled={disabled} value={value} onValueChange={(next) => next && onChange(next)}>
+      <Select
+        disabled={disabled}
+        items={options}
+        value={value}
+        onValueChange={(next) => next && onChange(next)}
+      >
         <SelectTrigger className="w-full" aria-label={label}>
           <SelectValue />
         </SelectTrigger>

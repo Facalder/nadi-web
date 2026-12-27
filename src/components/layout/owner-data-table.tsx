@@ -3,16 +3,14 @@
 import { useMemo, type ReactNode } from 'react'
 import { useChangedRowIds } from '@/components/layout/changed-rows'
 import {
+  buildHeaderSelectionCtx,
+  buildRowSelectionCtx,
   OwnerTableEmptyRow,
   ServerBatchControls,
   TableFilterPopoverBody
 } from '@/components/layout/owner-table-cells'
 import { DataErrorState, DataLoadingState, StaleDataNotice } from '@/components/layout/state-views'
-import {
-  TableBatchBar,
-  TableSelectCheckbox,
-  useTableSelection
-} from '@/components/layout/table-batch-bar'
+import { TableBatchBar, useTableSelection } from '@/components/layout/table-batch-bar'
 import {
   useOwnerTableState,
   type OwnerTableColumnDef,
@@ -24,8 +22,6 @@ import {
   RowFlashContext,
   Table,
   TableBody,
-  TableCell,
-  TableHead,
   TableHeader,
   TablePagination,
   TableRowSelectionContext,
@@ -58,6 +54,7 @@ type OwnerDataTableProps<T> = {
   hasActionsColumn?: boolean
   renderHeader: (visibleCols: Record<string, boolean>) => ReactNode
   renderRow: (row: T, visibleCols: Record<string, boolean>) => ReactNode
+  renderCompact?: (row: T) => ReactNode
   isLoading?: boolean
   isError?: boolean
   onRetry?: () => void
@@ -75,44 +72,12 @@ type OwnerDataTableProps<T> = {
   serverPagination?: OwnerTableServerPagination
 }
 
-function buildHeaderSelectionCtx(sel: OwnerTableSelection | null) {
-  if (!sel) return null
-  return {
-    leadingCell: (
-      <TableHead resizable={false} className="w-10">
-        <TableSelectCheckbox
-          checked={sel.allSelected}
-          indeterminate={sel.someSelected}
-          ariaLabel="Pilih semua baris di halaman ini"
-          onToggle={sel.toggleAll}
-        />
-      </TableHead>
-    )
-  }
-}
-
-function buildRowSelectionCtx(sel: OwnerTableSelection | null, rowId: string) {
-  if (!sel) return null
-  const selected = sel.isSelected(rowId)
-  return {
-    selected,
-    leadingCell: (
-      <TableCell className="w-10">
-        <TableSelectCheckbox
-          checked={selected}
-          ariaLabel="Pilih baris ini"
-          onToggle={(shiftKey) => sel.toggleRow(rowId, shiftKey)}
-        />
-      </TableCell>
-    )
-  }
-}
-
 type DataContentProps<T> = Pick<
   OwnerDataTableProps<T>,
   | 'onRetry'
   | 'renderHeader'
   | 'renderRow'
+  | 'renderCompact'
   | 'getRowId'
   | 'emptyAction'
   | 'selectionBar'
@@ -139,7 +104,16 @@ function OwnerDataContent<T>(props: DataContentProps<T>) {
   return (
     <>
       {props.isError && <StaleDataNotice onRetry={props.onRetry} />}
-      <div className="relative min-w-0">
+      {props.renderCompact && state.pageRows.length > 0 && (
+        <div className="flex flex-col gap-2 sm:hidden">
+          {state.pageRows.map((row) => (
+            <div key={getRowId(row)}>{props.renderCompact!(row)}</div>
+          ))}
+        </div>
+      )}
+      <div
+        className={props.renderCompact ? 'relative hidden min-w-0 sm:block' : 'relative min-w-0'}
+      >
         <Table>
           <TableHeader>
             <TableRowSelectionContext.Provider value={buildHeaderSelectionCtx(activeSelection)}>
@@ -191,7 +165,12 @@ function OwnerDataContent<T>(props: DataContentProps<T>) {
         onPageChange={state.handlePageChange}
         onPageSizeChange={state.handlePageSizeChange}
       />
-      {props.serverPagination && <ServerBatchControls serverPagination={props.serverPagination} />}
+      {props.serverPagination && (
+        <ServerBatchControls
+          serverPagination={props.serverPagination}
+          loadedCount={state.filtered.length}
+        />
+      )}
     </>
   )
 }
@@ -275,6 +254,7 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         colSpan={colSpan}
         renderHeader={props.renderHeader}
         renderRow={props.renderRow}
+        renderCompact={props.renderCompact}
         getRowId={props.getRowId}
         emptyTitle={props.emptyTitle ?? 'Belum ada data'}
         emptyDescription={props.emptyDescription ?? 'Data akan muncul di sini setelah ditambahkan.'}

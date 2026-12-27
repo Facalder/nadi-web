@@ -125,3 +125,22 @@ describe('unified dashboard routes', () => {
     expect(roleFormSchema.safeParse({ ...base, slug: '' }).success).toBe(true)
   })
 })
+
+describe('dashboard chart filters in the URL', () => {
+  it('keeps valid chart filters in order and drops the rest', () => {
+    const clean = (subpath: string, query: string) =>
+      sanitizeDashboardSubpathQuery(subpath, new URLSearchParams(query)).toString()
+
+    const overview = 'menu=prod_1&rentang=90&kategori=Kopi+%26+Teh'
+    expect(clean('', overview)).toBe(overview)
+    expect(clean('', 'dari=2026-12-01&sampai=2026-12-07')).toBe('dari=2026-12-01&sampai=2026-12-07')
+    expect(clean('', 'rentang=12&dari=kemarin&menu=a%27+OR+1%3D1&evil=1&periode=7d')).toBe('')
+
+    const finance = 'periode=7d&bayar=qris'
+    expect(clean('/keuangan', finance)).toBe(finance)
+    expect(clean('/keuangan', 'kategori=gaji&periode=abad&bayar=emas&menu=prod_1')).toBe(
+      'kategori=gaji'
+    )
+    expect(clean('/keuangan/shift', 'periode=7d')).toBe('')
+  })
+})

@@ -1,6 +1,7 @@
 'use client'
 
 import Link, { useLinkStatus } from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import {
   canAccessPermissions,
@@ -21,6 +22,7 @@ import {
   useSidebar
 } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
+import { prefetchRouteData } from '@/lib/route-prefetch'
 import { formatBadgeCount } from '@/shared/format'
 import type { Permission } from '@/shared/permissions'
 
@@ -52,6 +54,19 @@ function SidebarNavGroup({
   pendingApprovalsCount
 }: SidebarNavProps & { group: DashboardNavGroup }) {
   const { setOpenMobile } = useSidebar()
+  const queryClient = useQueryClient()
+  const hoverTimerRef = useRef<number | null>(null)
+  const triggerPrefetch = (href: string) => prefetchRouteData(queryClient, href, permissions)
+  const schedulePrefetch = (href: string) => {
+    if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current)
+    hoverTimerRef.current = window.setTimeout(() => triggerPrefetch(href), 80)
+  }
+  const cancelPrefetch = () => {
+    if (hoverTimerRef.current === null) return
+    window.clearTimeout(hoverTimerRef.current)
+    hoverTimerRef.current = null
+  }
+  useEffect(() => cancelPrefetch, [])
   const items = group.items
     .filter(
       (item) =>
@@ -81,7 +96,12 @@ function SidebarNavGroup({
                   render={
                     <Link
                       href={resolvedHref}
+                      prefetch
                       aria-current={active ? 'page' : undefined}
+                      onMouseEnter={() => schedulePrefetch(resolvedHref)}
+                      onMouseLeave={cancelPrefetch}
+                      onFocus={() => triggerPrefetch(resolvedHref)}
+                      onTouchStart={() => triggerPrefetch(resolvedHref)}
                       onClick={() => setOpenMobile(false)}
                     />
                   }

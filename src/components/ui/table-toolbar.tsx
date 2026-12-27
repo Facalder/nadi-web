@@ -229,7 +229,7 @@ function TableToolbar({
           onChange={(event) => onSearchChange(event.target.value)}
           className={cn(
             'h-9 rounded-lg border-border pl-9 [&::-webkit-search-cancel-button]:hidden',
-            searchValue.length > 0 ? 'pr-8' : 'pr-3'
+            searchValue.length > 0 ? 'pr-10' : 'pr-3'
           )}
         />
         {searchValue.length > 0 && (
@@ -239,7 +239,7 @@ function TableToolbar({
             size="icon-sm"
             aria-label="Hapus kata kunci pencarian"
             onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:ring-inset"
           >
             <XIcon aria-hidden="true" />
           </Button>

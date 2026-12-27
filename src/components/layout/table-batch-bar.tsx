@@ -91,7 +91,7 @@ export function TableSelectCheckbox({
 }) {
   return (
     <div
-      className="-m-2 inline-flex size-9 items-center justify-center"
+      className="inline-flex size-9 items-center justify-center align-middle"
       onClick={(event) => {
         if (event.shiftKey) {
           event.preventDefault()

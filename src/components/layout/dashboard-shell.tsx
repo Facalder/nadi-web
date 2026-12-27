@@ -1,10 +1,11 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { DashboardHeader } from '@/components/layout/dashboard-header'
 import { DashboardRouteProvider } from '@/components/layout/dashboard-route-context'
 import { DashboardSidebarNav } from '@/components/layout/dashboard-sidebar-nav'
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 import { OfflineBanner } from '@/components/layout/offline-banner'
 import { OperationalShell } from '@/components/layout/operational-shell'
 import { QuickActionProvider } from '@/components/layout/quick-action-context'
@@ -23,11 +24,14 @@ import { Sidebar, SidebarInset, SidebarProvider, SidebarRail } from '@/component
 import { useAuthMeQuery, type AuthMeDto } from '@/features/auth'
 import { ChatPanel, ChatSheet } from '@/features/chat'
 import { KitchenOrderAlertBanner } from '@/features/kitchen'
+import { useAppPulse } from '@/hooks/use-app-pulse'
 import type { Permission } from '@/shared/permissions'
+import { computePermissionsFingerprint } from '@/shared/pulse-schemas'
 import { isOperationalSubpath, parseDashboardPath, resolveWorkspaceRoleSlug } from '@/shared/routes'
 
 function DashboardDockedPanel({
   mainContent,
+  isDockedOpen,
   userName,
   permissions,
   workspaceId,
@@ -37,6 +41,7 @@ function DashboardDockedPanel({
   onClose
 }: {
   mainContent: ReactNode
+  isDockedOpen: boolean
   userName: string
   permissions: readonly Permission[]
   workspaceId: string | undefined
@@ -47,29 +52,33 @@ function DashboardDockedPanel({
 }) {
   return (
     <ResizablePanelGroup orientation="horizontal" className="h-svh min-w-0 flex-1">
-      <ResizablePanel id="dashboard-main" defaultSize="70%" minSize="52%">
+      <ResizablePanel id="dashboard-main" defaultSize={isDockedOpen ? '70%' : '100%'} minSize="52%">
         {mainContent}
       </ResizablePanel>
-      <ResizableHandle withHandle />
-      <ResizablePanel id="dashboard-assistant" defaultSize="30%" minSize="24%" maxSize="44%">
-        <div
-          className={
-            closing
-              ? 'chat-panel-exit h-svh min-w-0 overflow-hidden'
-              : 'chat-panel-enter h-svh min-w-0 overflow-hidden'
-          }
-        >
-          <ChatPanel
-            key={workspaceId}
-            workspaceId={workspaceId}
-            userName={userName}
-            permissions={permissions}
-            pinned={pinned}
-            onTogglePin={onTogglePin}
-            onClose={onClose}
-          />
-        </div>
-      </ResizablePanel>
+      {isDockedOpen && (
+        <>
+          <ResizableHandle withHandle />
+          <ResizablePanel id="dashboard-assistant" defaultSize="30%" minSize="24%" maxSize="44%">
+            <div
+              className={
+                closing
+                  ? 'chat-panel-exit h-svh min-w-0 overflow-hidden'
+                  : 'chat-panel-enter h-svh min-w-0 overflow-hidden'
+              }
+            >
+              <ChatPanel
+                key={workspaceId}
+                workspaceId={workspaceId}
+                userName={userName}
+                permissions={permissions}
+                pinned={pinned}
+                onTogglePin={onTogglePin}
+                onClose={onClose}
+              />
+            </div>
+          </ResizablePanel>
+        </>
+      )}
     </ResizablePanelGroup>
   )
 }
@@ -124,6 +133,36 @@ function DashboardOverlays({
   )
 }
 
+function buildAuthSnapshot(me: AuthMeDto | undefined) {
+  if (!me) return null
+  const activeWorkspace = me.activeWorkspace ?? null
+  return {
+    userId: me.user.id,
+    workspaceId: activeWorkspace?.workspaceId ?? null,
+    workspaceStatus: activeWorkspace?.workspaceStatus ?? null,
+    roleId: activeWorkspace?.roleId ?? null,
+    permissionsFingerprint: activeWorkspace
+      ? computePermissionsFingerprint(activeWorkspace.effectivePermissions)
+      : '0:811c9dc5'
+  }
+}
+
+function useDashboardPulse(me: AuthMeDto | undefined, pathname: string) {
+  const permissions = useMemo(
+    () => me?.activeWorkspace?.effectivePermissions ?? [],
+    [me?.activeWorkspace?.effectivePermissions]
+  )
+  const authSnapshot = useMemo(() => buildAuthSnapshot(me), [me])
+  useAppPulse({
+    enabled: Boolean(me),
+    workspaceId: me?.activeWorkspace?.workspaceId,
+    pathname,
+    permissions,
+    authSnapshot
+  })
+  return permissions
+}
+
 export function DashboardShell({
   defaultOpen = true,
   children
@@ -135,7 +174,7 @@ export function DashboardShell({
   const me = useAuthMeQuery(true).data
   const activeWorkspace = me?.activeWorkspace ?? null
   const roleSlug = resolveWorkspaceRoleSlug(activeWorkspace)
-  const permissions = activeWorkspace?.effectivePermissions ?? []
+  const permissions = useDashboardPulse(me, pathname)
   const { subpath } = parseDashboardPath(pathname)
   const isOperational = isOperationalSubpath(subpath)
   const status = useHeaderStatus(
@@ -165,11 +204,7 @@ export function DashboardShell({
 
   const isDockedOpen = dock.chatOpen && isWideDesktop && dock.chatPinned && Boolean(activeWorkspace)
   const mainContent = (
-    <SidebarInset
-      className={
-        isDockedOpen ? 'h-svh min-w-0 overflow-y-auto overflow-x-clip' : 'min-w-0 overflow-x-clip'
-      }
-    >
+    <SidebarInset className="h-svh min-w-0 overflow-y-auto overflow-x-clip">
       <DashboardHeader
         pathname={pathname}
         status={status}
@@ -182,7 +217,15 @@ export function DashboardShell({
         permissions={permissions}
         isOnKitchenPage={false}
       />
-      <div className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+      <div className="w-full min-w-0 flex-1 px-4 pt-6 pb-20 sm:px-6 md:pb-6 lg:px-8">
+        {children}
+      </div>
+      <MobileBottomNav
+        pathname={pathname}
+        roleSlug={roleSlug}
+        permissions={permissions}
+        pendingApprovalsCount={status.pendingApprovalsCount}
+      />
     </SidebarInset>
   )
 
@@ -212,20 +255,17 @@ export function DashboardShell({
             )}
             <SidebarRail />
           </Sidebar>
-          {isDockedOpen ? (
-            <DashboardDockedPanel
-              mainContent={mainContent}
-              userName={me?.user.name ?? 'Pemilik'}
-              permissions={permissions}
-              workspaceId={activeWorkspace?.workspaceId}
-              pinned={dock.chatPinned}
-              closing={dock.chatClosing}
-              onTogglePin={dock.togglePin}
-              onClose={dock.closeDocked}
-            />
-          ) : (
-            mainContent
-          )}
+          <DashboardDockedPanel
+            mainContent={mainContent}
+            isDockedOpen={isDockedOpen}
+            userName={me?.user.name ?? 'Pemilik'}
+            permissions={permissions}
+            workspaceId={activeWorkspace?.workspaceId}
+            pinned={dock.chatPinned}
+            closing={dock.chatClosing}
+            onTogglePin={dock.togglePin}
+            onClose={dock.closeDocked}
+          />
           <DashboardOverlays
             me={me}
             roleSlug={roleSlug}

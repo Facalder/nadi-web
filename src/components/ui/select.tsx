@@ -5,12 +5,25 @@ import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { cn } from 'cn'
 import { CaretDownIcon, CheckIcon, CaretUpIcon } from '@phosphor-icons/react'
 
+const SELECT_ITEM_TAG = 'SelectItem'
+
+function isSelectItemElement(
+  node: React.ReactNode
+): node is React.ReactElement<{ value?: unknown; children?: React.ReactNode }> {
+  if (!React.isValidElement<{ value?: unknown; children?: React.ReactNode }>(node)) return false
+  return (
+    node.type === SelectItem ||
+    (typeof node.type === 'function' &&
+      (node.type as { displayName?: string }).displayName === SELECT_ITEM_TAG)
+  )
+}
+
 function collectSelectItems(nodes: React.ReactNode, map: Record<string, React.ReactNode>): void {
   React.Children.forEach(nodes, (node) => {
     if (!React.isValidElement(node)) return
     const props = node.props as { value?: unknown; children?: React.ReactNode }
     if (
-      node.type === SelectItem &&
+      isSelectItemElement(node) &&
       typeof props.value === 'string' &&
       props.children !== undefined
     ) {
@@ -26,7 +39,7 @@ function collectSelectItems(nodes: React.ReactNode, map: Record<string, React.Re
 function hasSelectItem(nodes: React.ReactNode): boolean {
   return React.Children.toArray(nodes).some((node) => {
     if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return false
-    return node.type === SelectItem || hasSelectItem(node.props.children)
+    return isSelectItemElement(node) || hasSelectItem(node.props.children)
   })
 }
 
@@ -97,7 +110,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-[var(--control-bg)] px-3 py-2 text-sm whitespace-nowrap inset-shadow-btn-surface transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=lg]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:hover:border-white/25 dark:hover:bg-white/[0.07] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-[var(--control-bg)] bg-clip-padding px-3 py-2 text-sm whitespace-nowrap inset-shadow-btn-surface transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=lg]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:hover:border-white/25 dark:hover:bg-white/[0.07] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -200,6 +213,8 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     </SelectPrimitive.Item>
   )
 }
+
+SelectItem.displayName = SELECT_ITEM_TAG
 
 function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
   return (

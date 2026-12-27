@@ -13,12 +13,13 @@ const TableRowSelectionContext = React.createContext<{
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <div
+      tabIndex={0}
       data-slot="table-container"
-      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface"
+      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <table
         data-slot="table"
-        className={cn('w-full caption-bottom text-sm', className)}
+        className={cn('w-full border-separate border-spacing-0 caption-bottom text-sm', className)}
         {...props}
       />
     </div>
@@ -29,7 +30,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot="table-header"
-      className={cn('[&_tr]:border-b [&_tr]:border-border', className)}
+      className={cn('bg-[var(--surface-footer)] [&_th]:border-b [&_th]:border-border', className)}
       {...props}
     />
   )
@@ -50,7 +51,7 @@ function TableBody({
       data-refreshing={isRefreshing ? 'true' : undefined}
       data-animate={animateRows ? 'true' : undefined}
       className={cn(
-        'transition-opacity duration-220 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 data-[refreshing=true]:delay-300 [&_tr:last-child]:border-0',
+        'transition-opacity duration-220 ease-[var(--ease-fluid)] data-[refreshing=true]:opacity-55 data-[refreshing=true]:delay-300 [&_td]:border-b [&_td]:border-border [&_tr:last-child_td]:border-b-0',
         className
       )}
       {...props}
@@ -63,7 +64,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        'border-t border-border bg-[var(--surface-footer)] font-medium inset-shadow-ui-surface [&>tr]:last:border-b-0',
+        'bg-[var(--surface-footer)] font-medium inset-shadow-ui-surface [&_td]:border-t [&_td]:border-border [&_th]:border-t [&_th]:border-border',
         className
       )}
       {...props}
@@ -71,16 +72,59 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   )
 }
 
-function TableRow({ className, children, ...props }: React.ComponentProps<'tr'>) {
+const ROW_CLICK_IGNORE_SELECTOR =
+  'button, a, input, select, textarea, label, summary, [role="checkbox"], [role="button"], [role="menuitem"], [role="switch"], [role="link"], [data-slot="table-row-actions"], [data-slot="checkbox"], [data-row-click-ignore]'
+
+function isRowClickIgnored(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  if (target.closest(ROW_CLICK_IGNORE_SELECTOR)) return true
+  const selection = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : ''
+  return Boolean(selection)
+}
+
+function TableRow({
+  className,
+  children,
+  onRowClick,
+  onClick,
+  onKeyDown,
+  tabIndex,
+  ...props
+}: React.ComponentProps<'tr'> & {
+  onRowClick?: () => void
+}) {
   const flash = React.useContext(RowFlashContext)
   const rowSelection = React.useContext(TableRowSelectionContext)
+  const isClickable = Boolean(onRowClick)
+
+  function handleClick(event: React.MouseEvent<HTMLTableRowElement>) {
+    onClick?.(event)
+    if (event.defaultPrevented || !onRowClick) return
+    if (isRowClickIgnored(event.target)) return
+    onRowClick()
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTableRowElement>) {
+    onKeyDown?.(event)
+    if (event.defaultPrevented || !onRowClick) return
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onRowClick()
+    }
+  }
+
   return (
     <tr
       data-flash={flash ? 'true' : undefined}
       data-selected={rowSelection?.selected ? 'true' : undefined}
+      data-clickable={isClickable ? 'true' : undefined}
       data-slot="table-row"
+      tabIndex={tabIndex ?? (isClickable ? 0 : undefined)}
+      onClick={onClick || onRowClick ? handleClick : undefined}
+      onKeyDown={onKeyDown || onRowClick ? handleKeyDown : undefined}
       className={cn(
-        'border-b border-border transition-colors duration-150 hover:bg-black/[0.02] has-aria-expanded:bg-black/[0.03] data-[selected=true]:bg-primary/[0.05] dark:hover:bg-white/[0.035] dark:has-aria-expanded:bg-white/[0.05]',
+        'transition-colors duration-150 data-[clickable=true]:cursor-pointer data-[clickable=true]:focus-visible:outline-2 data-[clickable=true]:focus-visible:-outline-offset-2 data-[clickable=true]:focus-visible:outline-ring data-[selected=true]:bg-primary/[0.05]',
         className
       )}
       {...props}
@@ -93,8 +137,9 @@ function TableRow({ className, children, ...props }: React.ComponentProps<'tr'>)
 
 function TableHead({
   className,
-  resizable = true,
+  resizable = false,
   minWidth = 80,
+  scope = 'col',
   children,
   ...props
 }: React.ComponentProps<'th'> & {
@@ -140,9 +185,10 @@ function TableHead({
   return (
     <th
       ref={thRef}
+      scope={scope}
       data-slot="table-head"
       className={cn(
-        'group/th relative h-10 px-3.5 text-left align-middle text-sm font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
+        'group/th relative h-10 px-3.5 text-left align-middle text-[0.8125rem] font-medium tracking-[0.01em] whitespace-nowrap text-muted-foreground select-none [&:has([role=checkbox])]:w-11 [&:has([role=checkbox])]:px-0 [&:has([role=checkbox])]:text-center',
         className
       )}
       {...props}
@@ -158,11 +204,11 @@ function TableHead({
           onPointerUp={handleResizeEnd}
           onPointerCancel={handleResizeEnd}
           onDoubleClick={handleResizeReset}
-          className="group/handle absolute top-1.5 right-0 bottom-1.5 flex w-2.5 cursor-col-resize touch-none items-center justify-center select-none group-last/th:hidden"
+          className="group/handle absolute top-1.5 -right-1.5 bottom-1.5 z-10 flex w-3 cursor-col-resize touch-none items-center justify-center select-none group-last/th:hidden"
         >
           <span
             aria-hidden="true"
-            className="h-4 w-px rounded-full bg-border transition-[background-color,width,height] duration-150 group-hover/th:bg-foreground/30 group-hover/handle:h-5 group-hover/handle:w-0.5 group-hover/handle:bg-primary group-data-[resizing=true]/handle:h-6 group-data-[resizing=true]/handle:w-0.5 group-data-[resizing=true]/handle:bg-primary"
+            className="h-4 w-px rounded-full bg-border opacity-0 transition-[opacity,background-color,width,height] duration-150 group-hover/th:bg-foreground/30 group-hover/th:opacity-100 group-hover/handle:h-5 group-hover/handle:w-0.5 group-hover/handle:bg-primary group-hover/handle:opacity-100 group-data-[resizing=true]/handle:h-6 group-data-[resizing=true]/handle:w-0.5 group-data-[resizing=true]/handle:bg-primary group-data-[resizing=true]/handle:opacity-100"
           />
         </span>
       )}
@@ -175,7 +221,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     <td
       data-slot="table-cell"
       className={cn(
-        'px-3.5 py-2.5 align-middle text-sm whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'px-3.5 py-2.5 align-middle text-sm whitespace-nowrap text-foreground [&:has([role=checkbox])]:w-11 [&:has([role=checkbox])]:px-0 [&:has([role=checkbox])]:text-center',
         className
       )}
       {...props}
