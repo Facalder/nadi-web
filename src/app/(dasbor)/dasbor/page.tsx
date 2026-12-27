@@ -4,12 +4,12 @@ import { DashboardEntryRedirect } from '@/components/layout/role-route-guard'
 import { LoadingGate } from '@/features/auth'
 
 export const metadata: Metadata = {
-  title: 'Dashboard | Nadi Web'
+  title: 'Dasbor'
 }
 
 export default function DashboardIndexPage() {
   return (
-    <Suspense fallback={<LoadingGate label="Membuka dashboard…" />}>
+    <Suspense fallback={<LoadingGate label="Membuka dasbor…" />}>
       <DashboardEntryRedirect />
     </Suspense>
   )

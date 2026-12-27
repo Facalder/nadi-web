@@ -2,10 +2,21 @@ import type { Metadata } from 'next'
 import { LoginForm } from '@/features/auth/components/login-form'
 import { resolveSafeNextPath } from '@/shared/auth-schemas'
 import { ROUTES } from '@/shared/routes'
+import { buildPageSocialMetadata, SITE_METADATA } from '@/shared/site-metadata'
 import { sanitizeEmailParam } from '@/shared/url-hygiene'
 
+const LOGIN_DESCRIPTION =
+  'Masuk ke akun Nadi Web untuk mengelola kasir, stok menu, dan laporan harian tokomu.'
+
 export const metadata: Metadata = {
-  title: 'Masuk | Nadi Web'
+  title: 'Masuk',
+  description: LOGIN_DESCRIPTION,
+  alternates: { canonical: ROUTES.LOGIN },
+  ...buildPageSocialMetadata({
+    title: `Masuk | ${SITE_METADATA.name}`,
+    description: LOGIN_DESCRIPTION,
+    url: ROUTES.LOGIN
+  })
 }
 
 export default async function LoginPage({

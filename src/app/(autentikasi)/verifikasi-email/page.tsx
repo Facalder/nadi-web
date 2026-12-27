@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import { VerifyEmailForm } from '@/features/auth/components/verify-email-form'
+import { NO_INDEX_ROBOTS } from '@/shared/site-metadata'
 import { sanitizeEmailParam } from '@/shared/url-hygiene'
 
 export const metadata: Metadata = {
-  title: 'Verifikasi Email | Nadi Web'
+  title: 'Verifikasi Email',
+  robots: NO_INDEX_ROBOTS
 }
 
 export default async function VerifyEmailPage({

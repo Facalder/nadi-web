@@ -15,12 +15,46 @@ import {
   SheetTrigger
 } from '@/components/ui/sheet'
 import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
+import { SITE_METADATA } from '@/shared/site-metadata'
 import { cn } from 'cn'
 
 const NAV_LINKS = [
   { href: ROUTES.DASHBOARD, label: 'Ringkasan' },
   { href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.POS), label: 'Kasir' }
 ] as const
+
+function MarketingFooter() {
+  return (
+    <footer
+      data-slot="app-footer"
+      className="border-t border-border bg-[var(--surface-footer)] inset-shadow-ui-surface"
+    >
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-1">
+          <NadiLogo size="sm" tone="muted" className="self-start" />
+          <span>{SITE_METADATA.footerSummary}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <Link
+            href={ROUTES.PRIVACY}
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Kebijakan Privasi
+          </Link>
+          <Link
+            href={ROUTES.TERMS}
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Syarat & Ketentuan
+          </Link>
+          <span>
+            © {SITE_METADATA.copyrightYear} {SITE_METADATA.name}
+          </span>
+        </div>
+      </div>
+    </footer>
+  )
+}
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -121,15 +155,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer
-        data-slot="app-footer"
-        className="border-t border-border bg-[var(--surface-footer)] inset-shadow-ui-surface"
-      >
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <NadiLogo size="sm" tone="muted" className="self-start sm:self-auto" />
-          <span>Fondasi operasional toko, katalog, dan kasir.</span>
-        </div>
-      </footer>
+      <MarketingFooter />
     </div>
   )
 }

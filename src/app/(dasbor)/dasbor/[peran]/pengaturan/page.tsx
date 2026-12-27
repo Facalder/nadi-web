@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { DataLoadingState } from '@/components/layout/state-views'
 import { SettingsShellView } from '@/features/settings/components/settings-shell-view'
 
-export const metadata: Metadata = { title: 'Pengaturan | Nadi Web' }
+export const metadata: Metadata = { title: 'Pengaturan' }
 
 export default function SettingsPage() {
   return (

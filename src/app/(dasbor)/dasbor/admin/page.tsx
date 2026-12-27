@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { AdminView } from '@/features/admin/components/admin-view'
 
 export const metadata: Metadata = {
-  title: 'Panel Platform | Nadi Web'
+  title: 'Panel Platform'
 }
 
 export default function AdminPage() {

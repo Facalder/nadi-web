@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { NadiLogo } from '@/components/layout/nadi-logo'
 import { ROUTES } from '@/shared/routes'
+import { SITE_METADATA } from '@/shared/site-metadata'
 
 type AuthShellProps = {
   children: ReactNode
@@ -51,9 +52,24 @@ export function AuthShell({ children }: AuthShellProps) {
       >
         <div className="mx-auto flex max-w-lg flex-col items-center gap-1.5 text-[13px] text-muted-foreground">
           <NadiLogo size="sm" tone="muted" />
-          <p className="text-balance">
-            Satu akun untuk Kasir, Katalog, Inventaris, dan Prakiraan · © 2026 Nadi Web
-          </p>
+          <p className="text-balance">{SITE_METADATA.footerSummary}</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link
+              href={ROUTES.PRIVACY}
+              className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Kebijakan Privasi
+            </Link>
+            <Link
+              href={ROUTES.TERMS}
+              className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Syarat & Ketentuan
+            </Link>
+            <span>
+              © {SITE_METADATA.copyrightYear} {SITE_METADATA.name}
+            </span>
+          </div>
         </div>
       </footer>
     </div>

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import { ResetPasswordForm } from '@/features/auth/components/reset-password-form'
+import { NO_INDEX_ROBOTS } from '@/shared/site-metadata'
 import { sanitizeTokenParam } from '@/shared/url-hygiene'
 
 export const metadata: Metadata = {
-  title: 'Atur Ulang Kata Sandi | Nadi Web'
+  title: 'Atur Ulang Kata Sandi',
+  robots: NO_INDEX_ROBOTS
 }
 
 export default async function ResetPasswordPage({

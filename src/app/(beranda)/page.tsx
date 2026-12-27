@@ -1,8 +1,69 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
+import { JsonLd } from '@/components/layout/json-ld'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
+import {
+  buildAbsoluteSiteUrl,
+  buildPageSocialMetadata,
+  getSiteOrigin,
+  SITE_METADATA
+} from '@/shared/site-metadata'
 import { cn } from 'cn'
+
+export const metadata: Metadata = {
+  title: {
+    absolute: SITE_METADATA.homeTitle
+  },
+  description: SITE_METADATA.description,
+  alternates: {
+    canonical: ROUTES.HOME
+  },
+  ...buildPageSocialMetadata({
+    title: SITE_METADATA.homeTitle,
+    description: SITE_METADATA.description,
+    url: ROUTES.HOME
+  })
+}
+
+function buildHomeJsonLd(): Record<string, unknown> {
+  const origin = getSiteOrigin()
+  const logoUrl = buildAbsoluteSiteUrl(SITE_METADATA.logoPath)
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${origin}/#organization`,
+        name: SITE_METADATA.name,
+        url: origin,
+        logo: logoUrl
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        name: SITE_METADATA.name,
+        url: origin,
+        inLanguage: SITE_METADATA.language,
+        description: SITE_METADATA.description,
+        publisher: { '@id': `${origin}/#organization` }
+      },
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${origin}/#software`,
+        name: SITE_METADATA.name,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        inLanguage: SITE_METADATA.language,
+        url: origin,
+        description: SITE_METADATA.description,
+        publisher: { '@id': `${origin}/#organization` }
+      }
+    ]
+  }
+}
 
 const CAPABILITY_CARDS = [
   {
@@ -32,6 +93,7 @@ const CAPABILITY_CARDS = [
 export default function MarketingHomePage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <JsonLd data={buildHomeJsonLd()} />
       <section className="flex flex-col items-start gap-5">
         <h1 className="type-display max-w-3xl text-foreground">
           Operasional kasir, stok, dan rekap harian dalam satu tempat.
