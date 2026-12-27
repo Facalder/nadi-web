@@ -54,6 +54,48 @@ export function BatchToggleField({
   )
 }
 
+export function BatchCategoryToggle({
+  checked,
+  onCheckedChange,
+  value,
+  onChange,
+  error,
+  options,
+  ariaLabel,
+  placeholder
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  value: string
+  onChange: (next: string) => void
+  error?: string
+  options: ReadonlyArray<{ value: string; label: string }>
+  ariaLabel: string
+  placeholder: string
+}) {
+  return (
+    <BatchToggleField checked={checked} label="Ubah kategori" onCheckedChange={onCheckedChange}>
+      {options.length > 0 ? (
+        <BatchSelectField
+          ariaLabel={ariaLabel}
+          value={value}
+          options={options}
+          onChange={onChange}
+        />
+      ) : (
+        <Input
+          name="batchCategory"
+          autoComplete="off"
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      {error && <FieldError>{error}</FieldError>}
+    </BatchToggleField>
+  )
+}
+
 export function BatchSelectField({
   ariaLabel,
   value,

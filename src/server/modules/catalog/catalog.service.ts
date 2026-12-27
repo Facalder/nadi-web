@@ -15,6 +15,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { loadCategoryNameResolver } from '@/server/db/product-category-helpers'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { getProductCodePrefix, resolveUniqueNamedCode } from '@/shared/code-generator'
 import { normalizeSku } from './catalog-mappers'
 import { listOptionNamesUsingIngredient } from './catalog-option-queries'
 import { createProductBatch, updateProductBatch } from './catalog-product-mutations'
@@ -94,10 +95,16 @@ export async function createWorkspaceProduct(
     return getWorkspaceProduct(actor, productId, bindings)
   }
 
-  const sku = normalizeSku(input.sku) ?? null
-  if (sku && (await findProductBySku(db, workspace.workspaceId, sku))) {
+  const explicitSku = normalizeSku(input.sku) ?? null
+  if (explicitSku && (await findProductBySku(db, workspace.workspaceId, explicitSku))) {
     throw new ConflictError('SKU produk sudah digunakan di toko ini', 'PRODUCT_SKU_CONFLICT')
   }
+  const itemType = input.itemType ?? 'finished_good'
+  const sku =
+    explicitSku ??
+    (await resolveUniqueNamedCode(getProductCodePrefix(itemType), input.name, async (candidate) =>
+      Boolean(await findProductBySku(db, workspace.workspaceId, candidate))
+    ))
   const imageUrl = input.imageUrl?.trim() || null
   await validateImageUnused(db, workspace.workspaceId, null, imageUrl)
   const ingredients = input.ingredients ?? []
@@ -112,9 +119,9 @@ export async function createWorkspaceProduct(
       workspaceId: workspace.workspaceId,
       sku,
       name: input.name.trim(),
-      category: resolveCategory(input.category),
+      category: resolveCategory(input.category, itemType),
       imageUrl,
-      itemType: input.itemType ?? 'finished_good',
+      itemType,
       unit: input.unit ?? 'pcs',
       requiresKitchen: input.requiresKitchen ?? false,
       sellPriceIdr: input.sellPriceIdr,
@@ -172,14 +179,18 @@ export async function updateWorkspaceProduct(
     await validateOptionGroups(db, workspace.workspaceId, input.optionGroupIds)
   }
   const resolveCategory = await loadCategoryNameResolver(db, workspace.workspaceId)
+  const nextItemType = input.itemType ?? current.itemType
 
   await updateProductBatch(db, {
     productId,
     workspaceId: workspace.workspaceId,
+    nextItemType,
     updates: {
       ...(nextSku !== undefined ? { sku: nextSku } : {}),
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.category !== undefined ? { category: resolveCategory(input.category) } : {}),
+      ...(input.category !== undefined
+        ? { category: resolveCategory(input.category, nextItemType) }
+        : {}),
       ...(imageUrl !== undefined ? { imageUrl } : {}),
       ...(input.itemType !== undefined ? { itemType: input.itemType } : {}),
       ...(input.unit !== undefined ? { unit: input.unit } : {}),

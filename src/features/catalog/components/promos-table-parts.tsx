@@ -72,7 +72,7 @@ export function PromoTableRow(props: {
 }) {
   const { item, visibleCols, canManage } = props
   return (
-    <TableRow>
+    <TableRow onRowClick={canManage ? props.onEdit : undefined}>
       <TableCell>
         <div className="flex items-center gap-2">
           <span className="font-medium text-foreground">{item.name}</span>

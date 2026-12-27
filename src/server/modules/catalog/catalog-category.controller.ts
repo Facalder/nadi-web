@@ -10,7 +10,8 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
-import { categoryFormSchema } from '@/shared/catalog-schemas'
+import { categoryCreateSchema, categoryFormSchema } from '@/shared/catalog-schemas'
+import { PRODUCT_ITEM_TYPES } from '@/shared/enums'
 import {
   createWorkspaceCategory,
   deleteWorkspaceCategory,
@@ -20,16 +21,33 @@ import {
 } from './catalog-category.service'
 
 const categoryIdParam = z.object({ categoryId: z.string().uuid('categoryId harus UUID valid') })
-const reorderSchema = z.object({ categoryIds: z.array(z.string().uuid()).min(1).max(500) }).strict()
+const listQuerySchema = z.object({ itemType: z.enum(PRODUCT_ITEM_TYPES).optional() })
+const reorderSchema = z
+  .object({
+    categoryIds: z.array(z.string().uuid()).min(1).max(500),
+    itemType: z.enum(PRODUCT_ITEM_TYPES).optional()
+  })
+  .strict()
 
 export function mountCatalogCategoryRoutes(router: Hono<AppEnv>): void {
-  router.get('/categories', requireWorkspacePermission('products:read'), async (c) =>
-    jsonOk(c, await listWorkspaceCategories(getActorOrThrow(c), getBindings(c)))
+  router.get(
+    '/categories',
+    requireWorkspacePermission('products:read'),
+    zValidator('query', listQuerySchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await listWorkspaceCategories(
+          getActorOrThrow(c),
+          getBindings(c),
+          c.req.valid('query').itemType
+        )
+      )
   )
   router.post(
     '/categories',
     requireWorkspacePermission('products:manage'),
-    zValidator('json', categoryFormSchema, zodValidationHook),
+    zValidator('json', categoryCreateSchema, zodValidationHook),
     async (c) =>
       jsonCreated(
         c,
@@ -51,7 +69,8 @@ export function mountCatalogCategoryRoutes(router: Hono<AppEnv>): void {
         await reorderWorkspaceCategories(
           getActorOrThrow(c),
           c.req.valid('json').categoryIds,
-          getBindings(c)
+          getBindings(c),
+          c.req.valid('json').itemType
         )
       )
   )

@@ -66,7 +66,7 @@ export function CustomerTableRow(props: {
 }) {
   const { item, visibleCols, canManage } = props
   return (
-    <TableRow>
+    <TableRow onRowClick={canManage ? props.onEdit : undefined}>
       <TableCell>
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5">

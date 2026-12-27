@@ -78,6 +78,7 @@ export type StockMovementDto = {
 export type ProductCategoryDto = {
   id: string
   name: string
+  itemType: ProductItemType
   sortOrder: number
   productCount: number
 }
@@ -189,7 +190,7 @@ export type PromoDto = {
 }
 
 export type CreatePromoInput = {
-  code: string
+  code?: string
   name: string
   promoType: PromoType
   discountValue: number

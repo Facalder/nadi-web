@@ -82,21 +82,25 @@ function MoneyField({
 
 export function ProductPricingFields({
   form,
-  showInitialStock
+  showInitialStock,
+  isRawMaterial = false
 }: {
   form: NumericFieldApi
   showInitialStock: boolean
+  isRawMaterial?: boolean
 }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4">
-        <MoneyField
-          form={form}
-          name="sellPriceIdr"
-          id="prod-sell"
-          label="Harga jual"
-          placeholder="18.000…"
-        />
+        {!isRawMaterial && (
+          <MoneyField
+            form={form}
+            name="sellPriceIdr"
+            id="prod-sell"
+            label="Harga jual"
+            placeholder="18.000…"
+          />
+        )}
         <MoneyField
           form={form}
           name="costPriceIdr"
@@ -131,17 +135,19 @@ export function ProductPricingFields({
           nullable
         />
       </div>
-      <form.Field name="requiresKitchen">
-        {(field) => (
-          <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
-            <Checkbox
-              checked={Boolean(field.state.value)}
-              onCheckedChange={(c) => field.handleChange(Boolean(c) as never)}
-            />
-            <span>Perlu masuk antrean dapur setelah dipesan</span>
-          </Label>
-        )}
-      </form.Field>
+      {!isRawMaterial && (
+        <form.Field name="requiresKitchen">
+          {(field) => (
+            <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
+              <Checkbox
+                checked={Boolean(field.state.value)}
+                onCheckedChange={(c) => field.handleChange(Boolean(c) as never)}
+              />
+              <span>Perlu masuk antrean dapur setelah dipesan</span>
+            </Label>
+          )}
+        </form.Field>
+      )}
       <form.Field name="isActive">
         {(field) => (
           <Label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-normal leading-snug">
@@ -149,7 +155,7 @@ export function ProductPricingFields({
               checked={Boolean(field.state.value)}
               onCheckedChange={(c) => field.handleChange(Boolean(c) as never)}
             />
-            <span>Aktif dijual di kasir</span>
+            <span>{isRawMaterial ? 'Aktif dipakai di resep' : 'Aktif dijual di kasir'}</span>
           </Label>
         )}
       </form.Field>

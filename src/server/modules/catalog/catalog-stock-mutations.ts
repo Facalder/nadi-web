@@ -172,7 +172,7 @@ export async function seedStarterProductsBatch(
     ...buildEnsureCategoryStatements(
       db,
       params.workspaceId,
-      params.items.map((item) => item.category),
+      params.items.map((item) => ({ name: item.category, itemType: item.itemType })),
       params.now
     )
   ]

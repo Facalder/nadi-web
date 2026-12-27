@@ -83,6 +83,10 @@ export const categoryFormSchema = z
   .object({ name: z.string().trim().min(1, 'Isi nama kategori.').max(60) })
   .strict()
 
+export const categoryCreateSchema = categoryFormSchema
+  .extend({ itemType: z.enum(PRODUCT_ITEM_TYPES).default('finished_good') })
+  .strict()
+
 export const stockAdjustFormSchema = z.object({
   qtyDelta: z
     .number()

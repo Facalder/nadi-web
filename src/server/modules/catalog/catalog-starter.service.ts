@@ -32,7 +32,7 @@ export async function seedStarterCatalogTemplates(
     .filter((tpl) => !excludedSkus.has(tpl.sku) && !existingSkus.has(tpl.sku))
     .map((tpl) => ({
       ...tpl,
-      category: resolveCategory(tpl.category),
+      category: resolveCategory(tpl.category, tpl.itemType),
       id: crypto.randomUUID()
     }))
 

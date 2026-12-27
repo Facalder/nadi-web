@@ -42,7 +42,12 @@ export async function createProductBatch(
   }
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
-    ...buildEnsureCategoryStatements(db, params.workspaceId, [params.category], params.now),
+    ...buildEnsureCategoryStatements(
+      db,
+      params.workspaceId,
+      [{ name: params.category, itemType: params.itemType }],
+      params.now
+    ),
     db.insert(products).values({
       id: params.id,
       workspaceId: params.workspaceId,
@@ -132,6 +137,7 @@ export async function updateProductBatch(
   params: {
     productId: string
     workspaceId: string
+    nextItemType: ProductItemType
     updates: {
       sku?: string | null
       name?: string
@@ -192,7 +198,7 @@ export async function updateProductBatch(
       ...buildEnsureCategoryStatements(
         db,
         params.workspaceId,
-        [params.updates.category],
+        [{ name: params.updates.category, itemType: params.nextItemType }],
         params.now
       )
     )

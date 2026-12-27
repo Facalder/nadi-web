@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useForm } from '@tanstack/react-form'
+import { useForm, useStore } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
@@ -12,27 +12,29 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { productFormSchema } from '@/shared/catalog-schemas'
-import { DEFAULT_PRODUCT_CATEGORY } from '@/shared/constants'
-import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
+import { getDefaultCategory } from '@/shared/constants'
+import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS, type ProductItemType } from '@/shared/enums'
 import { PRODUCT_ITEM_TYPE_LABELS, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import type { ProductItem, ProductSavePayload } from '../types'
 import { ProductCategoryField } from './product-category-field'
 import { ProductImageField } from './product-image-field'
-import { ProductRecipeField } from './product-recipe-field'
 import { ProductOptionsField } from './product-options-field'
 import { ProductPricingFields } from './product-pricing-fields'
+import { ProductRecipeField } from './product-recipe-field'
 import { ValidatedInput } from './validated-input'
 
-function buildDefaults(editing: ProductItem | null) {
+function buildDefaults(editing: ProductItem | null, defaultItemType: ProductItemType) {
+  const itemType = editing?.itemType ?? defaultItemType
   return {
     name: editing?.name ?? '',
     sku: editing?.sku ?? '',
-    category: editing?.category ?? DEFAULT_PRODUCT_CATEGORY,
+    category: editing?.category ?? getDefaultCategory(itemType),
     imageUrl: editing?.imageUrl ?? '',
-    itemType: editing?.itemType ?? ('finished_good' as 'finished_good' | 'raw_material'),
-    unit: editing?.unit ?? ('pcs' as (typeof PRODUCT_UNITS)[number]),
+    itemType,
+    unit: editing?.unit ?? (itemType === 'raw_material' ? 'gram' : 'pcs'),
     requiresKitchen: editing?.requiresKitchen ?? false,
     sellPriceIdr: editing?.sellPriceIdr ?? 0,
     costPriceIdr: editing?.costPriceIdr ?? 0,
@@ -62,11 +64,12 @@ const FIELD_IDS = [
 
 function useProductForm(
   editing: ProductItem | null,
+  defaultItemType: ProductItemType,
   onSave: (payload: ProductSavePayload) => Promise<void>,
   onClose: () => void
 ) {
   return useForm({
-    defaultValues: buildDefaults(editing),
+    defaultValues: buildDefaults(editing, defaultItemType),
     validators: { onSubmit: productFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField(
@@ -74,6 +77,7 @@ function useProductForm(
       )
     },
     onSubmit: async ({ value }) => {
+      const isRaw = value.itemType === 'raw_material'
       await onSave({
         name: value.name.trim(),
         sku: value.sku.trim() || null,
@@ -81,14 +85,14 @@ function useProductForm(
         imageUrl: value.imageUrl.trim() || null,
         itemType: value.itemType,
         unit: value.unit,
-        requiresKitchen: value.requiresKitchen,
-        sellPriceIdr: value.sellPriceIdr,
+        requiresKitchen: isRaw ? false : value.requiresKitchen,
+        sellPriceIdr: isRaw ? 0 : value.sellPriceIdr,
         costPriceIdr: value.costPriceIdr,
         ...(editing ? {} : { stockQty: value.stockQty }),
         minStockThreshold: value.minStockThreshold,
         maxStockThreshold: value.maxStockThreshold,
-        ingredients: value.itemType === 'raw_material' ? [] : value.ingredients,
-        optionGroupIds: value.itemType === 'raw_material' ? [] : value.optionGroupIds,
+        ingredients: isRaw ? [] : value.ingredients,
+        optionGroupIds: isRaw ? [] : value.optionGroupIds,
         isActive: value.isActive
       })
       onClose()
@@ -96,16 +100,49 @@ function useProductForm(
   })
 }
 
-function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }) {
+function ProductMetaFields({
+  form,
+  itemType
+}: {
+  form: ReturnType<typeof useProductForm>
+  itemType: ProductItemType
+}) {
+  const isRaw = itemType === 'raw_material'
   return (
     <>
+      <form.Field name="itemType">
+        {(field) => (
+          <Field>
+            <FieldLabel>Jenis</FieldLabel>
+            <ToggleGroup
+              variant="outline"
+              spacing={0}
+              aria-label="Jenis"
+              value={[field.state.value]}
+              onValueChange={(next) => {
+                const picked = next[0] as ProductItemType | undefined
+                if (!picked || picked === field.state.value) return
+                field.handleChange(picked)
+                form.setFieldValue('category', getDefaultCategory(picked))
+              }}
+              className="w-full"
+            >
+              {PRODUCT_ITEM_TYPES.map((t) => (
+                <ToggleGroupItem key={t} value={t} className="flex-1">
+                  {PRODUCT_ITEM_TYPE_LABELS[t]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Field>
+        )}
+      </form.Field>
       <form.Field name="name">
         {(field) => (
           <ValidatedInput
             id="prod-name"
             name="name"
-            label="Nama menu atau bahan"
-            placeholder="Contoh: Kopi Susu…"
+            label={isRaw ? 'Nama bahan' : 'Nama menu'}
+            placeholder={isRaw ? 'Contoh: Susu UHT…' : 'Contoh: Kopi Susu…'}
             errors={field.state.meta.errors}
             value={field.state.value}
             onBlur={field.handleBlur}
@@ -118,6 +155,7 @@ function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }
           {(field) => (
             <ProductCategoryField
               value={field.state.value}
+              itemType={itemType}
               error={getFirstFieldError(
                 field.state.meta.errors,
                 field.state.meta.isTouched || form.state.submissionAttempts > 0
@@ -133,63 +171,37 @@ function ProductMetaFields({ form }: { form: ReturnType<typeof useProductForm> }
               errors={field.state.meta.errors}
               id="prod-sku"
               name="sku"
-              placeholder="KOPI-01…"
+              placeholder={isRaw ? 'BHN-01…' : 'KOPI-01…'}
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
             />
           )}
         </form.Field>
       </div>
-      <div className="grid grid-cols-1 gap-4">
-        <form.Field name="itemType">
-          {(field) => (
-            <Field>
-              <FieldLabel>Jenis</FieldLabel>
-              <Select
-                value={field.state.value}
-                onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
-              >
-                <SelectTrigger aria-label="Jenis" className="w-full">
-                  <SelectValue>{PRODUCT_ITEM_TYPE_LABELS[field.state.value]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {PRODUCT_ITEM_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {PRODUCT_ITEM_TYPE_LABELS[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="unit">
-          {(field) => (
-            <Field>
-              <FieldLabel>Satuan</FieldLabel>
-              <Select
-                value={field.state.value}
-                onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
-              >
-                <SelectTrigger aria-label="Satuan" className="w-full">
-                  <SelectValue>{PRODUCT_UNIT_LABELS[field.state.value]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {PRODUCT_UNITS.map((u) => (
-                      <SelectItem key={u} value={u}>
-                        {PRODUCT_UNIT_LABELS[u]}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        </form.Field>
-      </div>
+      <form.Field name="unit">
+        {(field) => (
+          <Field>
+            <FieldLabel>Satuan</FieldLabel>
+            <Select
+              value={field.state.value}
+              onValueChange={(v) => v && field.handleChange(v as typeof field.state.value)}
+            >
+              <SelectTrigger aria-label="Satuan" className="w-full">
+                <SelectValue>{PRODUCT_UNIT_LABELS[field.state.value]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {PRODUCT_UNITS.map((u) => (
+                    <SelectItem key={u} value={u}>
+                      {PRODUCT_UNIT_LABELS[u]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+      </form.Field>
     </>
   )
 }
@@ -198,27 +210,38 @@ export function ProductFormSheet({
   open,
   onOpenChange,
   editing,
+  defaultItemType = 'finished_good',
   pending,
   onSave
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   editing: ProductItem | null
+  defaultItemType?: ProductItemType
   pending: boolean
   onSave: (payload: ProductSavePayload) => Promise<void>
 }) {
-  const form = useProductForm(editing, onSave, () => onOpenChange(false))
+  const form = useProductForm(editing, defaultItemType, onSave, () => onOpenChange(false))
   useEffect(() => {
-    if (open) form.reset(buildDefaults(editing))
-  }, [editing, form, open])
+    if (open) form.reset(buildDefaults(editing, defaultItemType))
+  }, [defaultItemType, editing, form, open])
+  const itemType = useStore(form.store, (s) => s.values.itemType)
+  const hasRecipe = useStore(form.store, (s) => s.values.ingredients.length > 0)
+  const isRaw = itemType === 'raw_material'
 
   return (
     <FormSheetFrame
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? 'Ubah menu atau bahan' : 'Tambah menu atau bahan'}
-      description="Isi nama, harga jual, dan batas stok tipis."
-      submitLabel="Simpan"
+      title={
+        editing ? (isRaw ? 'Ubah bahan' : 'Ubah menu') : isRaw ? 'Tambah bahan' : 'Tambah menu'
+      }
+      description={
+        isRaw
+          ? 'Isi nama, satuan, harga modal, dan batas stok tipis.'
+          : 'Isi nama, harga jual, dan batas stok tipis.'
+      }
+      submitLabel={isRaw ? 'Simpan Bahan' : 'Simpan Menu'}
       pending={pending}
       size="lg"
       form={form}
@@ -236,40 +259,30 @@ export function ProductFormSheet({
           />
         )}
       </form.Field>
-      <ProductMetaFields form={form} />
-      <form.Subscribe
-        selector={(state) => ({
-          isRawMaterial: state.values.itemType === 'raw_material',
-          hasRecipe: state.values.ingredients.length > 0
-        })}
-      >
-        {({ isRawMaterial, hasRecipe }) => (
-          <>
-            {!isRawMaterial && (
-              <form.Field name="optionGroupIds">
-                {(field) => (
-                  <ProductOptionsField value={field.state.value} onChange={field.handleChange} />
-                )}
-              </form.Field>
-            )}
-            {!isRawMaterial && (
-              <form.Field name="ingredients">
-                {(field) => (
-                  <ProductRecipeField
-                    value={field.state.value}
-                    error={getFirstFieldError(field.state.meta.errors, true)}
-                    onChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-            )}
-            <ProductPricingFields
-              form={form as never}
-              showInitialStock={!editing && (isRawMaterial || !hasRecipe)}
+      <ProductMetaFields form={form} itemType={itemType} />
+      {!isRaw && (
+        <form.Field name="optionGroupIds">
+          {(field) => (
+            <ProductOptionsField value={field.state.value} onChange={field.handleChange} />
+          )}
+        </form.Field>
+      )}
+      {!isRaw && (
+        <form.Field name="ingredients">
+          {(field) => (
+            <ProductRecipeField
+              value={field.state.value}
+              error={getFirstFieldError(field.state.meta.errors, true)}
+              onChange={field.handleChange}
             />
-          </>
-        )}
-      </form.Subscribe>
+          )}
+        </form.Field>
+      )}
+      <ProductPricingFields
+        form={form as never}
+        showInitialStock={!editing && (isRaw || !hasRecipe)}
+        isRawMaterial={isRaw}
+      />
     </FormSheetFrame>
   )
 }

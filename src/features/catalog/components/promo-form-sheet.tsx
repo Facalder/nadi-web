@@ -1,11 +1,15 @@
 'use client'
 
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
+import { DatePickerField, parseDateKey } from '@/components/layout/date-picker-field'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -18,6 +22,7 @@ import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { promoFormSchema } from '@/shared/catalog-schemas'
+import { generateRandomPromoCode } from '@/shared/code-generator'
 import { PROMO_TYPES } from '@/shared/enums'
 import { formatBusinessDateKey, PROMO_TYPE_LABELS } from '@/shared/format'
 import type { PromoItem, PromoSavePayload } from '../types'
@@ -29,7 +34,7 @@ function toDateStr(iso: string | undefined, offsetDays: number): string {
 
 function buildDefaults(editing: PromoItem | null) {
   return {
-    code: editing?.code ?? '',
+    code: editing?.code ?? generateRandomPromoCode(),
     name: editing?.name ?? '',
     promoType: editing?.promoType ?? ('percentage' as 'percentage' | 'fixed' | 'bundle'),
     discountValue: editing?.discountValue ?? 10,
@@ -78,32 +83,31 @@ function PromoDateFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
     <div className="grid grid-cols-1 gap-4">
       <form.Field name="startsAt">
         {(field) => (
-          <ValidatedInput
-            label="Mulai"
-            errors={field.state.meta.errors}
+          <DatePickerField
             id="promo-start"
-            name="startsAt"
-            type="date"
-            placeholder="YYYY-MM-DD…"
+            label="Mulai"
             value={field.state.value}
-            onChange={(e) => field.handleChange(e.target.value)}
+            error={getFirstFieldError(field.state.meta.errors, true)}
+            onChange={field.handleChange}
           />
         )}
       </form.Field>
-      <form.Field name="endsAt">
-        {(field) => (
-          <ValidatedInput
-            label="Berakhir"
-            errors={field.state.meta.errors}
-            id="promo-end"
-            name="endsAt"
-            type="date"
-            placeholder="YYYY-MM-DD…"
-            value={field.state.value}
-            onChange={(e) => field.handleChange(e.target.value)}
-          />
+      <form.Subscribe selector={(state) => parseDateKey(state.values.startsAt)}>
+        {(startDate) => (
+          <form.Field name="endsAt">
+            {(field) => (
+              <DatePickerField
+                id="promo-end"
+                label="Berakhir"
+                value={field.state.value}
+                error={getFirstFieldError(field.state.meta.errors, true)}
+                disabled={startDate ? { before: startDate } : undefined}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
         )}
-      </form.Field>
+      </form.Subscribe>
     </div>
   )
 }
@@ -148,17 +152,35 @@ function PromoFields({ form }: { form: ReturnType<typeof usePromoForm> }) {
   return (
     <>
       <form.Field name="code">
-        {(field) => (
-          <ValidatedInput
-            label="Kode promo"
-            errors={field.state.meta.errors}
-            id="promo-code"
-            name="code"
-            placeholder="GAJIAN10…"
-            value={field.state.value}
-            onChange={(e) => field.handleChange(e.target.value)}
-          />
-        )}
+        {(field) => {
+          const err = getFirstFieldError(field.state.meta.errors, true)
+          return (
+            <Field data-invalid={Boolean(err)}>
+              <FieldLabel htmlFor="promo-code">Kode promo</FieldLabel>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="promo-code"
+                  name="code"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Otomatis, mis. K7M4P9X2…"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value.toUpperCase())}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Buat kode promo acak baru"
+                  onClick={() => field.handleChange(generateRandomPromoCode())}
+                >
+                  <ArrowsClockwiseIcon aria-hidden="true" />
+                </Button>
+              </div>
+              {err && <FieldError>{err}</FieldError>}
+            </Field>
+          )
+        }}
       </form.Field>
       <form.Field name="name">
         {(field) => (

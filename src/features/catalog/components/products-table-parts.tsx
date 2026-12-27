@@ -11,16 +11,6 @@ import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult
 } from '@/components/layout/table-batch-bar'
-import { Badge } from '@/components/ui/badge'
-import { TableCell, TableHead, TableRow } from '@/components/ui/table'
-import { TableRowActions } from '@/components/ui/table-row-actions'
-import { PRODUCT_ITEM_TYPES } from '@/shared/enums'
-import { formatIdr, PRODUCT_ITEM_TYPE_LABELS } from '@/shared/format'
-import type { useCatalogBatchMutations, useCatalogMutations } from '../hooks/use-catalog'
-import { useCategoriesQuery } from '../hooks/use-categories'
-import type { ProductItem } from '../types'
-import { ProductBatchSheet } from './product-batch-sheet'
-import { ProductDialogs, type ProductRowAction } from './product-dialogs'
 import {
   Select,
   SelectContent,
@@ -29,17 +19,28 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { TableRowActions } from '@/components/ui/table-row-actions'
+import type { ProductItemType } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
+import type { useCatalogBatchMutations, useCatalogMutations } from '../hooks/use-catalog'
+import { useCategoriesQuery } from '../hooks/use-categories'
+import type { ProductItem } from '../types'
+import { ProductBatchSheet } from './product-batch-sheet'
+import { ProductDialogs, type ProductRowAction } from './product-dialogs'
 
 export const ALL_CATEGORIES = '__all__'
 
 export function ProductCategoryFilter({
+  itemType,
   value,
   onChange
 }: {
+  itemType: ProductItemType
   value: string
   onChange: (next: string) => void
 }) {
-  const query = useCategoriesQuery()
+  const query = useCategoriesQuery(itemType)
   const names = new Set((query.data ?? []).map((item) => item.name))
   if (value !== ALL_CATEGORIES) names.add(value)
   return (
@@ -63,12 +64,6 @@ export function ProductCategoryFilter({
 
 export const PRODUCT_FILTERS: readonly OwnerTableFilterDef<ProductItem>[] = [
   {
-    key: 'itemType',
-    label: 'Filter Jenis',
-    options: PRODUCT_ITEM_TYPES.map((t) => ({ value: t, label: PRODUCT_ITEM_TYPE_LABELS[t] })),
-    matches: (row, selected) => selected.includes(row.itemType)
-  },
-  {
     key: 'status',
     label: 'Filter Status Stok',
     options: [
@@ -84,23 +79,34 @@ export const PRODUCT_FILTERS: readonly OwnerTableFilterDef<ProductItem>[] = [
   }
 ]
 
-export const PRODUCT_SORTS: readonly OwnerTableSortDef<ProductItem>[] = [
-  { value: 'name', label: 'Nama', compare: (a, b) => a.name.localeCompare(b.name) },
-  { value: 'price', label: 'Harga Jual', compare: (a, b) => a.sellPriceIdr - b.sellPriceIdr },
-  { value: 'stock', label: 'Stok', compare: (a, b) => a.availableQty - b.availableQty },
-  {
-    value: 'category',
-    label: 'Kategori',
-    compare: (a, b) => a.category.localeCompare(b.category)
-  }
-]
+export function getProductSorts(
+  itemType: ProductItemType
+): readonly OwnerTableSortDef<ProductItem>[] {
+  const isRaw = itemType === 'raw_material'
+  return [
+    { value: 'name', label: 'Nama', compare: (a, b) => a.name.localeCompare(b.name) },
+    {
+      value: 'price',
+      label: isRaw ? 'Harga Modal' : 'Harga Jual',
+      compare: (a, b) =>
+        isRaw ? (a.costPriceIdr ?? 0) - (b.costPriceIdr ?? 0) : a.sellPriceIdr - b.sellPriceIdr
+    },
+    { value: 'stock', label: 'Stok', compare: (a, b) => a.availableQty - b.availableQty },
+    {
+      value: 'category',
+      label: 'Kategori',
+      compare: (a, b) => a.category.localeCompare(b.category)
+    }
+  ]
+}
 
-export const PRODUCT_COLUMNS: readonly OwnerTableColumnDef[] = [
-  { id: 'itemType', label: 'Jenis' },
-  { id: 'price', label: 'Harga Jual' },
-  { id: 'stock', label: 'Stok' },
-  { id: 'status', label: 'Status' }
-]
+export function getProductColumns(itemType: ProductItemType): readonly OwnerTableColumnDef[] {
+  return [
+    { id: 'price', label: itemType === 'raw_material' ? 'Harga Modal' : 'Harga Jual' },
+    { id: 'stock', label: 'Stok' },
+    { id: 'status', label: 'Status' }
+  ]
+}
 
 export const matchesProductSearch = (row: ProductItem, q: string) =>
   row.name.toLowerCase().includes(q) ||
@@ -109,6 +115,7 @@ export const matchesProductSearch = (row: ProductItem, q: string) =>
 
 export function ProductRow(props: {
   item: ProductItem
+  itemType: ProductItemType
   visibleCols: Record<string, boolean>
   canManage: boolean
   onEdit: () => void
@@ -116,11 +123,17 @@ export function ProductRow(props: {
   onAdjust: () => void
   onHistory: () => void
 }) {
-  const { item, visibleCols, canManage } = props
+  const { item, itemType, visibleCols, canManage } = props
+  const isRaw = itemType === 'raw_material'
   const hasRecipe = item.ingredients.length > 0
   const isLow = item.availableQty <= item.minStockThreshold
+  const priceLabel = isRaw
+    ? item.costPriceIdr !== null
+      ? formatIdr(item.costPriceIdr)
+      : '-'
+    : formatIdr(item.sellPriceIdr)
   return (
-    <TableRow>
+    <TableRow onRowClick={canManage ? props.onEdit : undefined}>
       <TableCell>
         <div className="flex items-center gap-3">
           <ProductImage
@@ -138,15 +151,8 @@ export function ProductRow(props: {
           </div>
         </div>
       </TableCell>
-      {visibleCols.itemType && (
-        <TableCell>
-          <Badge variant="secondary">{PRODUCT_ITEM_TYPE_LABELS[item.itemType]}</Badge>
-        </TableCell>
-      )}
       {visibleCols.price && (
-        <TableCell className="type-numeric text-right font-medium">
-          {formatIdr(item.sellPriceIdr)}
-        </TableCell>
+        <TableCell className="type-numeric text-right font-medium">{priceLabel}</TableCell>
       )}
       {visibleCols.stock && (
         <TableCell className="type-numeric text-right">
@@ -181,12 +187,18 @@ export function ProductRow(props: {
   )
 }
 
-export function renderProductHeader(visibleCols: Record<string, boolean>, canManage: boolean) {
+export function renderProductHeader(
+  itemType: ProductItemType,
+  visibleCols: Record<string, boolean>,
+  canManage: boolean
+) {
+  const isRaw = itemType === 'raw_material'
   return (
     <TableRow>
-      <TableHead>Menu &amp; Bahan</TableHead>
-      {visibleCols.itemType && <TableHead>Jenis</TableHead>}
-      {visibleCols.price && <TableHead className="text-right">Harga Jual</TableHead>}
+      <TableHead>{isRaw ? 'Bahan' : 'Menu'}</TableHead>
+      {visibleCols.price && (
+        <TableHead className="text-right">{isRaw ? 'Harga Modal' : 'Harga Jual'}</TableHead>
+      )}
       {visibleCols.stock && <TableHead className="text-right">Stok</TableHead>}
       {visibleCols.status && <TableHead>Status</TableHead>}
       {canManage && (
@@ -199,6 +211,7 @@ export function renderProductHeader(visibleCols: Record<string, boolean>, canMan
 }
 
 export function ProductModals(props: {
+  itemType: ProductItemType
   formOpen: boolean
   setFormOpen: (v: boolean) => void
   editing: ProductItem | null
@@ -214,12 +227,14 @@ export function ProductModals(props: {
   mutations: ReturnType<typeof useCatalogMutations>
   batchProducts: ReturnType<typeof useCatalogBatchMutations>['batchProducts']
 }) {
+  const noun = props.itemType === 'raw_material' ? 'bahan' : 'menu'
   return (
     <>
       <ProductDialogs
         formOpen={props.formOpen}
         setFormOpen={props.setFormOpen}
         editing={props.editing}
+        defaultItemType={props.itemType}
         action={props.action}
         onActionClose={props.onActionClose}
         mutations={props.mutations}
@@ -227,6 +242,7 @@ export function ProductModals(props: {
       <ProductBatchSheet
         open={props.batchEditOpen}
         onOpenChange={props.setBatchEditOpen}
+        itemType={props.itemType}
         selectedCount={props.selectedIds.length}
         pending={props.batchProducts.isPending}
         onSubmit={async (patch) => {
@@ -236,13 +252,13 @@ export function ProductModals(props: {
             patch
           })
           props.onClear()
-          notifyBatchActionResult(res, `${res.processedCount} menu diperbarui.`)
+          notifyBatchActionResult(res, `${res.processedCount} ${noun} diperbarui.`)
         }}
       />
       <BatchDeleteConfirmDialog
         open={props.batchDeleteOpen}
         onOpenChange={props.setBatchDeleteOpen}
-        entityLabel="menu"
+        entityLabel={noun}
         selectedNames={props.selectedNames}
         pending={props.batchProducts.isPending}
         onConfirm={() => {
@@ -251,7 +267,7 @@ export function ProductModals(props: {
             .then((res) => {
               props.setBatchDeleteOpen(false)
               props.onClear()
-              notifyBatchActionResult(res, `${res.processedCount} menu dipindahkan ke Sampah.`)
+              notifyBatchActionResult(res, `${res.processedCount} ${noun} dipindahkan ke Sampah.`)
             })
         }}
       />

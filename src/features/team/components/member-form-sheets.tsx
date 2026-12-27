@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -13,6 +14,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { getFirstFieldError } from '@/lib/form-helpers'
+import { buildNamedCode } from '@/shared/code-generator'
 import { provisionMemberFormSchema } from '@/shared/ops-schemas'
 import type { MemberItem, ProvisionMemberPayload, RoleItem } from '../types'
 import type { ProvisionedCredentials } from './member-credentials-dialogs'
@@ -37,7 +39,7 @@ function useAddMemberForm(
         email: value.email.trim() || undefined,
         temporaryPassword: value.temporaryPassword,
         roleId: value.roleId,
-        employeeCode: value.employeeCode.trim() || null,
+        employeeCode: value.employeeCode.trim().toUpperCase() || null,
         jobTitle: value.jobTitle.trim() || null
       })
       const passwordCopy = value.temporaryPassword
@@ -47,22 +49,32 @@ function useAddMemberForm(
   })
 }
 
-function AddMemberExtraFields({ form }: { form: ReturnType<typeof useAddMemberForm> }) {
+function AddMemberExtraFields({
+  form,
+  codeTouchedRef
+}: {
+  form: ReturnType<typeof useAddMemberForm>
+  codeTouchedRef: React.MutableRefObject<boolean>
+}) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4">
         <form.Field name="employeeCode">
           {(field) => (
             <Field>
-              <FieldLabel htmlFor="mem-code">Kode karyawan (opsional)</FieldLabel>
+              <FieldLabel htmlFor="mem-code">Kode karyawan</FieldLabel>
               <Input
                 id="mem-code"
                 name="employeeCode"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Contoh: KSR-01…"
+                placeholder="Otomatis, mis. KRY-01-RINA…"
                 value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value.toUpperCase()
+                  codeTouchedRef.current = next.trim().length > 0
+                  field.handleChange(next)
+                }}
               />
             </Field>
           )}
@@ -113,10 +125,12 @@ function AddMemberExtraFields({ form }: { form: ReturnType<typeof useAddMemberFo
 
 function AddMemberFields({
   form,
-  roles
+  roles,
+  codeTouchedRef
 }: {
   form: ReturnType<typeof useAddMemberForm>
   roles: readonly RoleItem[]
+  codeTouchedRef: React.MutableRefObject<boolean>
 }) {
   return (
     <>
@@ -136,7 +150,13 @@ function AddMemberFields({
                 placeholder="Contoh: Rina Wijaya…"
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  const nextName = e.target.value
+                  field.handleChange(nextName)
+                  if (!codeTouchedRef.current) {
+                    form.setFieldValue('employeeCode', buildNamedCode('KRY', nextName, 1))
+                  }
+                }}
               />
               {err && <FieldError>{err}</FieldError>}
             </Field>
@@ -206,7 +226,7 @@ function AddMemberFields({
           )
         }}
       </form.Field>
-      <AddMemberExtraFields form={form} />
+      <AddMemberExtraFields form={form} codeTouchedRef={codeTouchedRef} />
     </>
   )
 }
@@ -226,14 +246,19 @@ export function AddMemberSheet({
   onAdd: (p: ProvisionMemberPayload) => Promise<MemberItem>
   onCreated: (creds: ProvisionedCredentials) => void
 }) {
+  const codeTouchedRef = useRef(false)
   const form = useAddMemberForm(onAdd, (creds) => {
+    codeTouchedRef.current = false
     onOpenChange(false)
     onCreated(creds)
   })
   return (
     <FormSheetFrame
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) codeTouchedRef.current = false
+        onOpenChange(next)
+      }}
       title="Tambah karyawan baru"
       description="Karyawan wajib mengganti kata sandi saat pertama masuk."
       submitLabel="Buat Akun"
@@ -241,7 +266,7 @@ export function AddMemberSheet({
       pending={pending}
       form={form}
     >
-      <AddMemberFields form={form} roles={roles} />
+      <AddMemberFields form={form} roles={roles} codeTouchedRef={codeTouchedRef} />
     </FormSheetFrame>
   )
 }

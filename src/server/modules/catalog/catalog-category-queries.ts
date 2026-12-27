@@ -10,7 +10,8 @@ import {
   trash,
   workspaceAiPolicies
 } from '@/server/db/schema'
-import { DEFAULT_PRODUCT_CATEGORY } from '@/shared/constants'
+import { getDefaultCategory } from '@/shared/constants'
+import type { ProductItemType } from '@/shared/enums'
 
 type MutationContext = {
   workspaceId: string
@@ -20,11 +21,21 @@ type MutationContext = {
   now: Date
 }
 
-export async function listCategoriesWithCounts(db: AppDatabase, workspaceId: string) {
+export async function listCategoriesWithCounts(
+  db: AppDatabase,
+  workspaceId: string,
+  itemType?: ProductItemType
+) {
+  const filters = [
+    eq(productCategories.workspaceId, workspaceId),
+    isNull(productCategories.deletedAt)
+  ]
+  if (itemType) filters.push(eq(productCategories.itemType, itemType))
   return db
     .select({
       id: productCategories.id,
       name: productCategories.name,
+      itemType: productCategories.itemType,
       sortOrder: productCategories.sortOrder,
       productCount: count(products.id)
     })
@@ -34,10 +45,11 @@ export async function listCategoriesWithCounts(db: AppDatabase, workspaceId: str
       and(
         eq(products.workspaceId, productCategories.workspaceId),
         eq(products.category, productCategories.name),
-        isNull(products.deletedAt)
+        isNull(products.deletedAt),
+        isNull(products.archivedAt)
       )
     )
-    .where(and(eq(productCategories.workspaceId, workspaceId), isNull(productCategories.deletedAt)))
+    .where(and(...filters))
     .groupBy(productCategories.id)
     .orderBy(asc(productCategories.sortOrder), asc(productCategories.name))
 }
@@ -95,7 +107,7 @@ function buildMoveProducts(
 export async function createCategoryBatch(
   db: AppDatabase,
   ctx: MutationContext,
-  category: { id: string; name: string; sortOrder: number }
+  category: { id: string; name: string; itemType: ProductItemType; sortOrder: number }
 ): Promise<void> {
   await db.batch([
     db.insert(productCategories).values({
@@ -140,21 +152,31 @@ export async function reorderCategoriesBatch(
 export async function softDeleteCategoryBatch(
   db: AppDatabase,
   ctx: MutationContext,
-  params: { categoryId: string; name: string; purgeAfter: Date }
+  params: { categoryId: string; name: string; itemType: ProductItemType; purgeAfter: Date }
 ): Promise<void> {
+  const fallbackCategory = getDefaultCategory(params.itemType)
   await db.batch([
     db
       .update(productCategories)
       .set({ deletedAt: ctx.now, deletedBy: ctx.actorId, updatedAt: ctx.now })
       .where(activeCategoryFilter(ctx.workspaceId, params.categoryId)),
-    ...buildEnsureCategoryStatements(db, ctx.workspaceId, [DEFAULT_PRODUCT_CATEGORY], ctx.now),
-    ...buildMoveProducts(db, ctx, params.name, DEFAULT_PRODUCT_CATEGORY),
+    ...buildEnsureCategoryStatements(
+      db,
+      ctx.workspaceId,
+      [{ name: fallbackCategory, itemType: params.itemType }],
+      ctx.now
+    ),
+    ...buildMoveProducts(db, ctx, params.name, fallbackCategory),
     db.insert(trash).values({
       workspaceId: ctx.workspaceId,
       entityType: 'product_category',
       entityId: params.categoryId,
       displayName: params.name,
-      snapshotJson: JSON.stringify({ id: params.categoryId, name: params.name }),
+      snapshotJson: JSON.stringify({
+        id: params.categoryId,
+        name: params.name,
+        itemType: params.itemType
+      }),
       deletedBy: ctx.actorId,
       deletedAt: ctx.now,
       purgeAfter: params.purgeAfter

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
+import type { ProductItemType } from '@/shared/enums'
 import {
   createCategory,
   deleteCategory,
@@ -15,10 +16,11 @@ import { catalogQueryKeys, invalidateCatalog } from './use-catalog'
 const CATEGORIES_KEY = [...catalogQueryKeys.all, 'categories'] as const
 const REORDER_KEY = [...CATEGORIES_KEY, 'reorder'] as const
 
-export function useCategoriesQuery() {
+export function useCategoriesQuery(itemType?: ProductItemType) {
   return useQuery({
-    queryKey: CATEGORIES_KEY,
-    queryFn: ({ signal }) => fetchCategories(signal),
+    queryKey: [...CATEGORIES_KEY, itemType ?? 'all'] as const,
+    queryFn: ({ signal }) => fetchCategories(itemType, signal),
+    staleTime: 5 * 60_000,
     meta: { suppressGlobalErrorToast: true }
   })
 }
@@ -27,38 +29,44 @@ export function useCategoryMutations() {
   const queryClient = useQueryClient()
   return {
     save: useMutation({
-      mutationFn: (vars: { id?: string; name: string }) =>
+      mutationFn: (vars: { id?: string; name: string; itemType?: ProductItemType }) =>
         vars.id
           ? renameCategory(vars.id, { name: vars.name })
-          : createCategory({ name: vars.name }),
-      onSuccess: async (_d, vars) => {
+          : createCategory({ name: vars.name, itemType: vars.itemType }),
+      onSuccess: (_d, vars) => {
         toast.success(vars.id ? 'Nama kategori diperbarui.' : 'Kategori baru ditambahkan.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     reorder: useMutation({
       mutationKey: REORDER_KEY,
       scope: { id: 'category-order' },
-      mutationFn: (ordered: readonly ProductCategory[]) =>
-        reorderCategories(ordered.map((item) => item.id)),
-      onMutate: async (ordered) => {
-        await queryClient.cancelQueries({ queryKey: CATEGORIES_KEY })
-        queryClient.setQueryData(CATEGORIES_KEY, [...ordered])
+      mutationFn: (vars: { ordered: readonly ProductCategory[]; itemType: ProductItemType }) =>
+        reorderCategories(
+          vars.ordered.map((item) => item.id),
+          vars.itemType
+        ),
+      onMutate: async (vars) => {
+        const key = [...CATEGORIES_KEY, vars.itemType] as const
+        await queryClient.cancelQueries({ queryKey: key })
+        queryClient.setQueryData(key, [...vars.ordered])
       },
-      onSettled: async () => {
+      onSettled: () => {
         if (queryClient.isMutating({ mutationKey: REORDER_KEY }) > 1) return
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     remove: useMutation({
       mutationFn: deleteCategory,
-      onSuccess: async (result) => {
+      onSuccess: (result) => {
+        const target = result.fallbackCategory ?? 'Umum'
+        const noun = target === 'Bahan Baku' ? 'bahan' : 'menu'
         toast.success(
           result.movedProductCount > 0
-            ? `Kategori dihapus. ${result.movedProductCount} menu pindah ke Umum.`
+            ? `Kategori dihapus. ${result.movedProductCount} ${noun} pindah ke ${target}.`
             : 'Kategori dipindahkan ke Tempat Sampah.'
         )
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     })
   }

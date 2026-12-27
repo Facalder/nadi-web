@@ -37,22 +37,22 @@ export function useCustomerMutations() {
     saveCustomer: useMutation({
       mutationFn: (vars: { id?: string; payload: CustomerSavePayload }) =>
         vars.id ? updateCustomer(vars.id, vars.payload) : createCustomer(vars.payload),
-      onSuccess: async (_d, vars) => {
+      onSuccess: (_d, vars) => {
         toast.success(vars.id ? 'Data pelanggan diperbarui.' : 'Pelanggan baru ditambahkan.')
-        await queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
+        void queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
       }
     }),
     removeCustomer: useMutation({
       mutationFn: deleteCustomer,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Pelanggan dipindahkan ke Tempat Sampah.')
-        await queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
+        void queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
       }
     }),
     batchCustomers: useMutation({
       mutationFn: batchCustomers,
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: customersQueryKeys.all })
       }
     })
   }

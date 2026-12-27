@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { buildInsertStatements, inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
+import { buildEnsureCategoryStatements } from '@/server/db/product-category-helpers'
 import { auditLogs, products, promos, suppliers, trash } from '@/server/db/schema'
 import type {
   ProductBatchActionInput,
@@ -50,7 +51,12 @@ export async function executeProductsBatch(
   input: ProductBatchActionInput
 ) {
   const matched = await db
-    .select({ id: products.id, name: products.name, sku: products.sku })
+    .select({
+      id: products.id,
+      name: products.name,
+      sku: products.sku,
+      itemType: products.itemType
+    })
     .from(products)
     .where(
       and(
@@ -84,10 +90,25 @@ export async function executeProductsBatch(
       buildAuditInsert(db, ctx, `product.batch_${input.action}`, 'product', validIds.length)
     )
   } else if (input.action === 'update') {
+    const nextCategory = input.patch.category
+    if (nextCategory) {
+      stmts.push(
+        ...buildEnsureCategoryStatements(
+          db,
+          ctx.workspaceId,
+          matched.map((r) => ({ name: nextCategory, itemType: r.itemType })),
+          ctx.now
+        )
+      )
+    }
     stmts.push(
       db
         .update(products)
-        .set({ ...input.patch, updatedAt: ctx.now })
+        .set({
+          ...input.patch,
+          catalogVersion: sql`${products.catalogVersion} + 1`,
+          updatedAt: ctx.now
+        })
         .where(filter),
       buildAuditInsert(db, ctx, 'product.batch_update', 'product', validIds.length)
     )

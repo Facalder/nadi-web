@@ -25,14 +25,14 @@ export async function commitProductImportBatch(
   const resolveCategory = await loadCategoryNameResolver(db, params.workspaceId)
   const withIds = params.rows.map((row) => ({
     ...row,
-    category: resolveCategory(row.category),
+    category: resolveCategory(row.category, row.itemType),
     id: crypto.randomUUID()
   }))
   const stmts: BatchItem<'sqlite'>[] = [
     ...buildEnsureCategoryStatements(
       db,
       params.workspaceId,
-      withIds.map((row) => row.category),
+      withIds.map((row) => ({ name: row.category, itemType: row.itemType })),
       params.now
     ),
     ...withIds.map((row) =>

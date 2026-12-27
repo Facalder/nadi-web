@@ -1,5 +1,6 @@
 import 'server-only'
 import { formatBusinessDate } from '@/server/api/module-helpers'
+import { getDefaultCategory } from '@/shared/constants'
 import {
   CASHFLOW_CATEGORIES,
   POS_PAYMENT_METHODS,
@@ -99,12 +100,13 @@ export function validateProductMatrix(matrix: string[][]): ValidationResult<Pars
       ? (rawUnit as ProductUnit)
       : 'pcs'
     const skuRaw = cell(r, cols, 'sku').toUpperCase()
+    const itemType =
+      cell(r, cols, 'tipe', 'item_type') === 'raw_material' ? 'raw_material' : 'finished_good'
     validRows.push({
       sku: skuRaw || null,
       name,
-      category: cell(r, cols, 'kategori', 'category') || 'Umum',
-      itemType:
-        cell(r, cols, 'tipe', 'item_type') === 'raw_material' ? 'raw_material' : 'finished_good',
+      category: cell(r, cols, 'kategori', 'category') || getDefaultCategory(itemType),
+      itemType,
       unit,
       requiresKitchen: cell(r, cols, 'dapur', 'requires_kitchen').toLowerCase() === 'true',
       sellPriceIdr: sellPrice,

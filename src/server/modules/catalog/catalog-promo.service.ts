@@ -12,6 +12,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { resolveUniquePromoCode } from '@/shared/code-generator'
 import { groupPromoItems, mapPromoDto, parsePromoDates } from './catalog-mappers'
 import { findActiveProductsByIds } from './catalog-product-queries'
 import { createPromoBatch, softDeletePromoBatch, updatePromoBatch } from './catalog-promo-mutations'
@@ -89,10 +90,15 @@ export async function createWorkspacePromo(
 ): Promise<PromoDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
-  const code = input.code.trim().toUpperCase()
-  if (await findPromoByCode(db, workspace.workspaceId, code)) {
+  const explicitCode = input.code?.trim().toUpperCase() || null
+  if (explicitCode && (await findPromoByCode(db, workspace.workspaceId, explicitCode))) {
     throw new ConflictError('Kode promo sudah digunakan di toko ini', 'PROMO_CODE_CONFLICT')
   }
+  const code =
+    explicitCode ??
+    (await resolveUniquePromoCode(async (candidate) =>
+      Boolean(await findPromoByCode(db, workspace.workspaceId, candidate))
+    ))
   await assertDiscountWithinRoleLimit(db, workspace, input.promoType, input.discountValue)
   const { startsAt, endsAt } = parsePromoDates(input.startsAt, input.endsAt)
   const items = input.items ?? []

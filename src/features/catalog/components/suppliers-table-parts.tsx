@@ -64,7 +64,7 @@ export function SupplierTableRow(props: {
 }) {
   const { item, visibleCols, canManage } = props
   return (
-    <TableRow>
+    <TableRow onRowClick={canManage ? props.onEdit : undefined}>
       <TableCell>
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-foreground">{item.name}</span>

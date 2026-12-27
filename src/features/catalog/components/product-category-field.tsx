@@ -11,31 +11,35 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { DEFAULT_PRODUCT_CATEGORY } from '@/shared/constants'
+import { getDefaultCategory } from '@/shared/constants'
+import type { ProductItemType } from '@/shared/enums'
 import { useCategoriesQuery } from '../hooks/use-categories'
 import { CategoryFormSheet } from './category-form-sheet'
 
 export function ProductCategoryField({
   value,
+  itemType,
   error,
   onChange
 }: {
   value: string
+  itemType: ProductItemType
   error?: string
   onChange: (next: string) => void
 }) {
   const [creating, setCreating] = useState(false)
-  const query = useCategoriesQuery()
+  const query = useCategoriesQuery(itemType)
   const names = new Set([
     ...(query.data ?? []).map((item) => item.name),
-    DEFAULT_PRODUCT_CATEGORY,
+    getDefaultCategory(itemType),
     value
   ])
+  const label = itemType === 'raw_material' ? 'Kategori bahan' : 'Kategori menu'
 
   return (
     <Field data-invalid={Boolean(error)}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor="prod-category">Kategori</FieldLabel>
+        <FieldLabel htmlFor="prod-category">{label}</FieldLabel>
         <Button type="button" variant="link" onClick={() => setCreating(true)}>
           Kategori baru
         </Button>
@@ -63,6 +67,7 @@ export function ProductCategoryField({
       <CategoryFormSheet
         open={creating}
         onOpenChange={setCreating}
+        itemType={itemType}
         onSaved={(category) => onChange(category.name)}
       />
     </Field>

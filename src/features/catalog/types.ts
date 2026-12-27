@@ -63,6 +63,7 @@ export type ProductItem = {
 export type ProductCategory = {
   id: string
   name: string
+  itemType: ProductItemType
   sortOrder: number
   productCount: number
 }

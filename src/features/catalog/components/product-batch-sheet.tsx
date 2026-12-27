@@ -8,8 +8,9 @@ import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import type { ProductBatchActionInput } from '@/shared/batch-schemas'
+import type { ProductItemType } from '@/shared/enums'
 import { useCategoriesQuery } from '../hooks/use-categories'
-import { BatchSelectField, BatchToggleField } from './catalog-batch-sheets'
+import { BatchCategoryToggle, BatchSelectField, BatchToggleField } from './catalog-batch-sheets'
 
 type ProductPatch = Extract<ProductBatchActionInput, { action: 'update' }>['patch']
 
@@ -66,6 +67,11 @@ const STATUS_OPTIONS = [
   { value: 'inactive', label: 'Nonaktif' }
 ] as const
 
+const RAW_STATUS_OPTIONS = [
+  { value: 'active', label: 'Aktif dipakai' },
+  { value: 'inactive', label: 'Nonaktif' }
+] as const
+
 const KITCHEN_OPTIONS = [
   { value: 'yes', label: 'Masuk antrean dapur' },
   { value: 'no', label: 'Langsung selesai di kasir' }
@@ -102,28 +108,31 @@ function useProductBatchForm(
 function ProductBatchFields({
   form,
   categoryOptions,
+  isRawMaterial,
   submitted
 }: {
   form: ReturnType<typeof useProductBatchForm>
   categoryOptions: ReadonlyArray<{ value: string; label: string }>
+  isRawMaterial: boolean
   submitted: boolean
 }) {
+  const noun = isRawMaterial ? 'bahan' : 'menu'
   return (
     <>
       <form.Field name="applyIsActive">
         {(t) => (
           <BatchToggleField
             checked={t.state.value}
-            label="Ubah status jual"
+            label={isRawMaterial ? 'Ubah status pemakaian' : 'Ubah status jual'}
             error={getFirstFieldError(t.state.meta.errors, submitted)}
             onCheckedChange={t.handleChange}
           >
             <form.Field name="isActive">
               {(f) => (
                 <BatchSelectField
-                  ariaLabel="Status jual"
+                  ariaLabel={isRawMaterial ? 'Status pemakaian' : 'Status jual'}
                   value={f.state.value}
-                  options={STATUS_OPTIONS}
+                  options={isRawMaterial ? RAW_STATUS_OPTIONS : STATUS_OPTIONS}
                   onChange={(v) => f.handleChange(v as 'active' | 'inactive')}
                 />
               )}
@@ -133,32 +142,67 @@ function ProductBatchFields({
       </form.Field>
       <form.Field name="applyCategory">
         {(t) => (
+          <form.Field name="category">
+            {(f) => (
+              <BatchCategoryToggle
+                checked={t.state.value}
+                onCheckedChange={t.handleChange}
+                value={f.state.value}
+                onChange={f.handleChange}
+                error={getFirstFieldError(f.state.meta.errors, submitted)}
+                options={categoryOptions}
+                ariaLabel={`Kategori ${noun}`}
+                placeholder={isRawMaterial ? 'Contoh: Kemasan…' : 'Contoh: Minuman…'}
+              />
+            )}
+          </form.Field>
+        )}
+      </form.Field>
+      {!isRawMaterial && (
+        <form.Field name="applyRequiresKitchen">
+          {(t) => (
+            <BatchToggleField
+              checked={t.state.value}
+              label="Ubah alur dapur"
+              onCheckedChange={t.handleChange}
+            >
+              <form.Field name="requiresKitchen">
+                {(f) => (
+                  <BatchSelectField
+                    ariaLabel="Perlu masuk antrean dapur"
+                    value={f.state.value}
+                    options={KITCHEN_OPTIONS}
+                    onChange={(v) => f.handleChange(v as 'yes' | 'no')}
+                  />
+                )}
+              </form.Field>
+            </BatchToggleField>
+          )}
+        </form.Field>
+      )}
+      <form.Field name="applyMinStock">
+        {(t) => (
           <BatchToggleField
             checked={t.state.value}
-            label="Ubah kategori"
+            label="Ubah batas stok minimum"
             onCheckedChange={t.handleChange}
           >
-            <form.Field name="category">
+            <form.Field name="minStockThreshold">
               {(f) => {
                 const err = getFirstFieldError(f.state.meta.errors, submitted)
                 return (
                   <>
-                    {categoryOptions.length > 0 ? (
-                      <BatchSelectField
-                        ariaLabel="Kategori menu"
-                        value={f.state.value}
-                        options={categoryOptions}
-                        onChange={f.handleChange}
-                      />
-                    ) : (
-                      <Input
-                        name="batchCategory"
-                        autoComplete="off"
-                        placeholder="Contoh: Minuman…"
-                        value={f.state.value}
-                        onChange={(e) => f.handleChange(e.target.value)}
-                      />
-                    )}
+                    <Input
+                      name="batchMinStockThreshold"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={1000000}
+                      autoComplete="off"
+                      placeholder="Contoh: 5…"
+                      value={f.state.value}
+                      onChange={(e) => f.handleChange(e.target.value)}
+                    />
                     {err && <FieldError>{err}</FieldError>}
                   </>
                 )
@@ -167,87 +211,28 @@ function ProductBatchFields({
           </BatchToggleField>
         )}
       </form.Field>
-      <form.Field name="applyRequiresKitchen">
-        {(t) => (
-          <BatchToggleField
-            checked={t.state.value}
-            label="Ubah alur dapur"
-            onCheckedChange={t.handleChange}
-          >
-            <form.Field name="requiresKitchen">
-              {(f) => (
-                <BatchSelectField
-                  ariaLabel="Perlu masuk antrean dapur"
-                  value={f.state.value}
-                  options={KITCHEN_OPTIONS}
-                  onChange={(v) => f.handleChange(v as 'yes' | 'no')}
-                />
-              )}
-            </form.Field>
-          </BatchToggleField>
-        )}
-      </form.Field>
-      <form.Field name="applyMinStock">
-        {(t) => (
-          <BatchToggleField
-            checked={t.state.value}
-            label="Ubah batas stok minimum"
-            onCheckedChange={t.handleChange}
-          >
-            <ProductMinStockInput form={form} submitted={submitted} />
-          </BatchToggleField>
-        )}
-      </form.Field>
     </>
-  )
-}
-
-function ProductMinStockInput({
-  form,
-  submitted
-}: {
-  form: ReturnType<typeof useProductBatchForm>
-  submitted: boolean
-}) {
-  return (
-    <form.Field name="minStockThreshold">
-      {(f) => {
-        const err = getFirstFieldError(f.state.meta.errors, submitted)
-        return (
-          <>
-            <Input
-              name="batchMinStockThreshold"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={1000000}
-              autoComplete="off"
-              placeholder="Contoh: 5…"
-              value={f.state.value}
-              onChange={(e) => f.handleChange(e.target.value)}
-            />
-            {err && <FieldError>{err}</FieldError>}
-          </>
-        )
-      }}
-    </form.Field>
   )
 }
 
 export function ProductBatchSheet({
   open,
   onOpenChange,
+  itemType = 'finished_good',
   selectedCount,
   pending,
   onSubmit
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  itemType?: ProductItemType
   selectedCount: number
   pending: boolean
   onSubmit: (patch: ProductPatch) => Promise<void>
 }) {
-  const categoriesQuery = useCategoriesQuery()
+  const isRawMaterial = itemType === 'raw_material'
+  const noun = isRawMaterial ? 'bahan' : 'menu'
+  const categoriesQuery = useCategoriesQuery(itemType)
   const categoryOptions = (categoriesQuery.data ?? []).map((cat) => ({
     value: cat.name,
     label: cat.name
@@ -276,12 +261,17 @@ export function ProductBatchSheet({
       open={open}
       onOpenChange={onOpenChange}
       form={form}
-      title={`Ubah ${selectedCount} menu sekaligus`}
+      title={`Ubah ${selectedCount} ${noun} sekaligus`}
       description="Centang hanya bagian yang ingin diperbarui. Kolom yang tidak dicentang tetap seperti semula."
-      submitLabel={`Terapkan ke ${selectedCount} menu`}
+      submitLabel={`Terapkan ke ${selectedCount} ${noun}`}
       pending={pending}
     >
-      <ProductBatchFields form={form} categoryOptions={categoryOptions} submitted={submitted} />
+      <ProductBatchFields
+        form={form}
+        categoryOptions={categoryOptions}
+        isRawMaterial={isRawMaterial}
+        submitted={submitted}
+      />
     </FormSheetFrame>
   )
 }

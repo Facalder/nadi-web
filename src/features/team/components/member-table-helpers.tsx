@@ -106,7 +106,7 @@ export function MemberTableRow(props: {
   const grantCount = member.extraPermissions?.grant.length ?? 0
   const revokeCount = member.extraPermissions?.revoke.length ?? 0
   return (
-    <TableRow>
+    <TableRow onRowClick={canManage && canManageTarget ? props.onEdit : undefined}>
       <TableCell>
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5">

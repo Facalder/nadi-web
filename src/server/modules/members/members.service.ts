@@ -12,6 +12,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { resolveUniqueNamedCode } from '@/shared/code-generator'
 import { parseExtraPermissionsJson, parseRolePermissionsJson } from '@/shared/permissions'
 import {
   notifyMemberAccessUpdated,
@@ -103,10 +104,13 @@ export async function provisionWorkspaceMember(
       'EMAIL_ALREADY_EXISTS'
     )
   }
-  const employeeCode = input.employeeCode?.trim() || null
-  if (employeeCode && (await findMemberByEmployeeCode(db, workspace.workspaceId, employeeCode))) {
+  const explicitCode = input.employeeCode?.trim().toUpperCase() || null
+  const isTaken = async (c: string) =>
+    Boolean(await findMemberByEmployeeCode(db, workspace.workspaceId, c))
+  if (explicitCode && (await isTaken(explicitCode))) {
     throw new ConflictError('Kode karyawan sudah dipakai di toko ini', 'EMPLOYEE_CODE_EXISTS')
   }
+  const employeeCode = explicitCode ?? (await resolveUniqueNamedCode('KRY', input.name, isTaken))
 
   const memberId = crypto.randomUUID()
   await provisionMemberBatch(db, {
@@ -181,7 +185,7 @@ export async function updateWorkspaceMember(
   }
 
   const nextEmployeeCode =
-    input.employeeCode !== undefined ? input.employeeCode?.trim() || null : undefined
+    input.employeeCode !== undefined ? input.employeeCode?.trim().toUpperCase() || null : undefined
   if (nextEmployeeCode && nextEmployeeCode !== existing.employeeCode) {
     const conflictCode = await findMemberByEmployeeCode(db, workspace.workspaceId, nextEmployeeCode)
     if (conflictCode && conflictCode.id !== memberId) {
@@ -275,20 +279,15 @@ export async function removeWorkspaceMember(
   })
 
   const now = new Date()
+  const { id, userId, email, roleId, employeeCode } = existing
   await softDeleteMemberBatch(db, {
     memberId,
-    userId: existing.userId,
+    userId,
     workspaceId: workspace.workspaceId,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     displayName: existing.name,
-    snapshotJson: JSON.stringify({
-      id: existing.id,
-      userId: existing.userId,
-      email: existing.email,
-      roleId: existing.roleId,
-      employeeCode: existing.employeeCode
-    }),
+    snapshotJson: JSON.stringify({ id, userId, email, roleId, employeeCode }),
     purgeAfter: computeTrashPurgeDate(now),
     requestId,
     now

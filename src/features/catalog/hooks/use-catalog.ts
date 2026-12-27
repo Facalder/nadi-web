@@ -39,14 +39,10 @@ export const catalogQueryKeys = {
     [...catalogQueryKeys.all, 'purchase-orders', params] as const
 }
 
-export function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: catalogQueryKeys.all }),
-    queryClient.invalidateQueries({ queryKey: ['pos'] }),
-    queryClient.invalidateQueries({ queryKey: ['finance'] }),
-    queryClient.invalidateQueries({ queryKey: ['overview'] }),
-    queryClient.invalidateQueries({ queryKey: ['planning'] })
-  ])
+export function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>): void {
+  for (const queryKey of [catalogQueryKeys.all, ['pos'], ['finance'], ['overview'], ['planning']]) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
 }
 
 const SUPPRESS_TOAST = { suppressGlobalErrorToast: true } as const
@@ -116,68 +112,73 @@ export function useCatalogMutations() {
     saveProduct: useMutation({
       mutationFn: (vars: { id?: string; payload: ProductSavePayload }) =>
         vars.id ? updateProduct(vars.id, vars.payload) : createProduct(vars.payload),
-      onSuccess: async (_d, vars) => {
-        toast.success(vars.id ? 'Perubahan menu disimpan.' : 'Menu baru ditambahkan.')
-        await invalidateCatalog(queryClient)
+      onSuccess: (_d, vars) => {
+        const isRaw = vars.payload.itemType === 'raw_material'
+        toast.success(
+          vars.id
+            ? `Perubahan ${isRaw ? 'bahan' : 'menu'} disimpan.`
+            : `${isRaw ? 'Bahan' : 'Menu'} baru ditambahkan.`
+        )
+        invalidateCatalog(queryClient)
       }
     }),
     adjustStock: useMutation({
       mutationFn: (vars: { id: string; qtyDelta: number; reason?: string }) =>
         adjustProductStock(vars.id, { qtyDelta: vars.qtyDelta, reason: vars.reason }),
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Jumlah stok berhasil diperbarui.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     removeProduct: useMutation({
       mutationFn: deleteProduct,
-      onSuccess: async () => {
-        toast.success('Menu dipindahkan ke Tempat Sampah.')
-        await invalidateCatalog(queryClient)
+      onSuccess: () => {
+        toast.success('Data dipindahkan ke Tempat Sampah.')
+        invalidateCatalog(queryClient)
       }
     }),
     seedStarter: useMutation({
       mutationFn: seedStarterProducts,
-      onSuccess: async (res) => {
+      onSuccess: (res) => {
         toast.success(`${res.insertedCount} menu contoh ditambahkan.`)
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     saveSupplier: useMutation({
       mutationFn: (vars: { id?: string; payload: SupplierSavePayload }) =>
         vars.id ? updateSupplier(vars.id, vars.payload) : createSupplier(vars.payload),
-      onSuccess: async (_d, vars) => {
+      onSuccess: (_d, vars) => {
         toast.success(vars.id ? 'Data pemasok diperbarui.' : 'Pemasok baru ditambahkan.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     removeSupplier: useMutation({
       mutationFn: deleteSupplier,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Pemasok dipindahkan ke Tempat Sampah.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     savePromo: useMutation({
       mutationFn: (vars: { id?: string; payload: PromoSavePayload }) =>
         vars.id ? updatePromo(vars.id, vars.payload) : createPromo(vars.payload),
-      onSuccess: async (_d, vars) => {
+      onSuccess: (_d, vars) => {
         toast.success(vars.id ? 'Promo diperbarui.' : 'Promo baru dibuat.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     removePromo: useMutation({
       mutationFn: deletePromo,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Promo dipindahkan ke Tempat Sampah.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     createPo: useMutation({
       mutationFn: createPurchaseOrder,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Belanja stok berhasil dibuat.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     transitionPo: useMutation({
@@ -187,7 +188,7 @@ export function useCatalogMutations() {
         recordCashflow?: boolean
       }) =>
         transitionPurchaseOrder(vars.poId, vars.action, { recordCashflow: vars.recordCashflow }),
-      onSuccess: async (_d, vars) => {
+      onSuccess: (_d, vars) => {
         const msg =
           vars.action === 'receive'
             ? vars.recordCashflow === false
@@ -197,14 +198,14 @@ export function useCatalogMutations() {
               ? 'Belanja stok ditandai sudah dikirim.'
               : 'Belanja stok dibatalkan.'
         toast.success(msg)
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     }),
     removePo: useMutation({
       mutationFn: deletePurchaseOrder,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Belanja stok dipindahkan ke Tempat Sampah.')
-        await invalidateCatalog(queryClient)
+        invalidateCatalog(queryClient)
       }
     })
   }
@@ -215,21 +216,15 @@ export function useCatalogBatchMutations() {
   return {
     batchProducts: useMutation({
       mutationFn: batchProducts,
-      onSuccess: async () => {
-        await invalidateCatalog(queryClient)
-      }
+      onSuccess: () => invalidateCatalog(queryClient)
     }),
     batchSuppliers: useMutation({
       mutationFn: batchSuppliers,
-      onSuccess: async () => {
-        await invalidateCatalog(queryClient)
-      }
+      onSuccess: () => invalidateCatalog(queryClient)
     }),
     batchPromos: useMutation({
       mutationFn: batchPromos,
-      onSuccess: async () => {
-        await invalidateCatalog(queryClient)
-      }
+      onSuccess: () => invalidateCatalog(queryClient)
     })
   }
 }

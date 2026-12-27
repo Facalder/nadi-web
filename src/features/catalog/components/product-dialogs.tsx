@@ -1,6 +1,7 @@
 'use client'
 
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import type { ProductItemType } from '@/shared/enums'
 import type { useCatalogMutations } from '../hooks/use-catalog'
 import type { ProductItem } from '../types'
 import { ProductFormSheet } from './product-form-sheet'
@@ -13,6 +14,7 @@ export function ProductDialogs(props: {
   formOpen: boolean
   setFormOpen: (open: boolean) => void
   editing: ProductItem | null
+  defaultItemType: ProductItemType
   action: ProductRowAction | null
   onActionClose: () => void
   mutations: ReturnType<typeof useCatalogMutations>
@@ -25,6 +27,7 @@ export function ProductDialogs(props: {
         open={props.formOpen}
         onOpenChange={props.setFormOpen}
         editing={editing}
+        defaultItemType={props.defaultItemType}
         pending={mutations.saveProduct.isPending}
         onSave={async (payload) => {
           await mutations.saveProduct.mutateAsync({ id: editing?.id, payload })
