@@ -9,6 +9,7 @@ import {
   countPendingApprovals,
   findWorkspaceTimezone,
   hasOpenShift,
+  hasRunningAgentScan,
   hasWorkspaceBeenScanned,
   sumRevenueOnDate
 } from './dashboard.repository'
@@ -52,7 +53,8 @@ export async function getTodaySummary(
     openShift,
     pendingApprovalCount,
     lowStockCount,
-    hasBeenScanned
+    hasBeenScanned,
+    hasRunningScan
   ] = await Promise.all([
     canReadSales ? sumRevenueOnDate(db, workspaceId, businessDate) : null,
     canReadSales ? countCompletedTransactions(db, workspaceId, dayStart, dayEnd) : null,
@@ -61,7 +63,8 @@ export async function getTodaySummary(
     hasPermission(effectivePermissions, 'products:read')
       ? countLowStockProducts(db, workspaceId)
       : null,
-    canReadAi ? hasWorkspaceBeenScanned(db, workspaceId) : null
+    canReadAi ? hasWorkspaceBeenScanned(db, workspaceId) : null,
+    canReadAi ? hasRunningAgentScan(db, workspaceId, now) : null
   ])
   return {
     businessDate,
@@ -70,6 +73,7 @@ export async function getTodaySummary(
     hasOpenShift: openShift,
     pendingApprovalCount,
     lowStockCount,
-    hasBeenScanned
+    hasBeenScanned,
+    hasRunningScan
   }
 }

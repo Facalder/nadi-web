@@ -133,7 +133,8 @@ describe('Ringkasan hari ini', () => {
       hasOpenShift: false,
       pendingApprovalCount: 0,
       lowStockCount: 0,
-      hasBeenScanned: false
+      hasBeenScanned: false,
+      hasRunningScan: false
     })
 
     const shift = await readData<{ id: string }>(
@@ -189,7 +190,8 @@ describe('Ringkasan hari ini', () => {
       hasOpenShift: null,
       pendingApprovalCount: null,
       lowStockCount: null,
-      hasBeenScanned: null
+      hasBeenScanned: null,
+      hasRunningScan: null
     })
   })
 })
@@ -236,9 +238,14 @@ describe('Hitungan di atas satu halaman data', () => {
       }))
     )
     expect(today.pendingApprovalCount).toBe(60)
-    expect(await readData(await send('GET', '/forecast/rollups?days=7', cookie))).toEqual([
-      { businessDate: today.businessDate, unitsSold: 4, netRevenueIdr: 14000 }
-    ])
+    const insights = await readData<{ daily: unknown[] }>(
+      await send('GET', '/dashboard/insights?days=7', cookie)
+    )
+    expect(insights.daily.at(-1)).toEqual({
+      date: today.businessDate,
+      units: 4,
+      revenueIdr: 14000
+    })
   })
 
   it('stores forecasts for a catalog that exceeds the D1 parameter limit of one insert', async () => {

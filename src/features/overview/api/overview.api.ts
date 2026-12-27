@@ -7,17 +7,18 @@ import type {
   OverviewLowStockProduct,
   OverviewProposal,
   OverviewPurchasePlan,
-  RollupEntry,
+  SalesInsight,
+  SalesInsightParams,
   TodaySummary
 } from '../types'
 
-export async function fetchOverviewRollups(
-  days: number,
+export async function fetchSalesInsights(
+  params: SalesInsightParams,
   signal?: AbortSignal
-): Promise<RollupEntry[]> {
-  const response = await apiClient.get<ApiResponse<RollupEntry[]>>(
-    `${API_ROUTES.FORECAST}/rollups`,
-    { params: { days }, signal }
+): Promise<SalesInsight> {
+  const response = await apiClient.get<ApiResponse<SalesInsight>>(
+    `${API_ROUTES.DASHBOARD}/insights`,
+    { params, signal }
   )
   return unwrapApiResponse(response)
 }

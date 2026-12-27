@@ -1,11 +1,13 @@
 import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse, CursorPage } from '@/shared/api-contract'
 import type { BatchActionResult, CashflowBatchActionInput } from '@/shared/batch-schemas'
-import type { CashflowSummaryPeriod } from '@/shared/enums'
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type {
+  CashflowBreakdown,
+  CashflowBreakdownParams,
   CashflowItem,
+  CashflowRangeParams,
   CashflowSummary,
   CreateCashflowPayload,
   ShiftItem,
@@ -15,13 +17,24 @@ import type {
 const BASE = API_ROUTES.POS
 
 export async function fetchCashflowSummary(
-  period: CashflowSummaryPeriod,
+  params: CashflowRangeParams,
   signal?: AbortSignal
 ): Promise<CashflowSummary> {
   const response = await apiClient.get<ApiResponse<CashflowSummary>>(`${BASE}/cashflow/summary`, {
-    params: { period },
+    params,
     signal
   })
+  return unwrapApiResponse(response)
+}
+
+export async function fetchCashflowBreakdown(
+  params: CashflowBreakdownParams,
+  signal?: AbortSignal
+): Promise<CashflowBreakdown> {
+  const response = await apiClient.get<ApiResponse<CashflowBreakdown>>(
+    `${BASE}/cashflow/breakdown`,
+    { params, signal }
+  )
   return unwrapApiResponse(response)
 }
 
@@ -94,10 +107,14 @@ export async function fetchTransactions(
   return unwrapApiResponse(response)
 }
 
-export async function voidTransaction(txId: string, reason: string): Promise<TransactionItem> {
+export async function voidTransaction(
+  txId: string,
+  reason: string,
+  refundOutsideDrawer = false
+): Promise<TransactionItem> {
   const response = await apiClient.post<ApiResponse<TransactionItem>>(
     `${BASE}/transactions/${txId}/void`,
-    { reason }
+    { reason, refundOutsideDrawer }
   )
   return unwrapApiResponse(response)
 }

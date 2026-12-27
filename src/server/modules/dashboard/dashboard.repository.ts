@@ -1,9 +1,11 @@
 import 'server-only'
 import { and, count, eq, gte, isNull, lt, sql, sum } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   aiActionProposals,
+  aiAgentRuns,
   dailySalesRollups,
   posShifts,
   posTransactions,
@@ -95,8 +97,7 @@ export async function countLowStockProducts(db: AppDatabase, workspaceId: string
     .where(
       and(
         eq(products.workspaceId, workspaceId),
-        eq(products.isActive, true),
-        isNull(products.deletedAt),
+        activeProductFilter(),
         sql`${availableQtySql} <= ${products.minStockThreshold}`
       )
     )
@@ -113,4 +114,24 @@ export async function hasWorkspaceBeenScanned(
     .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
     .limit(1)
   return Boolean(rows[0]?.lastProactiveScanAt)
+}
+
+export async function hasRunningAgentScan(
+  db: AppDatabase,
+  workspaceId: string,
+  now: Date
+): Promise<boolean> {
+  const staleBefore = new Date(now.getTime() - 90_000)
+  const rows = await db
+    .select({ id: aiAgentRuns.id })
+    .from(aiAgentRuns)
+    .where(
+      and(
+        eq(aiAgentRuns.workspaceId, workspaceId),
+        eq(aiAgentRuns.status, 'running'),
+        gte(aiAgentRuns.startedAt, staleBefore)
+      )
+    )
+    .limit(1)
+  return rows.length > 0
 }

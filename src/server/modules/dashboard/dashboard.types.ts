@@ -7,5 +7,6 @@ export type TodaySummaryDto = {
   hasOpenShift: boolean | null
   pendingApprovalCount: number | null
   hasBeenScanned?: boolean | null
+  hasRunningScan?: boolean | null
   lowStockCount?: number | null
 }

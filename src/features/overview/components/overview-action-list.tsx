@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { CheckCircleIcon, PackageIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { useQuickActions } from '@/components/layout/quick-action-context'
+import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -78,21 +79,13 @@ function AttentionRowActions({
   )
 }
 
-export function OverviewActionList({
-  proposals,
-  lowStock,
-  insights,
-  canManageStock = false,
-  canCreateOrder = false
-}: {
-  proposals: readonly OverviewProposal[]
-  lowStock: readonly OverviewLowStockProduct[]
-  insights: readonly OverviewInsight[]
-  canManageStock?: boolean
-  canCreateOrder?: boolean
-}) {
-  const routes = useDashboardRoutes()
-  const items: AttentionEntry[] = [
+function buildAttentionEntries(
+  proposals: readonly OverviewProposal[],
+  lowStock: readonly OverviewLowStockProduct[],
+  insights: readonly OverviewInsight[],
+  routes: ReturnType<typeof useDashboardRoutes>
+): AttentionEntry[] {
+  return [
     ...proposals.slice(0, 2).map((item) => ({
       id: `p-${item.id}`,
       targetId: item.id,
@@ -124,6 +117,35 @@ export function OverviewActionList({
       badgeLabel: item.severity === 'critical' ? 'Penting' : 'Info'
     }))
   ].slice(0, 5)
+}
+
+export function OverviewActionList({
+  proposals,
+  lowStock,
+  insights,
+  isLoading = false,
+  isError = false,
+  onRetry,
+  canManageStock = false,
+  canCreateOrder = false
+}: {
+  proposals: readonly OverviewProposal[]
+  lowStock: readonly OverviewLowStockProduct[]
+  insights: readonly OverviewInsight[]
+  isLoading?: boolean
+  isError?: boolean
+  onRetry?: () => void
+  canManageStock?: boolean
+  canCreateOrder?: boolean
+}) {
+  const routes = useDashboardRoutes()
+  if (isLoading && proposals.length === 0 && lowStock.length === 0 && insights.length === 0) {
+    return <DataLoadingState rows={3} />
+  }
+  if (isError && proposals.length === 0 && lowStock.length === 0 && insights.length === 0) {
+    return <DataErrorState onRetry={onRetry} />
+  }
+  const items = buildAttentionEntries(proposals, lowStock, insights, routes)
 
   if (items.length === 0) {
     return (

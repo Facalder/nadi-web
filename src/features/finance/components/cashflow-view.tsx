@@ -18,7 +18,7 @@ import { useCashflowQuery, useFinanceMutations, useShiftsQuery } from '../hooks/
 import type { CashflowItem } from '../types'
 import { CashflowBatchSheet } from './cashflow-batch-sheet'
 import { CashflowFormSheet } from './cashflow-form-sheet'
-import { CashflowSummaryStrip } from './cashflow-summary-strip'
+import { CashflowInsights } from './cashflow-insights'
 import {
   CASHFLOW_COLUMNS,
   CASHFLOW_FILTERS,
@@ -151,7 +151,7 @@ export function CashflowView() {
           )
         }
       />
-      <CashflowSummaryStrip />
+      <CashflowInsights />
       <OwnerDataTable
         rows={items}
         getRowId={(item) => item.id}

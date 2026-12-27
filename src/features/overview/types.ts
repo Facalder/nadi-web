@@ -1,7 +1,34 @@
-export type RollupEntry = {
-  businessDate: string
-  unitsSold: number
-  netRevenueIdr: number
+export type SalesInsight = {
+  range: { from: string; to: string; today: string }
+  daily: Array<{ date: string; revenueIdr: number; units: number }>
+  comparison: {
+    days: number
+    currentIdr: number
+    previousIdr: number
+    currentUnits: number
+    previousUnits: number
+  }
+  topMenus: Array<{
+    productId: string
+    name: string
+    units: number
+    revenueIdr: number
+    grossProfitIdr: number | null
+  }>
+  hourly: Array<{ weekday: number; hour: number; transactions: number }>
+  activeDays: number[]
+  categories: string[]
+  selectedMenu: { productId: string; name: string } | null
+  lastSevenDaysRevenueIdr: number
+  hasAnySales: boolean
+}
+
+export type SalesInsightParams = {
+  days?: number
+  from?: string
+  to?: string
+  category?: string
+  productId?: string
 }
 
 export type TodaySummary = {
@@ -12,6 +39,7 @@ export type TodaySummary = {
   pendingApprovalCount: number | null
   lowStockCount: number | null
   hasBeenScanned?: boolean | null
+  hasRunningScan?: boolean | null
 }
 
 export type OverviewLowStockProduct = {
@@ -24,6 +52,7 @@ export type OverviewLowStockProduct = {
 
 export type OverviewInsight = {
   id: string
+  runId: string
   title: string
   summaryText: string
   severity: 'info' | 'warning' | 'critical'
@@ -50,11 +79,4 @@ export type OverviewPurchasePlan = {
   hasSalesData: boolean
   items: Array<{ productId: string; name: string; orderByDate: string }>
   menus: Array<{ productId: string; name: string; tomorrowUnits: number }>
-}
-
-export type DailyChartPoint = {
-  date: string
-  label: string
-  revenue: number
-  unitsSold: number
 }

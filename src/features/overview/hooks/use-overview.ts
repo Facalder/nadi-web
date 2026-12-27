@@ -1,22 +1,23 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { triggerInitialScan } from '@/features/approvals'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import {
   fetchExecutedOverviewProposals,
   fetchOverviewProducts,
   fetchOverviewPurchasePlan,
-  fetchOverviewRollups,
   fetchPendingOverviewProposals,
+  fetchSalesInsights,
   fetchTodaySummary,
   fetchUnreadOverviewInsights
 } from '../api/overview.api'
+import type { SalesInsightParams } from '../types'
 
 export const overviewQueryKeys = {
   all: ['overview'] as const,
-  rollups: (days: number) => [...overviewQueryKeys.all, 'rollups', days] as const,
+  insights: (params: SalesInsightParams) => [...overviewQueryKeys.all, 'insights', params] as const,
   today: () => [...overviewQueryKeys.all, 'today'] as const,
   products: () => [...overviewQueryKeys.all, 'products'] as const,
   pendingProposals: () => [...overviewQueryKeys.all, 'pending-proposals'] as const,
@@ -38,13 +39,19 @@ export function useAutoInitialScan(
     if (INITIAL_SCAN_TRIGGERED.has(workspaceId)) return
     INITIAL_SCAN_TRIGGERED.add(workspaceId)
     void triggerInitialScan()
-      .then(() =>
-        Promise.all([
+      .then((result) => {
+        if (result.run.status === 'running') {
+          queryClient.setQueryData<Record<string, unknown>>(overviewQueryKeys.today(), (prev) =>
+            prev ? { ...prev, hasRunningScan: true } : prev
+          )
+          return
+        }
+        void Promise.all([
           queryClient.invalidateQueries({ queryKey: overviewQueryKeys.all }),
           queryClient.invalidateQueries({ queryKey: ['approvals'] }),
           queryClient.invalidateQueries({ queryKey: ['notifications'] })
         ])
-      )
+      })
       .catch(() => {
         INITIAL_SCAN_TRIGGERED.delete(workspaceId)
       })
@@ -55,7 +62,8 @@ export function useTodaySummaryQuery(enabled = true) {
   return useQuery({
     queryKey: overviewQueryKeys.today(),
     queryFn: ({ signal }) => fetchTodaySummary(signal),
-    refetchInterval: TODAY_REFRESH_MS,
+    refetchInterval: (query) => (query.state.data?.hasRunningScan ? 2_000 : TODAY_REFRESH_MS),
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     enabled,
     meta: SUPPRESS
@@ -78,15 +86,16 @@ export function useAssistantWork(canAi: boolean, canForecast: boolean) {
   return { executed, plan }
 }
 
-export function useOverviewData(days: 7 | 30, permissions: readonly Permission[]) {
+export function useOverviewData(params: SalesInsightParams, permissions: readonly Permission[]) {
   const canForecast = hasPermission(permissions, 'forecast:read')
   const canProducts = hasPermission(permissions, 'products:read')
   const canAi = hasPermission(permissions, 'ai:read')
   const today = useTodaySummaryQuery()
 
-  const rollups = useQuery({
-    queryKey: overviewQueryKeys.rollups(days),
-    queryFn: ({ signal }) => fetchOverviewRollups(days, signal),
+  const insights = useQuery({
+    queryKey: overviewQueryKeys.insights(params),
+    queryFn: ({ signal }) => fetchSalesInsights(params, signal),
+    placeholderData: keepPreviousData,
     refetchInterval: TODAY_REFRESH_MS,
     enabled: canForecast,
     meta: SUPPRESS
@@ -117,7 +126,7 @@ export function useOverviewData(days: 7 | 30, permissions: readonly Permission[]
     canForecast,
     canProducts,
     canAi,
-    rollups,
+    insights,
     today,
     products,
     pendingProposals,

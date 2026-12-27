@@ -1,3 +1,6 @@
+import { CASHFLOW_CATEGORIES, CASHFLOW_SUMMARY_PERIODS, POS_PAYMENT_METHODS } from './enums'
+import { INSIGHT_PRESET_DAYS } from './insight-filters'
+
 export const SETTINGS_CONTEXT_MAP = {
   akun: 'akun',
   account: 'akun',
@@ -46,6 +49,7 @@ const SAFE_EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/
 const SAFE_TOKEN_RE = /^[A-Za-z0-9._-]{1,256}$/
 const SAFE_ENTITY_ID_RE = /^[A-Za-z0-9_-]{1,80}$/
 const POSITIVE_INT_RE = /^[1-9]\d{0,5}$/
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export function hasControlChars(raw: string): boolean {
   for (let i = 0; i < raw.length; i += 1) {
@@ -111,6 +115,41 @@ function sanitizePurchaseOrderParams(params: URLSearchParams): URLSearchParams {
   return clean
 }
 
+type ParamRule = (value: string) => boolean
+
+const isDateKey: ParamRule = (value) => DATE_KEY_RE.test(value)
+const oneOf =
+  (allowed: readonly (string | number)[]): ParamRule =>
+  (value) =>
+    allowed.some((item) => String(item) === value)
+
+const OVERVIEW_FILTER_RULES: Record<string, ParamRule> = {
+  rentang: oneOf(INSIGHT_PRESET_DAYS),
+  dari: isDateKey,
+  sampai: isDateKey,
+  kategori: (value) => value.length <= 60 && !hasControlChars(value),
+  menu: (value) => SAFE_ENTITY_ID_RE.test(value)
+}
+
+const CASHFLOW_FILTER_RULES: Record<string, ParamRule> = {
+  periode: oneOf(CASHFLOW_SUMMARY_PERIODS),
+  dari: isDateKey,
+  sampai: isDateKey,
+  kategori: oneOf(CASHFLOW_CATEGORIES),
+  bayar: oneOf(POS_PAYMENT_METHODS)
+}
+
+function sanitizeByRules(
+  params: URLSearchParams,
+  rules: Record<string, ParamRule>
+): URLSearchParams {
+  const clean = new URLSearchParams()
+  for (const [key, value] of params) {
+    if (Object.hasOwn(rules, key) && !clean.has(key) && rules[key](value)) clean.set(key, value)
+  }
+  return clean
+}
+
 export function sanitizeDashboardSubpathQuery(
   subpath: string,
   params: URLSearchParams
@@ -120,6 +159,8 @@ export function sanitizeDashboardSubpathQuery(
   }
   if (subpath === '/pengaturan') return sanitizeSettingsParams(params)
   if (subpath === '/produk/pesanan') return sanitizePurchaseOrderParams(params)
+  if (subpath === '') return sanitizeByRules(params, OVERVIEW_FILTER_RULES)
+  if (subpath === '/keuangan') return sanitizeByRules(params, CASHFLOW_FILTER_RULES)
   return new URLSearchParams()
 }
 

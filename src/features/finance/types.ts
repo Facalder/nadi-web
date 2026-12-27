@@ -24,18 +24,46 @@ export type CashflowItem = {
   createdAt: string
 }
 
+export type CashflowRangeParams = {
+  period?: CashflowSummaryPeriod
+  from?: string
+  to?: string
+}
+
+export type CashflowBreakdownParams = CashflowRangeParams & {
+  category?: CashflowCategory
+  paymentMethod?: PosPaymentMethod
+}
+
+export type CashflowBreakdown = {
+  range: { from: string; to: string; today: string }
+  granularity: 'day' | 'month'
+  flow: Array<{ date: string; inflowIdr: number; outflowIdr: number }>
+  expenseByCategory: Array<{ category: CashflowCategory; amountIdr: number }>
+  salesByPaymentMethod: Array<{
+    paymentMethod: PosPaymentMethod
+    amountIdr: number
+    transactions: number
+  }>
+}
+
 export type CashflowSummary = {
-  period: CashflowSummaryPeriod
+  period: CashflowSummaryPeriod | 'custom'
   posSalesTotalIdr: number
   posSalesCashIdr: number
   posSalesNonCashIdr: number
+  posTaxIdr: number
   posTxCount: number
   otherIncomeIdr: number
   expenseIdr: number
   poExpenseIdr: number
+  nonRawMaterialExpenseIdr: number
+  cogsIdr: number
+  productsWithoutCostCount: number
   totalInflowIdr: number
   totalOutflowIdr: number
   netCashflowIdr: number
+  estimatedProfitIdr: number
 }
 
 export type ShiftItem = {
