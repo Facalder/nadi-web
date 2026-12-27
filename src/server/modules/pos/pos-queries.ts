@@ -159,6 +159,29 @@ export async function findWorkspaceChargeRates(
   return rows[0] ?? null
 }
 
+function selectCheckoutIngredients(db: AppDatabase, workspaceId: string, productIds: string[]) {
+  return db
+    .select({
+      productId: productIngredients.productId,
+      ingredientId: productIngredients.ingredientId,
+      qtyRequired: productIngredients.qtyRequired,
+      ingredientName: products.name,
+      ingredientUnit: products.unit,
+      ingredientStockQty: products.stockQty,
+      ingredientMinStock: products.minStockThreshold
+    })
+    .from(productIngredients)
+    .innerJoin(products, eq(productIngredients.ingredientId, products.id))
+    .where(
+      and(
+        eq(productIngredients.workspaceId, workspaceId),
+        inIds(productIngredients.productId, productIds),
+        isNull(productIngredients.deletedAt),
+        isNull(products.deletedAt)
+      )
+    )
+}
+
 export async function loadCheckoutContext(
   db: AppDatabase,
   params: {
@@ -189,7 +212,8 @@ export async function loadCheckoutContext(
         unit: products.unit,
         stockQty: products.stockQty,
         minStockThreshold: products.minStockThreshold,
-        isActive: products.isActive
+        isActive: products.isActive,
+        archivedAt: products.archivedAt
       })
       .from(products)
       .where(
@@ -199,26 +223,7 @@ export async function loadCheckoutContext(
           isNull(products.deletedAt)
         )
       ),
-    db
-      .select({
-        productId: productIngredients.productId,
-        ingredientId: productIngredients.ingredientId,
-        qtyRequired: productIngredients.qtyRequired,
-        ingredientName: products.name,
-        ingredientUnit: products.unit,
-        ingredientStockQty: products.stockQty,
-        ingredientMinStock: products.minStockThreshold
-      })
-      .from(productIngredients)
-      .innerJoin(products, eq(productIngredients.ingredientId, products.id))
-      .where(
-        and(
-          eq(productIngredients.workspaceId, params.workspaceId),
-          inIds(productIngredients.productId, params.productIds),
-          isNull(productIngredients.deletedAt),
-          isNull(products.deletedAt)
-        )
-      ),
+    selectCheckoutIngredients(db, params.workspaceId, params.productIds),
     params.promoId
       ? db
           .select({
@@ -235,6 +240,7 @@ export async function loadCheckoutContext(
             and(
               eq(promos.id, params.promoId),
               eq(promos.workspaceId, params.workspaceId),
+              isNull(promos.archivedAt),
               isNull(promos.deletedAt)
             )
           )

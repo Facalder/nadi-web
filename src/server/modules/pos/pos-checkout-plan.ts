@@ -165,6 +165,9 @@ function buildDraftLines(ctx: CheckoutCtx, lines: PosCheckoutItemInput[]) {
     if (!prod || !prod.isActive) {
       throw new BadRequestError('Sebagian produk tidak ditemukan atau sedang nonaktif')
     }
+    if (prod.archivedAt) {
+      throw new BadRequestError(`${prod.name} sudah diarsipkan dan tidak bisa dijual`)
+    }
     if (prod.itemType === 'raw_material') {
       throw new BadRequestError(`${prod.name} adalah bahan baku dan tidak bisa dijual di kasir`)
     }

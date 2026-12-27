@@ -22,6 +22,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatIdr, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { cn } from 'cn'
+import { filterPosProducts, getOrderedCategories } from './pos-catalog-helpers'
 import type { PosProductItem } from '../types'
 
 const ALL_CATEGORY = '__all__'
@@ -29,6 +30,7 @@ const ALL_CATEGORY = '__all__'
 function PosCatalogSearchBar({
   search,
   onSearchChange,
+  onEnterSubmit,
   categories,
   activeCategory,
   totalCount,
@@ -36,6 +38,7 @@ function PosCatalogSearchBar({
 }: {
   search: string
   onSearchChange: (next: string) => void
+  onEnterSubmit?: () => void
   categories: readonly string[]
   activeCategory: string
   totalCount: number
@@ -55,6 +58,12 @@ function PosCatalogSearchBar({
           aria-label="Cari menu"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && onEnterSubmit) {
+              e.preventDefault()
+              onEnterSubmit()
+            }
+          }}
         />
         {search && (
           <InputGroupAddon align="inline-end">
@@ -110,6 +119,7 @@ function PosProductCard({
       variant="ghost"
       type="button"
       disabled={outOfStock || reachedMax}
+      title={outOfStock ? 'Stok habis' : reachedMax ? 'Mencapai batas stok tersedia' : undefined}
       onClick={() => onAdd(product)}
       className={cn(
         'h-auto shrink items-stretch justify-start gap-0 p-0 font-normal whitespace-normal',
@@ -194,36 +204,28 @@ export function PosCatalogPane({
     [products]
   )
 
-  const categories = useMemo(() => {
-    const set = new Set<string>()
-    for (const item of sellable) {
-      if (item.category.trim()) set.add(item.category.trim())
-    }
-    const ordered = categoryOrder.map((item) => item.name).filter((name) => set.delete(name))
-    return [...ordered, ...Array.from(set).sort((a, b) => a.localeCompare(b, 'id'))]
-  }, [sellable, categoryOrder])
+  const categories = useMemo(
+    () => getOrderedCategories(sellable, categoryOrder),
+    [sellable, categoryOrder]
+  )
 
   const activeCategory =
     category === ALL_CATEGORY || categories.includes(category) ? category : ALL_CATEGORY
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return sellable.filter((item) => {
-      if (activeCategory !== ALL_CATEGORY && item.category.trim() !== activeCategory) return false
-      if (!q) return true
-      return (
-        item.name.toLowerCase().includes(q) ||
-        (item.sku?.toLowerCase().includes(q) ?? false) ||
-        item.category.toLowerCase().includes(q)
-      )
-    })
-  }, [sellable, activeCategory, search])
+  const filtered = useMemo(
+    () => filterPosProducts(sellable, activeCategory, ALL_CATEGORY, search),
+    [sellable, activeCategory, search]
+  )
 
   return (
     <div className="@container flex h-full min-h-0 flex-col gap-3 overflow-hidden p-4">
       <PosCatalogSearchBar
         search={search}
         onSearchChange={setSearch}
+        onEnterSubmit={() => {
+          const only = filtered.length === 1 ? filtered[0] : undefined
+          if (only && only.availableQty > (cartQtyByProductId.get(only.id) ?? 0)) onAddProduct(only)
+        }}
         categories={categories}
         activeCategory={activeCategory}
         totalCount={sellable.length}

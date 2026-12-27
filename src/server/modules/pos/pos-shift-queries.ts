@@ -1,14 +1,9 @@
 import 'server-only'
-import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import {
-  auditLogs,
-  cashflowEntries,
-  posShifts,
-  posTransactions,
-  workspaceAiPolicies
-} from '@/server/db/schema'
+import { auditLogs, posShifts, posTransactions, workspaceAiPolicies } from '@/server/db/schema'
 import type { PosShiftStatus } from '@/shared/enums'
+import { buildOpenShiftGuard, shiftExpectedCashSql } from './pos-shift-cash'
 
 const SHIFT_FIELDS = {
   id: posShifts.id,
@@ -91,46 +86,6 @@ export async function findOpenShiftForActor(db: AppDatabase, workspaceId: string
   return rows[0] ?? null
 }
 
-export async function sumShiftCashSales(
-  db: AppDatabase,
-  workspaceId: string,
-  shiftId: string
-): Promise<number> {
-  const rows = await db
-    .select({ total: sql<number>`COALESCE(SUM(${posTransactions.totalIdr}), 0)` })
-    .from(posTransactions)
-    .where(
-      and(
-        eq(posTransactions.workspaceId, workspaceId),
-        eq(posTransactions.shiftId, shiftId),
-        eq(posTransactions.paymentMethod, 'cash'),
-        eq(posTransactions.status, 'completed'),
-        isNull(posTransactions.deletedAt)
-      )
-    )
-  return Number(rows[0]?.total ?? 0)
-}
-
-export async function sumShiftCashflowDelta(
-  db: AppDatabase,
-  workspaceId: string,
-  shiftId: string
-): Promise<number> {
-  const rows = await db
-    .select({
-      delta: sql<number>`COALESCE(SUM(CASE WHEN ${cashflowEntries.entryType} = 'other_income' THEN ${cashflowEntries.amountIdr} ELSE -${cashflowEntries.amountIdr} END), 0)`
-    })
-    .from(cashflowEntries)
-    .where(
-      and(
-        eq(cashflowEntries.workspaceId, workspaceId),
-        eq(cashflowEntries.shiftId, shiftId),
-        isNull(cashflowEntries.deletedAt)
-      )
-    )
-  return Number(rows[0]?.delta ?? 0)
-}
-
 export async function openShiftBatch(
   db: AppDatabase,
   params: {
@@ -171,21 +126,6 @@ export async function openShiftBatch(
   ])
 }
 
-function buildCloseShiftGuard(db: AppDatabase, workspaceId: string, shiftId: string) {
-  return db.insert(posShifts).select(
-    db
-      .select()
-      .from(posShifts)
-      .where(
-        and(
-          eq(posShifts.id, shiftId),
-          eq(posShifts.workspaceId, workspaceId),
-          ne(posShifts.status, 'open')
-        )
-      )
-  )
-}
-
 export async function closeShiftBatch(
   db: AppDatabase,
   params: {
@@ -193,24 +133,23 @@ export async function closeShiftBatch(
     workspaceId: string
     actorId: string
     actorRole: string
-    expectedCashIdr: number
     actualCashIdr: number
-    varianceIdr: number
     notes: string | null
     requestId?: string
     now: Date
   }
 ): Promise<void> {
+  const expected = shiftExpectedCashSql(db, params.workspaceId, params.shiftId)
   await db.batch([
-    buildCloseShiftGuard(db, params.workspaceId, params.shiftId),
+    buildOpenShiftGuard(db, params.workspaceId, params.shiftId),
     db
       .update(posShifts)
       .set({
         status: 'closed',
         closedBy: params.actorId,
-        expectedCashIdr: params.expectedCashIdr,
+        expectedCashIdr: expected,
         actualCashIdr: params.actualCashIdr,
-        varianceIdr: params.varianceIdr,
+        varianceIdr: sql`${params.actualCashIdr} - ${expected}`,
         ...(params.notes !== null ? { notes: params.notes } : {}),
         closedAt: params.now,
         updatedAt: params.now
@@ -235,11 +174,7 @@ export async function closeShiftBatch(
       entityId: params.shiftId,
       actorId: params.actorId,
       actorRole: params.actorRole,
-      humanDiffJson: JSON.stringify({
-        expectedCashIdr: params.expectedCashIdr,
-        actualCashIdr: params.actualCashIdr,
-        varianceIdr: params.varianceIdr
-      }),
+      humanDiffJson: sql`(SELECT json_object('expectedCashIdr', expected_cash_idr, 'actualCashIdr', actual_cash_idr, 'varianceIdr', variance_idr) FROM pos_shifts WHERE id = ${params.shiftId})`,
       executionStatus: 'success',
       occurredAt: params.now
     })

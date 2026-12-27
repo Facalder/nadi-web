@@ -1,7 +1,9 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { showApiErrorToast } from '@/lib/api-feedback'
 import { toast } from '@/lib/toast'
+import { isRefundConfirmationError } from '@/shared/api-error'
 import { formatIdr } from '@/shared/format'
 import {
   closePosShift,
@@ -47,6 +49,7 @@ export function usePosCategoriesQuery(enabled: boolean) {
   return useQuery({
     queryKey: posQueryKeys.categories(),
     queryFn: ({ signal }) => fetchPosCategories(signal),
+    staleTime: 5 * 60 * 1000,
     enabled
   })
 }
@@ -65,6 +68,7 @@ export function usePosOptionGroupsQuery(enabled: boolean) {
   return useQuery({
     queryKey: posQueryKeys.optionGroups(),
     queryFn: ({ signal }) => fetchPosOptionGroups(signal),
+    staleTime: 5 * 60 * 1000,
     enabled,
     meta: SUPPRESS_TOAST
   })
@@ -107,72 +111,62 @@ export function usePosRecentTransactionsQuery(q: string, enabled: boolean) {
 
 export function usePosMutations() {
   const queryClient = useQueryClient()
+  const invalidateKeys = (keys: readonly (readonly string[])[]) => {
+    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
+  }
   return {
     openShift: useMutation({
       mutationFn: openPosShift,
-      onSuccess: async () => {
+      onSuccess: () => {
         toast.success('Shift kasir berhasil dibuka.')
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: posQueryKeys.openShifts() }),
-          queryClient.invalidateQueries({ queryKey: ['finance'] }),
-          queryClient.invalidateQueries({ queryKey: ['overview'] })
-        ])
+        invalidateKeys([posQueryKeys.openShifts(), ['finance'], ['overview']])
       }
     }),
     closeShift: useMutation({
       mutationFn: (vars: { shiftId: string; actualCashIdr: number; notes?: string | null }) =>
         closePosShift(vars.shiftId, { actualCashIdr: vars.actualCashIdr, notes: vars.notes }),
-      onSuccess: async (closed) => {
+      onSuccess: (closed) => {
         const variance = closed.varianceIdr ?? 0
         toast.success(
           variance === 0
             ? 'Shift ditutup. Uang kas sesuai.'
             : `Shift ditutup dengan selisih ${variance > 0 ? '+' : ''}${formatIdr(variance)}.`
         )
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: posQueryKeys.openShifts() }),
-          queryClient.invalidateQueries({ queryKey: ['finance'] }),
-          queryClient.invalidateQueries({ queryKey: ['overview'] })
-        ])
+        invalidateKeys([posQueryKeys.openShifts(), ['finance'], ['overview']])
       }
     }),
     createQuickCustomer: useMutation({
       mutationFn: createPosQuickCustomer,
-      onSuccess: async (created) => {
+      onSuccess: (created) => {
         toast.success(`Pelanggan ${created.fullName} berhasil didaftarkan.`)
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: [...posQueryKeys.all, 'customers'] }),
-          queryClient.invalidateQueries({ queryKey: ['customers'] })
-        ])
+        invalidateKeys([[...posQueryKeys.all, 'customers'], ['customers']])
       }
     }),
     checkout: useMutation({
       mutationFn: submitPosCheckout,
-      onSuccess: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: posQueryKeys.products() }),
-          queryClient.invalidateQueries({ queryKey: [...posQueryKeys.all, 'customers'] }),
-          queryClient.invalidateQueries({ queryKey: posQueryKeys.all }),
-          queryClient.invalidateQueries({ queryKey: ['catalog'] }),
-          queryClient.invalidateQueries({ queryKey: ['customers'] }),
-          queryClient.invalidateQueries({ queryKey: ['finance'] }),
-          queryClient.invalidateQueries({ queryKey: ['kitchen'] }),
-          queryClient.invalidateQueries({ queryKey: ['overview'] })
+      onSuccess: () => {
+        invalidateKeys([
+          posQueryKeys.products(),
+          [...posQueryKeys.all, 'customers'],
+          posQueryKeys.all,
+          ['catalog'],
+          ['customers'],
+          ['finance'],
+          ['kitchen'],
+          ['overview']
         ])
       }
     }),
     voidTransaction: useMutation({
-      mutationFn: (vars: { txId: string; reason: string }) =>
-        voidPosTransaction(vars.txId, vars.reason),
-      onSuccess: async (tx) => {
+      mutationFn: (vars: { txId: string; reason: string; refundOutsideDrawer: boolean }) =>
+        voidPosTransaction(vars.txId, vars.reason, vars.refundOutsideDrawer),
+      meta: SUPPRESS_TOAST,
+      onError: (error) => {
+        if (!isRefundConfirmationError(error)) showApiErrorToast(error)
+      },
+      onSuccess: (tx) => {
         toast.success(`Transaksi ${tx.receiptNo} dibatalkan dan stok dikembalikan.`)
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: posQueryKeys.all }),
-          queryClient.invalidateQueries({ queryKey: ['catalog'] }),
-          queryClient.invalidateQueries({ queryKey: ['finance'] }),
-          queryClient.invalidateQueries({ queryKey: ['kitchen'] }),
-          queryClient.invalidateQueries({ queryKey: ['overview'] })
-        ])
+        invalidateKeys([posQueryKeys.all, ['catalog'], ['finance'], ['kitchen'], ['overview']])
       }
     })
   }

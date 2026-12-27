@@ -60,8 +60,8 @@ export function PosOverlays(props: {
         canVoid={props.canVoid}
         voidPending={mutations.voidTransaction.isPending}
         onViewReceipt={ui.setReceipt}
-        onVoid={async (txId, reason) => {
-          await mutations.voidTransaction.mutateAsync({ txId, reason })
+        onVoid={async (txId, reason, refundOutsideDrawer) => {
+          await mutations.voidTransaction.mutateAsync({ txId, reason, refundOutsideDrawer })
         }}
       />
       <PosLineDialog

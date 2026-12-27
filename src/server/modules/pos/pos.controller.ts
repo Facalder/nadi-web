@@ -32,10 +32,10 @@ import {
 import {
   checkoutPosTransaction,
   getWorkspaceTransaction,
-  listWorkspaceTransactions,
-  voidWorkspaceTransaction
+  listWorkspaceTransactions
 } from './pos.service'
 import { checkWorkspaceCheckoutStock } from './pos-stock.service'
+import { voidWorkspaceTransaction } from './pos-void.service'
 
 const shiftIdParam = z.object({ shiftId: z.string().uuid('shiftId harus UUID valid') })
 const txIdParam = z.object({ transactionId: z.string().uuid('transactionId harus UUID valid') })
@@ -102,7 +102,10 @@ const checkoutSchema = z
 const stockCheckSchema = z.object({ items: checkoutSchema.shape.items }).strict()
 
 const voidSchema = z
-  .object({ reason: z.string().trim().min(3, 'Alasan pembatalan minimal 3 karakter').max(240) })
+  .object({
+    reason: z.string().trim().min(3, 'Alasan pembatalan minimal 3 karakter').max(240),
+    refundOutsideDrawer: z.boolean().optional()
+  })
   .strict()
 
 const kitchenStatusSchema = z

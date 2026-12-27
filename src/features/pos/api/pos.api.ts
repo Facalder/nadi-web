@@ -34,7 +34,7 @@ export async function fetchPosCategories(
 ): Promise<Array<{ id: string; name: string }>> {
   const response = await apiClient.get<ApiResponse<Array<{ id: string; name: string }>>>(
     `${API_ROUTES.CATALOG}/categories`,
-    { signal }
+    { params: { itemType: 'finished_good' }, signal }
   )
   return unwrapApiResponse(response)
 }
@@ -144,11 +144,12 @@ export async function fetchPosRecentTransactions(
 
 export async function voidPosTransaction(
   txId: string,
-  reason: string
+  reason: string,
+  refundOutsideDrawer = false
 ): Promise<PosTransactionResult> {
   const response = await apiClient.post<ApiResponse<PosTransactionResult>>(
     `${API_ROUTES.POS}/transactions/${txId}/void`,
-    { reason }
+    { reason, refundOutsideDrawer }
   )
   return unwrapApiResponse(response)
 }

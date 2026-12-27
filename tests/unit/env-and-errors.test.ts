@@ -63,6 +63,12 @@ describe('toAppError dan normalizeOperationalError', () => {
     expect(mapped.code).toBe('SERVICE_UNAVAILABLE')
   })
 
+  it('tidak menyamarkan galat struktur database sebagai database sibuk', () => {
+    expect(toAppError(new Error('D1_ERROR: no such column: item_type')).statusCode).toBe(500)
+    expect(toAppError(new Error('D1_ERROR: no such table: stock_count_tasks')).statusCode).toBe(500)
+    expect(toAppError(new Error('D1_ERROR: database is locked')).statusCode).toBe(503)
+  })
+
   it('memetakan ZodError menjadi 422 ValidationError', () => {
     const result = z.object({ name: z.string().min(2) }).safeParse({ name: '' })
     expect(result.success).toBe(false)

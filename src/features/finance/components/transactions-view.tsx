@@ -160,7 +160,7 @@ export function TransactionsView() {
         rows={items}
         getRowId={(tx) => tx.id}
         searchName="tx-search"
-        searchPlaceholder="Cari nomor struk atau metode bayar…"
+        searchPlaceholder="Cari nomor struk atau nama pelanggan…"
         searchValue={search}
         onSearchValueChange={(v) => {
           setSearch(v)
@@ -216,9 +216,13 @@ export function TransactionsView() {
         onOpenChange={(n) => {
           if (!n) setVoidTarget(null)
         }}
-        onConfirm={async (reason) => {
+        onConfirm={async (reason, refundOutsideDrawer) => {
           if (!voidTarget) return
-          await mutations.voidTx.mutateAsync({ txId: voidTarget.id, reason })
+          await mutations.voidTx.mutateAsync({
+            txId: voidTarget.id,
+            reason,
+            refundOutsideDrawer
+          })
           setDetail(null)
         }}
       />

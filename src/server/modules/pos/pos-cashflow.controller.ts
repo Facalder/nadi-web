@@ -11,8 +11,10 @@ import {
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { cashflowBatchActionSchema } from '@/shared/batch-schemas'
-import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES, CASHFLOW_SUMMARY_PERIODS } from '@/shared/enums'
+import { CASHFLOW_CATEGORIES, CASHFLOW_ENTRY_TYPES } from '@/shared/enums'
+import { cashflowBreakdownQuerySchema, cashflowRangeQuerySchema } from '@/shared/insight-filters'
 import { runCashflowBatchAction } from './pos-cashflow-batch.service'
+import { getWorkspaceCashflowBreakdown } from './pos-cashflow-breakdown.service'
 import {
   createWorkspaceCashflow,
   deleteWorkspaceCashflow,
@@ -27,10 +29,6 @@ const listCashflowQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   entryType: z.enum(CASHFLOW_ENTRY_TYPES).optional(),
   category: z.enum(CASHFLOW_CATEGORIES).optional()
-})
-
-const summaryCashflowQuery = z.object({
-  period: z.enum(CASHFLOW_SUMMARY_PERIODS).default('30d')
 })
 
 const createCashflowSchema = z
@@ -48,13 +46,23 @@ export function mountPosCashflowRoutes(router: Hono<AppEnv>): void {
   router.get(
     '/cashflow/summary',
     requireWorkspacePermission('cashflow:read'),
-    zValidator('query', summaryCashflowQuery, zodValidationHook),
+    zValidator('query', cashflowRangeQuerySchema, zodValidationHook),
     async (c) =>
       jsonOk(
         c,
-        await getWorkspaceCashflowSummary(
+        await getWorkspaceCashflowSummary(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
+      )
+  )
+  router.get(
+    '/cashflow/breakdown',
+    requireWorkspacePermission('cashflow:read'),
+    zValidator('query', cashflowBreakdownQuerySchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await getWorkspaceCashflowBreakdown(
           getActorOrThrow(c),
-          c.req.valid('query').period,
+          c.req.valid('query'),
           getBindings(c)
         )
       )

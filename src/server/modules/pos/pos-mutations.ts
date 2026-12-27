@@ -20,6 +20,7 @@ import type {
 } from '@/shared/enums'
 import type { MenuOptionSnapshot } from '@/shared/menu-options'
 import { buildRollupUpsert, sumLinesByProduct, type SoldLine } from './pos-rollups'
+import { buildOpenShiftGuard } from './pos-shift-cash'
 
 type CheckoutItem = SoldLine & {
   productNameSnapshot: string
@@ -124,6 +125,7 @@ export async function checkoutPosTransactionBatch(
   params: CheckoutBatchParams
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
+    ...(params.shiftId ? [buildOpenShiftGuard(db, params.workspaceId, params.shiftId)] : []),
     ...params.stockDeductions
       .filter((ded) => ded.qtyDelta < 0)
       .map((ded) => buildStockGuard(db, params.workspaceId, ded.productId, -ded.qtyDelta)),

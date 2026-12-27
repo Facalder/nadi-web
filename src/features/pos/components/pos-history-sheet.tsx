@@ -2,21 +2,10 @@
 
 import { Item } from '@/components/ui/item'
 import { useState } from 'react'
-import { useForm } from '@tanstack/react-form'
 import { MagnifyingGlassIcon, PrinterIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import {
   Sheet,
@@ -27,12 +16,11 @@ import {
   SheetTitle
 } from '@/components/ui/sheet'
 import { useDebouncedValue } from '@/hooks/use-table-state'
-import { getFirstFieldError } from '@/lib/form-helpers'
 import { formatDateTimeId, formatIdr, PAYMENT_METHOD_LABELS } from '@/shared/format'
-import { voidTransactionFormSchema } from '@/shared/ops-schemas'
 import { formatQueueNumber } from '@/shared/phone'
 import { usePosRecentTransactionsQuery } from '../hooks/use-pos'
 import type { PosTransactionResult } from '../types'
+import { PosVoidDialog } from './pos-void-dialog'
 
 const FULFILLMENT_LABELS: Record<PosTransactionResult['fulfillmentStatus'], string> = {
   queued: 'Antre dapur',
@@ -40,95 +28,6 @@ const FULFILLMENT_LABELS: Record<PosTransactionResult['fulfillmentStatus'], stri
   ready: 'Siap',
   completed: 'Selesai',
   voided: 'Dibatalkan'
-}
-
-function PosVoidDialog({
-  target,
-  pending,
-  onClose,
-  onConfirm
-}: {
-  target: PosTransactionResult | null
-  pending: boolean
-  onClose: () => void
-  onConfirm: (txId: string, reason: string) => Promise<void>
-}) {
-  const form = useForm({
-    defaultValues: { reason: '' },
-    validators: { onChange: voidTransactionFormSchema, onSubmit: voidTransactionFormSchema },
-    onSubmit: async ({ value }) => {
-      if (!target) return
-      await onConfirm(target.id, value.reason.trim())
-      form.reset()
-      onClose()
-    }
-  })
-
-  return (
-    <Dialog
-      open={Boolean(target)}
-      onOpenChange={(next) => {
-        if (!next) {
-          form.reset()
-          onClose()
-        }
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            Batalkan {target ? formatQueueNumber(target.queueNumber, target.receiptNo) : ''}?
-          </DialogTitle>
-          <DialogDescription>
-            Stok akan dikembalikan otomatis dan layar dapur akan menerima tanda dibatalkan.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          method="POST"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void form.handleSubmit()
-          }}
-        >
-          <div className="px-5 pb-5">
-            <form.Field name="reason">
-              {(field) => {
-                const err = getFirstFieldError(
-                  field.state.meta.errors,
-                  field.state.meta.isBlurred || form.state.submissionAttempts > 0
-                )
-                return (
-                  <Field data-invalid={Boolean(err)}>
-                    <FieldLabel htmlFor="pos-void-reason">Alasan pembatalan</FieldLabel>
-                    <Input
-                      id="pos-void-reason"
-                      name="reason"
-                      autoComplete="off"
-                      placeholder="Contoh: Pembeli salah pesan menu…"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                    />
-                    {err && <FieldError>{err}</FieldError>}
-                  </Field>
-                )
-              }}
-            </form.Field>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-              Batal
-            </Button>
-            <Button type="submit" variant="destructive" disabled={pending}>
-              {pending ? 'Membatalkan…' : 'Batalkan Transaksi'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 function PosHistoryRow({
@@ -211,7 +110,7 @@ export function PosHistorySheet({
   canVoid: boolean
   voidPending: boolean
   onViewReceipt: (tx: PosTransactionResult) => void
-  onVoid: (txId: string, reason: string) => Promise<void>
+  onVoid: (txId: string, reason: string, refundOutsideDrawer: boolean) => Promise<void>
 }) {
   const [search, setSearch] = useState('')
   const debounced = useDebouncedValue(search, 250)

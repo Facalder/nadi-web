@@ -33,10 +33,9 @@ import {
   findOpenShiftForActor,
   findShiftById,
   listShiftsCursor,
-  openShiftBatch,
-  sumShiftCashflowDelta,
-  sumShiftCashSales
+  openShiftBatch
 } from './pos-shift-queries'
+import { findShiftExpectedCash } from './pos-shift-cash'
 import { updateKitchenStatusBatch } from './pos-void-mutations'
 import type {
   CloseShiftInput,
@@ -77,11 +76,10 @@ export async function listWorkspaceShifts(
       if (row.status !== 'open') {
         return dto
       }
-      const [cashSales, cashflowDelta] = await Promise.all([
-        sumShiftCashSales(db, workspace.workspaceId, row.id),
-        sumShiftCashflowDelta(db, workspace.workspaceId, row.id)
-      ])
-      return { ...dto, expectedCashIdr: row.openingCashIdr + cashSales + cashflowDelta }
+      return {
+        ...dto,
+        expectedCashIdr: await findShiftExpectedCash(db, workspace.workspaceId, row.id)
+      }
     })
   )
   return { ...page, items }
@@ -145,20 +143,12 @@ export async function closeWorkspaceShift(
       'SHIFT_OWNERSHIP_REQUIRED'
     )
   }
-  const [cashSales, shiftCashflowDelta] = await Promise.all([
-    sumShiftCashSales(db, workspace.workspaceId, shiftId),
-    sumShiftCashflowDelta(db, workspace.workspaceId, shiftId)
-  ])
-  const expectedCashIdr = shift.openingCashIdr + cashSales + shiftCashflowDelta
-  const varianceIdr = input.actualCashIdr - expectedCashIdr
   await closeShiftBatch(db, {
     shiftId,
     workspaceId: workspace.workspaceId,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
-    expectedCashIdr,
     actualCashIdr: input.actualCashIdr,
-    varianceIdr,
     notes: input.notes !== undefined ? input.notes?.trim() || null : null,
     requestId,
     now: new Date()

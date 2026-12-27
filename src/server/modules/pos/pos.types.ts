@@ -131,6 +131,7 @@ export type PosTransactionDto = {
 
 export type VoidTransactionInput = {
   reason: string
+  refundOutsideDrawer?: boolean
 }
 
 export type UpdateKitchenStatusInput = {
@@ -171,17 +172,22 @@ export type CreateCashflowInput = {
 }
 
 export type CashflowSummaryDto = {
-  period: CashflowSummaryPeriod
+  period: CashflowSummaryPeriod | 'custom'
   posSalesTotalIdr: number
   posSalesCashIdr: number
   posSalesNonCashIdr: number
+  posTaxIdr: number
   posTxCount: number
   otherIncomeIdr: number
   expenseIdr: number
   poExpenseIdr: number
+  nonRawMaterialExpenseIdr: number
+  cogsIdr: number
+  productsWithoutCostCount: number
   totalInflowIdr: number
   totalOutflowIdr: number
   netCashflowIdr: number
+  estimatedProfitIdr: number
 }
 
 export type ListCashflowQuery = {

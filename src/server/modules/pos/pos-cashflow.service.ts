@@ -4,14 +4,18 @@ import {
   buildCursorPage,
   computeTrashPurgeDate,
   decodeTimestampCursor,
+  formatBusinessDate,
   requireActiveWorkspace,
   requireDb,
-  resolvePageLimit
+  resolvePageLimit,
+  utcOffsetMs
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
-import type { CashflowSummaryPeriod } from '@/shared/enums'
+import { addDaysToDateKey } from '@/shared/calendar-dates'
+import type { CashflowRangeQuery } from '@/shared/insight-filters'
+import type { CashflowWindow } from './pos-cashflow-breakdown.types'
 import {
   createCashflowBatch,
   findCashflowById,
@@ -29,53 +33,49 @@ import type {
   ListCashflowQuery
 } from './pos.types'
 
-const DAY_MS = 86_400_000
-
-function resolvePeriodStart(
-  period: CashflowSummaryPeriod,
+export function resolveCashflowWindow(
+  query: CashflowRangeQuery,
   timezone: string,
   now: Date
-): Date | null {
-  if (period === 'all') {
-    return null
+): CashflowWindow {
+  const today = formatBusinessDate(now, timezone)
+  const offsetMs = utcOffsetMs(now, timezone)
+  const midnight = (dateKey: string) => new Date(Date.parse(`${dateKey}T00:00:00Z`) - offsetMs)
+  const custom = query.from && query.to ? { from: query.from, to: query.to } : null
+  const daysBack = { today: 0, '7d': 6, '30d': 29, all: null }[query.period]
+  const sinceDateKey =
+    custom?.from ?? (daysBack === null ? null : addDaysToDateKey(today, -daysBack))
+  return {
+    today,
+    offsetMs,
+    sinceDateKey,
+    untilDateKey: custom?.to ?? null,
+    since: sinceDateKey ? midnight(sinceDateKey) : null,
+    until: custom ? midnight(addDaysToDateKey(custom.to, 1)) : null
   }
-  const [hour, minute, second] = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  })
-    .format(now)
-    .split(':')
-    .map(Number)
-  const elapsedMs = (hour * 3600 + minute * 60 + second) * 1000 + now.getMilliseconds()
-  const todayStart = new Date(now.getTime() - elapsedMs)
-  if (period === 'today') {
-    return todayStart
-  }
-  const daysBack = period === '7d' ? 6 : 29
-  return new Date(todayStart.getTime() - daysBack * DAY_MS)
 }
 
 export async function getWorkspaceCashflowSummary(
   actor: AuthActor,
-  period: CashflowSummaryPeriod,
+  query: CashflowRangeQuery,
   bindings: RuntimeBindings
 ): Promise<CashflowSummaryDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
   const timezone = await findCashflowWorkspaceTimezone(db, workspace.workspaceId)
-  const since = resolvePeriodStart(period, timezone, new Date())
-  const totals = await queryCashflowSummaryTotals(db, workspace.workspaceId, since)
+  const window = resolveCashflowWindow(query, timezone, new Date())
+  const totals = await queryCashflowSummaryTotals(db, workspace.workspaceId, window)
   const totalInflowIdr = totals.posSalesTotalIdr + totals.otherIncomeIdr
   const totalOutflowIdr = totals.expenseIdr
+  const estimatedProfitIdr =
+    totals.posSalesTotalIdr - totals.posTaxIdr - totals.cogsIdr - totals.nonRawMaterialExpenseIdr
   return {
-    period,
+    period: window.untilDateKey ? 'custom' : query.period,
     ...totals,
     totalInflowIdr,
     totalOutflowIdr,
-    netCashflowIdr: totalInflowIdr - totalOutflowIdr
+    netCashflowIdr: totalInflowIdr - totalOutflowIdr,
+    estimatedProfitIdr
   }
 }
 

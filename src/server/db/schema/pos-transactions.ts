@@ -24,6 +24,7 @@ export const posTransactions = sqliteTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     shiftId: text('shift_id').references(() => posShifts.id, { onDelete: 'set null' }),
+    refundShiftId: text('refund_shift_id').references(() => posShifts.id, { onDelete: 'set null' }),
     receiptNo: text('receipt_no').notNull(),
     queueNumber: integer('queue_number'),
     businessDate: text('business_date'),
@@ -75,6 +76,9 @@ export const posTransactions = sqliteTable(
     index('idx_pos_tx_ws_updated').on(t.workspaceId, t.updatedAt).where(isNull(t.deletedAt)),
     index('idx_pos_tx_ws_bdate_queue')
       .on(t.workspaceId, t.businessDate, t.queueNumber)
-      .where(isNull(t.deletedAt))
+      .where(isNull(t.deletedAt)),
+    index('idx_pos_tx_ws_refund_shift')
+      .on(t.workspaceId, t.refundShiftId)
+      .where(sql`${t.refundShiftId} IS NOT NULL AND ${t.deletedAt} IS NULL`)
   ]
 )

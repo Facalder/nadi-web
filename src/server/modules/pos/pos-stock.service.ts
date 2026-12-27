@@ -9,6 +9,7 @@ import { findStockShortages } from './pos-checkout-plan'
 import { checkoutPosTransactionBatch } from './pos-mutations'
 import { loadCheckoutOptionGroups } from './pos-option-queries'
 import { loadCheckoutContext } from './pos-queries'
+import { findShiftById } from './pos-shift-queries'
 import type { PosCheckoutItemInput } from './pos.types'
 
 async function loadStockShortages(
@@ -41,6 +42,12 @@ export async function commitCheckout(
   try {
     await checkoutPosTransactionBatch(db, params)
   } catch (error) {
+    if (params.shiftId) {
+      const shift = await findShiftById(db, params.workspaceId, params.shiftId)
+      if (shift?.status !== 'open') {
+        throw new ConflictError('Shift kasir tidak ditemukan atau sudah ditutup', 'SHIFT_NOT_OPEN')
+      }
+    }
     const shortages = await loadStockShortages(db, params.workspaceId, lines)
     if (shortages.length > 0) {
       throw new ConflictError(describeShortages(shortages), 'INSUFFICIENT_STOCK')

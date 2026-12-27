@@ -35,6 +35,10 @@ export class ApiClientError extends Error {
   }
 }
 
+export function isRefundConfirmationError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.code === 'REFUND_CONFIRMATION_REQUIRED'
+}
+
 const TECHNICAL_ERROR_PATTERN =
   /SQLITE_|D1_ERROR|ECONN|ETIMEDOUT|ENOTFOUND|ERR_[A-Z0-9_]+|HTTP\s*\d{3}|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read|Unexpected token|FetchError|NetworkError|AxiosError|Request failed with status code|^[A-Z0-9_]{4,}$/
 

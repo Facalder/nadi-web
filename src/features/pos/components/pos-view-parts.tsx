@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import {
   ClockCounterClockwiseIcon,
   ClockIcon,
@@ -115,6 +116,18 @@ export function PosShiftStatusBar({
   )
 }
 
+function useIsLgViewport(): boolean {
+  const [isLg, setIsLg] = useState(true)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setIsLg(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  return isLg
+}
+
 export function PosSplitWorkspace({
   catalogNode,
   cartNode,
@@ -130,9 +143,10 @@ export function PosSplitWorkspace({
   mobileTab: PosMobileTab
   onMobileTabChange: (tab: PosMobileTab) => void
 }) {
-  return (
-    <>
-      <div className="hidden min-h-0 flex-1 overflow-hidden lg:flex">
+  const isLg = useIsLgViewport()
+  if (isLg) {
+    return (
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <ResizablePanelGroup orientation="horizontal" className="h-full min-h-0 w-full">
           <ResizablePanel defaultSize={63} minSize={48} className="min-h-0">
             {catalogNode}
@@ -143,47 +157,49 @@ export function PosSplitWorkspace({
           </ResizablePanel>
         </ResizablePanelGroup>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:hidden">
-        <Tabs
-          value={mobileTab}
-          onValueChange={(next) => onMobileTabChange(next as PosMobileTab)}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <div className="border-b border-border px-4 py-2">
-            <TabsList className="w-full">
-              <TabsTrigger value="catalog" className="min-h-9 flex-1">
-                Katalog Menu
-              </TabsTrigger>
-              <TabsTrigger value="cart" className="min-h-9 flex-1">
-                Keranjang ({totalItemsCount})
-              </TabsTrigger>
-            </TabsList>
+    )
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <Tabs
+        value={mobileTab}
+        onValueChange={(next) => onMobileTabChange(next as PosMobileTab)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="border-b border-border px-4 py-2">
+          <TabsList className="w-full">
+            <TabsTrigger value="catalog" className="min-h-9 flex-1">
+              Katalog Menu
+            </TabsTrigger>
+            <TabsTrigger value="cart" className="min-h-9 flex-1">
+              Keranjang ({totalItemsCount})
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="catalog" className="mt-0 min-h-0 flex-1 overflow-hidden">
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="min-h-0 flex-1">{catalogNode}</div>
+            {totalItemsCount > 0 && (
+              <div className="border-t border-border bg-popover px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] inset-shadow-ui-surface">
+                <Button
+                  type="button"
+                  onClick={() => onMobileTabChange('cart')}
+                  className="h-11 w-full justify-between gap-2"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShoppingCartSimpleIcon aria-hidden="true" />
+                    Lihat Keranjang ({totalItemsCount})
+                  </span>
+                  <span className="type-numeric">{formatIdr(totalIdr)}</span>
+                </Button>
+              </div>
+            )}
           </div>
-          <TabsContent value="catalog" className="mt-0 min-h-0 flex-1 overflow-hidden">
-            <div className="flex h-full min-h-0 flex-col">
-              <div className="min-h-0 flex-1">{catalogNode}</div>
-              {totalItemsCount > 0 && (
-                <div className="border-t border-border bg-popover px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] inset-shadow-ui-surface">
-                  <Button
-                    type="button"
-                    onClick={() => onMobileTabChange('cart')}
-                    className="h-11 w-full justify-between gap-2"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShoppingCartSimpleIcon aria-hidden="true" />
-                      Lihat Keranjang ({totalItemsCount})
-                    </span>
-                    <span className="type-numeric">{formatIdr(totalIdr)}</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          </TabsContent>
-          <TabsContent value="cart" className="mt-0 min-h-0 flex-1 overflow-hidden">
-            {cartNode}
-          </TabsContent>
-        </Tabs>
-      </div>
-    </>
+        </TabsContent>
+        <TabsContent value="cart" className="mt-0 min-h-0 flex-1 overflow-hidden">
+          {cartNode}
+        </TabsContent>
+      </Tabs>
+    </div>
   )
 }

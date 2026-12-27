@@ -3,7 +3,9 @@
 import { Item } from '@/components/ui/item'
 import { useForm } from '@tanstack/react-form'
 import { WarningCircleIcon } from '@phosphor-icons/react'
+import { useState } from 'react'
 import { OrderLineDetails } from '@/components/layout/order-line-details'
+import { RefundOutsideDrawerField } from '@/components/layout/refund-drawer-field'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +26,7 @@ import {
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { getFirstFieldError } from '@/lib/form-helpers'
+import { isRefundConfirmationError } from '@/shared/api-error'
 import {
   formatDateTimeId,
   formatIdr,
@@ -145,19 +148,37 @@ export function VoidTransactionDialog({
   open: boolean
   pending: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (reason: string) => Promise<void>
+  onConfirm: (reason: string, refundOutsideDrawer: boolean) => Promise<void>
 }) {
+  const [needsRefundChoice, setNeedsRefundChoice] = useState(false)
+  const [outsideDrawer, setOutsideDrawer] = useState(false)
   const form = useForm({
     defaultValues: { reason: '' },
     validators: { onSubmit: voidTransactionFormSchema },
     onSubmit: async ({ value }) => {
-      await onConfirm(value.reason.trim())
-      form.reset()
-      onOpenChange(false)
+      try {
+        await onConfirm(value.reason.trim(), outsideDrawer)
+      } catch (error) {
+        if (!isRefundConfirmationError(error)) throw error
+        setNeedsRefundChoice(true)
+        return
+      }
+      close()
     }
   })
+  const close = () => {
+    form.reset()
+    setNeedsRefundChoice(false)
+    setOutsideDrawer(false)
+    onOpenChange(false)
+  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close()
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Batalkan transaksi?</DialogTitle>
@@ -197,12 +218,23 @@ export function VoidTransactionDialog({
                 )
               }}
             </form.Field>
+            {needsRefundChoice ? (
+              <RefundOutsideDrawerField
+                id="void-outside-drawer"
+                checked={outsideDrawer}
+                onCheckedChange={setOutsideDrawer}
+              />
+            ) : null}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={close}>
               Tutup
             </Button>
-            <Button type="submit" variant="destructive" disabled={pending}>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={pending || (needsRefundChoice && !outsideDrawer)}
+            >
               {pending ? 'Membatalkan…' : 'Ya, Batalkan'}
             </Button>
           </DialogFooter>

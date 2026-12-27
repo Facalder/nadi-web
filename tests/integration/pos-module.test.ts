@@ -262,7 +262,7 @@ describe('Modul pos (tutup shift, void transaksi, cashflow)', () => {
       bindings,
       'POST',
       `/pos/transactions/${txId}/void`,
-      { reason: 'Salah input pesanan' },
+      { reason: 'Salah input pesanan', refundOutsideDrawer: true },
       ownerCookie
     )
     expect(voidRes.status).toBe(200)

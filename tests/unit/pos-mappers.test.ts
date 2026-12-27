@@ -34,7 +34,8 @@ describe('POS checkout calculation & promo discount', () => {
             unit: 'pcs',
             stockQty: 10,
             minStockThreshold: 5,
-            isActive: true
+            isActive: true,
+            archivedAt: null
           }
         ],
         ingredients: [

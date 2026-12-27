@@ -24,19 +24,12 @@ import { loadCheckoutOptionGroups } from './pos-option-queries'
 import {
   findTransactionById,
   findTransactionByIdempotencyKey,
-  findWorkspaceTimezone,
   listTransactionItemsForOrders,
   listTransactionsCursor,
   loadCheckoutContext
 } from './pos-queries'
 import { findNextQueueNumber, findOpenShiftForActor, findShiftById } from './pos-shift-queries'
-import { listTxStockMovements, voidPosTransactionBatch } from './pos-void-mutations'
-import type {
-  ListTransactionsQuery,
-  PosCheckoutInput,
-  PosTransactionDto,
-  VoidTransactionInput
-} from './pos.types'
+import type { ListTransactionsQuery, PosCheckoutInput, PosTransactionDto } from './pos.types'
 
 async function markLowStockDirtyFlag(
   workspaceId: string,
@@ -243,52 +236,4 @@ export async function checkoutPosTransaction(
     transaction: await getWorkspaceTransaction(actor, txId, bindings),
     idempotentReplay: false
   }
-}
-
-export async function voidWorkspaceTransaction(
-  actor: AuthActor,
-  txId: string,
-  input: VoidTransactionInput,
-  bindings: RuntimeBindings,
-  requestId?: string
-): Promise<PosTransactionDto> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const tx = await findTransactionById(db, workspace.workspaceId, txId)
-  if (!tx) throw new NotFoundError('Transaksi POS tidak ditemukan')
-  if (tx.status === 'voided') {
-    throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
-  }
-  const [itemMap, movements, timezone] = await Promise.all([
-    listTransactionItemsForOrders(db, workspace.workspaceId, [txId]).then(groupTxItems),
-    listTxStockMovements(db, workspace.workspaceId, txId),
-    findWorkspaceTimezone(db, workspace.workspaceId)
-  ])
-  const stockReversals = movements
-    .filter((m) => m.qtyDelta < 0)
-    .map((m) => ({
-      productId: m.productId,
-      restoreQty: Math.abs(m.qtyDelta),
-      qtyAfter: m.currentStockQty + Math.abs(m.qtyDelta)
-    }))
-
-  await voidPosTransactionBatch(db, {
-    txId,
-    workspaceId: workspace.workspaceId,
-    customerId: tx.customerId,
-    totalIdr: tx.totalIdr,
-    businessDate: formatBusinessDate(tx.transactedAt, timezone),
-    reason: input.reason.trim(),
-    items: itemMap.get(txId) ?? [],
-    stockReversals,
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    requestId,
-    now: new Date()
-  }).catch(async (error: unknown) => {
-    const current = await findTransactionById(db, workspace.workspaceId, txId)
-    if (current?.status !== 'voided') throw error
-    throw new ConflictError('Transaksi sudah dibatalkan sebelumnya', 'ALREADY_VOIDED')
-  })
-  return getWorkspaceTransaction(actor, txId, bindings)
 }

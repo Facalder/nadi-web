@@ -81,6 +81,14 @@ describe('table, tax and service charge', () => {
       { actualCashIdr: 45100 }
     )
     expect(closed.data.expectedCashIdr).toBe(45100)
+
+    const summary = await owner('GET', '/pos/cashflow/summary?period=today')
+    expect(summary.data).toMatchObject({
+      posSalesTotalIdr: 45100,
+      posTaxIdr: 4100,
+      netCashflowIdr: 45100,
+      estimatedProfitIdr: 41000
+    })
   })
 
   it('menolak tarif di luar batas dan perubahan oleh kasir', async () => {

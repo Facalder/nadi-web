@@ -124,6 +124,24 @@ export function formatBusinessDate(date: Date, timezone = 'Asia/Jakarta'): strin
   }
 }
 
+export function utcOffsetMs(now: Date, timezone: string): number {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }
+  let clock: string
+  try {
+    clock = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: timezone }).format(now)
+  } catch {
+    clock = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'Asia/Jakarta' }).format(now)
+  }
+  const [hour, minute] = clock.split(':').map(Number)
+  const midnight = Date.parse(`${formatBusinessDate(now, timezone)}T00:00:00Z`)
+  const wholeMinute = now.getTime() - (now.getTime() % 60_000)
+  return midnight + (hour * 60 + minute) * 60_000 - wholeMinute
+}
+
 const uuidHeaderSchema = z.string().uuid()
 
 export function parseIdempotencyKeyHeader(raw: string | undefined): string | null {
