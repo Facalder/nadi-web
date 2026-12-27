@@ -257,6 +257,17 @@ export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile):
           message: forbiddenTag.message
         })
       }
+      if (
+        !file.startsWith('src/components/ui/') &&
+        getAttr(node.attributes, 'dangerouslySetInnerHTML')
+      ) {
+        violations.push({
+          file,
+          line,
+          rule: 'no-dangerously-set-inner-html',
+          message: 'Dilarang dangerouslySetInnerHTML di luar src/components/ui/**'
+        })
+      }
       violations.push(...checkFormControlAttrs(file, tagName, node.attributes, line))
       violations.push(...checkButtonUx(file, tagName, node.attributes, line))
       violations.push(...checkPhosphorIconA11y(file, tagName, node.attributes, line, phosphorIcons))

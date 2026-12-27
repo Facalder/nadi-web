@@ -15,6 +15,19 @@
 - **Anatomi Standar Tabel:** Setiap tampilan tabel data wajib menggunakan `TableToolbar` (pencarian dengan tombol hapus, `Filter` popover dengan badge jumlah aktif & reset, `Urutkan` dropdown radio beserta arah, `Kolom` dropdown checkbox, serta tombol `Muat ulang` dengan animasi putar saat memuat), `TableBody` dengan state `isRefreshing` dan animasi perubahan data (`table-row-enter` + `table-row-flash` halus), `TableRowActions` dengan default 3 aksi baris (Edit, Hapus, dan Aksi lainnya via dropdown menu; ikon `#0055FF` light / `#6699FF` dark), serta `TablePagination` (sisi kiri: tombol prev, nomor halaman, dan next; sisi kanan: pemilih `Baris per halaman`, ringkasan `{totalItems} data`, serta tombol `Sebelumnya`/`Berikutnya`).
 - **Media & Gambar:** Wajib memakai komponen resmi `Image` dari `next/image` (dilarang `<img>` mentah), dengan `alt` deskriptif (`alt=""` untuk dekoratif) serta `width`/`height` atau `fill` + `sizes` untuk mencegah CLS.
 
+## Grafik
+
+Berlaku untuk semua grafik data dan menggantikan palet lima warna di atas untuk keperluan grafik.
+
+- **Warna:** satu seri memakai `--chart-1`. Dua seri memakai `--chart-1` dan `--chart-2`. `--chart-3` sampai `--chart-5` tidak dipakai untuk membedakan kategori (gagal uji buta warna). Kategori lebih dari dua digambar sebagai batang berperingkat satu warna.
+- **Bentuk:** ujung batang `4px`, garis bantu tipis tanpa putus-putus, teks memakai token teks. Tanpa gradient, donat, sumbu ganda, atau angka di tiap batang. Pengecualian: batang berperingkat menulis nilainya langsung, sehingga tidak butuh tooltip dan ketukan selalu berarti memilih.
+- **Komponen:** `ChartPanel` (judul, kalimat insight, keadaan memuat/kosong/gagal/data lama, "Lihat angka"), `ColumnPlot`, `FlowPlot`, `LinesPlot` (dari `chart-lazy.tsx`, agar Recharts dimuat saat grafik mendekati layar), `ChartRanked`, `ChartSeriesToggle`, dan `ChartFilterBar`.
+- **Insight:** satu kalimat per grafik, dihitung kode di `src/shared/chart-insights.ts`, dan tidak tampil bila datanya terlalu sedikit.
+- **Satuan:** ditulis sekali di atas sumbu (`ribu rupiah`), sehingga label sumbu pendek.
+- **Filter:** satu baris di atas grafik, berlaku untuk semua grafik di bawahnya, disimpan di alamat halaman, dan tampil sebagai label yang bisa dihapus. Pilihan khusus satu grafik diletakkan di grafik itu. Yang terpilih ditandai ikon centang, bukan warna saja.
+- **Gerak:** batang dan garis tidak dianimasikan; saat filter berganti, grafik lama meredup lalu diganti tanpa kerangka.
+- **Akses:** setiap nilai juga ada di tabel "Lihat angka"; SVG punya `aria-label`; sentuhan vertikal tetap menggulir halaman.
+
 ## Breakpoint & Responsivitas
 
 - Target viewport uji: `320px`, `390px`, `768px`, `1024px`, dan `1440px`.

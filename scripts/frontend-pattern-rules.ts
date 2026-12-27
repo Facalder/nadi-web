@@ -20,7 +20,12 @@ function checkAppRouterRsc(facts: FileAstFacts): RuleViolation[] {
 }
 
 function checkForbiddenUiLibs(facts: FileAstFacts): RuleViolation[] {
-  if (!facts.file.startsWith('src/components/') && !facts.file.startsWith('src/features/')) {
+  if (
+    !facts.file.startsWith('src/components/') &&
+    !facts.file.startsWith('src/features/') &&
+    !facts.file.startsWith('src/app/') &&
+    !facts.file.startsWith('src/lib/')
+  ) {
     return []
   }
   const violations: RuleViolation[] = []

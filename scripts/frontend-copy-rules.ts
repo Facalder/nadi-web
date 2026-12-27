@@ -31,10 +31,13 @@ const SHARED_COPY_FILES = new Set([
   'src/lib/axios.ts',
   'src/shared/api-error.ts',
   'src/shared/format.ts',
+  'src/shared/hitl-labels.ts',
+  'src/shared/permission-labels.ts',
   'src/shared/rbac-labels.ts'
 ])
 
 const FORBIDDEN_TERMS: readonly { pattern: RegExp; hint: string }[] = [
+  { pattern: /\bbarang\s*&\s*stok\b/i, hint: 'Ganti "Barang & Stok" dengan "Menu & Stok"' },
   { pattern: /\bworkspace\b/i, hint: 'Ganti "workspace" dengan "toko"' },
   { pattern: /\banda\b/i, hint: 'Ganti "Anda" dengan "kamu" atau akhiran "-mu"' },
   { pattern: /\bpesanan stok\b/i, hint: 'Ganti "Pesanan Stok" dengan "Belanja Stok"' },

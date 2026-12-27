@@ -10,6 +10,8 @@ Dokumen ini mendefinisikan kontrak penanganan kesalahan end-to-end serta standar
 - **Validasi Terpusat:** Seluruh `zValidator(...)` wajib meneruskan `zodValidationHook` sebagai argumen ke-3 agar error validasi selalu menghasilkan status `422` dengan envelope `ApiErrorResponse` (`error.issues`).
 - **Sanitasi `5xx` (Zero Leak):** `toAppError()` memetakan `ZodError`, error SQLite/D1 (`UNIQUE` -> 409, `FOREIGNKEY`/`CHECK`/`NOTNULL` -> 400, `SQLITE_BUSY`/`D1_ERROR` -> 503), `AggregateError`, dan `HTTPException`. Seluruh error dengan status `>= 500` wajib disanitasi pesannya sebelum dikirim ke klien; detail asli hanya dicatat oleh Pino logger dengan `requestId` dan field sensitif ter-redact.
 - **Anti-Silent Failure:** Aturan `no-empty` melarang blok `catch {}` kosong. Pengecualian hanya untuk probe non-fatal yang secara eksplisit mengembalikan status degradasi (`health.service.ts`) atau fallback runtime (`getRuntimeBindings`).
+- **Isolasi Efek Samping Pasca-Commit:** Setelah mutasi D1 (`db.batch`) berhasil commit, kegagalan efek samping non-kritis (invalidasi cache KV, notifikasi, trace tambahan) wajib ditangkap dan dicatat ke logger tanpa mengubah respons sukses menjadi `503`.
+- **Validasi Parsial & Pemulihan Proses Asinkron:** Pada operasi batch AI, satu baris cacat tidak boleh menggugurkan seluruh saran; laporkan alasan kegagalan per baris sementara eksekusi akhir tetap atomik. Proses asinkron yang melewati batas waktu stale (`90` detik) wajib ditandai gagal dengan pembaruan bersyarat `WHERE status = 'processing'` agar respons terlambat tidak menimpa percobaan ulang.
 
 ### Lapisan Transport & Klien (`src/shared/api-error.ts`, `src/lib/axios.ts`)
 

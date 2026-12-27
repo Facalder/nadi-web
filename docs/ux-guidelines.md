@@ -66,9 +66,11 @@ _Postel's Law, Tesler's Law, Parkinson's Law_
 
 _Doherty Threshold, Flow_
 
-- Setiap aksi wajib memberi umpan balik yang terlihat dalam 400ms, walaupun prosesnya belum selesai.
-- Tombol yang memproses wajib nonaktif dan labelnya berubah. Contoh: "Menyimpan…".
-- Pemuatan memakai `DataLoadingState`, data kosong memakai `DataEmptyState`, dan galat memakai `DataErrorState` dengan `onRetry`. Ketiganya ada di `src/components/layout/state-views.tsx`.
+- Setiap aksi wajib memberi umpan balik yang terlihat dalam 400ms (target `< 100ms` untuk klik lokal dan kembalian kasir pasca-respons server), walaupun sinkronisasi latar belum selesai.
+- Tombol yang memproses wajib nonaktif dan labelnya berubah. Contoh: "Menyimpan…". Pada kartu daftar, tampilkan status memproses hanya di kartu yang sedang diputuskan.
+- **Tiga Keadaan Jujur:** Pemuatan memakai `DataLoadingState`, data kosong memakai `DataEmptyState`, dan galat memakai `DataErrorState` dengan `onRetry` (`src/components/layout/state-views.tsx`). Dilarang menampilkan status aman atau angka nol palsu (`"Semua stok aman"`, `"Rp0"`) saat data masih memuat atau gagal; pesan aman hanya muncul bila seluruh sumber data sukses dimuat.
+- **Stabil & Tahan Muat Ulang:** Buka/tutup panel samping (asisten) dilarang meng-unmount halaman utama agar isian dan posisi gulir tetap utuh. Proses panjang (asisten AI, pemeriksaan toko) wajib membaca status dari server sehingga tahan muat ulang, tidak mengembalikan teks yang sudah diterima server ke kotak tulis, dan menyediakan `"Coba lagi"` bila melewati batas waktu.
+- **Urut & Filter Jujur:** Bila daftar baru termuat sebagian, sebutkan secara eksplisit (mis. `"50 data dimuat, masih ada lagi"`), bukan total yang terkesan lengkap.
 - Muat ulang di latar belakang dilarang mengosongkan data yang sudah tampil atau memindahkan fokus.
 
 ## 8. Progres dan Akhir Alur
@@ -79,7 +81,9 @@ _Goal-Gradient Effect, Zeigarnik Effect, Peak-End Rule_
 - Pekerjaan yang belum selesai wajib terlihat dan bisa dilanjutkan. Contoh: badge "Perlu Keputusan".
 - Layar sukses menyebut hasil dan langkah berikutnya. Contoh: nominal kembalian dan "Transaksi baru".
 - Pesan galat menyebut apa yang terjadi dan apa yang bisa dilakukan. Jangan menyalahkan pengguna.
-- Aksi yang membuang pekerjaan wajib bisa diurungkan atau meminta konfirmasi sesuai matriks notifikasi.
+- Aksi yang membuang pekerjaan wajib bisa diurungkan atau meminta konfirmasi sesuai matriks notifikasi: sediakan `"Urungkan"` untuk aksi reversibel (hapus ke Sampah, arsip, hapus item keranjang) dan konfirmasi `AlertDialog` untuk aksi permanen atau menyangkut uang/stok.
+- **Transparansi Saran Asisten:** Kartu saran wajib menampilkan angka dasar, label `"Baru"` / `"Sudah ada"` atau pratinjau sebelum → sesudah, mengelompokkan penghapusan dengan warna peringatan, serta mengizinkan pengguna mengeluarkan baris tertentu sebelum menyetujui. Nama ambigu wajib ditanyakan, bukan ditebak.
+- **Keterbukaan Media AI:** Bila foto/media dikirim ke model tanpa penyamaran PII, tampilkan keterangan singkat di dekat kotak unggah.
 
 ## 9. Batas Pemakaian
 
