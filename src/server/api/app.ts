@@ -27,6 +27,7 @@ import { createMediaController } from '@/server/modules/media/media.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
 import { createNotificationsController } from '@/server/modules/notifications/notifications.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
+import { createPulseController } from '@/server/modules/pulse/pulse.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
 import { createSearchController } from '@/server/modules/search/search.controller'
 import { createTrashController } from '@/server/modules/trash/trash.controller'
@@ -85,6 +86,7 @@ export function createApiApp() {
 
   return app
     .route(API_ROUTES.HEALTH, createHealthController())
+    .route(API_ROUTES.PULSE, createPulseController())
     .route(API_ROUTES.AUTH, createAuthController())
     .route(API_ROUTES.DASHBOARD, createDashboardController())
     .route(API_ROUTES.WORKSPACES, createWorkspaceController())

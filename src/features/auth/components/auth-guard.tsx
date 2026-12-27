@@ -122,7 +122,7 @@ export function AuthGuard({ mode, children }: { mode: AuthGuardMode; children: R
   const router = useRouter()
   const pathname = usePathname()
   const isOnline = useOnlineStatus()
-  const meQuery = useAuthMeQuery(true, { watch: true })
+  const meQuery = useAuthMeQuery(true, { watch: mode !== 'require-workspace' })
   const switchMutation = useSwitchWorkspaceMutation()
   const signOutMutation = useSignOutMutation()
   const me = meQuery.data

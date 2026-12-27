@@ -68,6 +68,8 @@ export const LEGACY_DASHBOARD_PREFIXES = [
 
 export const ROUTES = {
   HOME: '/',
+  PRIVACY: '/kebijakan-privasi',
+  TERMS: '/syarat-ketentuan',
   LOGIN: '/masuk',
   REGISTER: '/daftar',
   VERIFY_EMAIL: '/verifikasi-email',
@@ -260,6 +262,7 @@ export function buildDashboardRoutes(roleSlug: string | null) {
 
 export const API_ROUTES = {
   HEALTH: '/health',
+  PULSE: '/pulse',
   DASHBOARD: '/dashboard',
   AUTH: '/auth',
   WORKSPACES: '/workspaces',

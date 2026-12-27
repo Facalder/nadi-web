@@ -2,24 +2,16 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  NOTIFICATION_SYNC_CHANNEL,
-  notifyInfo,
-  notifyWarning,
-  SUPPRESS_GLOBAL_ERROR_TOAST
-} from '@/lib/api-feedback'
+import { useQueryClient } from '@tanstack/react-query'
+import { NOTIFICATION_SYNC_CHANNEL, notifyInfo, notifyWarning } from '@/lib/api-feedback'
 import { toast } from '@/lib/toast'
 import type { NotificationCategory } from '@/shared/enums'
 import { isSafeInternalActionUrl } from '@/shared/media-notification-schemas'
-import { fetchNotificationPulse } from '../api/notifications.api'
 import type { NotificationItem } from '../types'
 import { notificationQueryKeys } from './notification-cache'
 import { playNotificationSound, shouldPlaySound } from './notification-sound'
 import { registerNotificationServiceWorker, showOsNotification } from './os-notifications'
 
-const VISIBLE_PULSE_MS = 10_000
-const HIDDEN_PULSE_MS = 60_000
 const MAX_OS_BURST = 2
 
 const TOAST_CATEGORY_LABELS: Record<NotificationCategory, string> = {
@@ -32,21 +24,7 @@ const TOAST_CATEGORY_LABELS: Record<NotificationCategory, string> = {
 
 export function useNotificationSync(workspaceId: string | undefined): void {
   const queryClient = useQueryClient()
-  const lastRef = useRef<{ workspaceId: string; latestId: string | null; count: number } | null>(
-    null
-  )
   const enabled = Boolean(workspaceId)
-
-  const pulse = useQuery({
-    queryKey: notificationQueryKeys.pulse(workspaceId ?? ''),
-    queryFn: ({ signal }) => fetchNotificationPulse(signal),
-    enabled,
-    refetchInterval: () =>
-      document.visibilityState === 'hidden' ? HIDDEN_PULSE_MS : VISIBLE_PULSE_MS,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: 'always',
-    meta: SUPPRESS_GLOBAL_ERROR_TOAST
-  })
 
   useEffect(() => {
     if (!enabled) return
@@ -54,7 +32,12 @@ export function useNotificationSync(workspaceId: string | undefined): void {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(NOTIFICATION_SYNC_CHANNEL)
     const handleSync = () => {
-      for (const queryKey of [notificationQueryKeys.all, ['approvals'], ['chat']]) {
+      for (const queryKey of [
+        notificationQueryKeys.all,
+        ['approvals'],
+        ['chat'],
+        ['kitchen', 'feed']
+      ]) {
         void queryClient.invalidateQueries({ queryKey })
       }
     }
@@ -64,22 +47,6 @@ export function useNotificationSync(workspaceId: string | undefined): void {
       channel.close()
     }
   }, [enabled, queryClient])
-
-  useEffect(() => {
-    if (!workspaceId || !pulse.data) return
-    const last = lastRef.current
-    const next = { workspaceId, latestId: pulse.data.latestId, count: pulse.data.unreadCount }
-    lastRef.current = next
-    if (!last || last.workspaceId !== workspaceId) return
-    const arrived = last.latestId !== next.latestId
-    if (!arrived && last.count === next.count) return
-    void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.lists(workspaceId) })
-    if (arrived) {
-      void queryClient.invalidateQueries({ queryKey: ['approvals'] })
-      void queryClient.invalidateQueries({ queryKey: ['chat'] })
-      void queryClient.invalidateQueries({ queryKey: ['overview'] })
-    }
-  }, [workspaceId, pulse.data, queryClient])
 }
 
 export function useNotificationToasts(
