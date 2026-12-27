@@ -2,15 +2,23 @@ const PROMO_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 const PROMO_DIGITS = '23456789'
 const PROMO_ALPHABET = `${PROMO_LETTERS}${PROMO_DIGITS}`
 
+function trimEdgeDashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value[start] === '-') start += 1
+  while (end > start && value[end - 1] === '-') end -= 1
+  return value.slice(start, end)
+}
+
 export function buildNameSlug(name: string, maxLength = 12): string {
-  const cleaned = name
+  const normalized = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  const cleaned = trimEdgeDashes(normalized)
   if (!cleaned) return ''
-  return cleaned.slice(0, maxLength).replace(/-+$/g, '')
+  return trimEdgeDashes(cleaned.slice(0, maxLength))
 }
 
 export function getProductCodePrefix(itemType: 'finished_good' | 'raw_material'): string {

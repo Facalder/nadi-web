@@ -1,6 +1,6 @@
-import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { spawn } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 const PORT = Number(process.env.MEASURE_PORT ?? '3100')
 const BASE_URL = `http://127.0.0.1:${PORT}`
@@ -8,18 +8,28 @@ const ROUTES = ['/', '/masuk', '/daftar', '/dasbor/pemilik', '/dasbor/pemilik/ka
 const TOUCH_TARGET = resolve(process.cwd(), 'src/app/(autentikasi)/masuk/page.tsx')
 
 function readProcessTreeMemoryMb(rootPid: number): { rssMb: number; peakMb: number } {
-  const ps = spawnSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' })
-  if (ps.status !== 0) return { rssMb: 0, peakMb: 0 }
+  let procEntries: string[]
+  try {
+    procEntries = readdirSync('/proc')
+  } catch {
+    return { rssMb: 0, peakMb: 0 }
+  }
   const childrenMap = new Map<number, number[]>()
-  for (const line of ps.stdout.split('\n')) {
-    const parts = line.trim().split(/\s+/)
-    if (parts.length < 2) continue
-    const pid = Number(parts[0])
-    const ppid = Number(parts[1])
-    if (!Number.isFinite(pid) || !Number.isFinite(ppid)) continue
-    const list = childrenMap.get(ppid) ?? []
-    list.push(pid)
-    childrenMap.set(ppid, list)
+  for (const entry of procEntries) {
+    if (!/^\d+$/.test(entry)) continue
+    const pid = Number(entry)
+    try {
+      const statusText = readFileSync(`/proc/${pid}/status`, 'utf8')
+      const ppidMatch = statusText.match(/PPid:\s+(\d+)/)
+      if (!ppidMatch) continue
+      const ppid = Number(ppidMatch[1])
+      if (!Number.isFinite(ppid)) continue
+      const list = childrenMap.get(ppid) ?? []
+      list.push(pid)
+      childrenMap.set(ppid, list)
+    } catch {
+      continue
+    }
   }
   const pids = new Set<number>([rootPid])
   const queue = [rootPid]
@@ -38,21 +48,44 @@ function readProcessTreeMemoryMb(rootPid: number): { rssMb: number; peakMb: numb
   for (const pid of pids) {
     const statusPath = `/proc/${pid}/status`
     if (!existsSync(statusPath)) continue
-    const text = readFileSync(statusPath, 'utf8')
-    const rssMatch = text.match(/VmRSS:\s+(\d+)\s+kB/)
-    const peakMatch = text.match(/VmHWM:\s+(\d+)\s+kB/)
-    if (rssMatch) rssKb += Number(rssMatch[1])
-    if (peakMatch) peakKb += Number(peakMatch[1])
+    try {
+      const text = readFileSync(statusPath, 'utf8')
+      const rssMatch = text.match(/VmRSS:\s+(\d+)\s+kB/)
+      const peakMatch = text.match(/VmHWM:\s+(\d+)\s+kB/)
+      if (rssMatch) rssKb += Number(rssMatch[1])
+      if (peakMatch) peakKb += Number(peakMatch[1])
+    } catch {
+      continue
+    }
   }
   return { rssMb: Math.round(rssKb / 1024), peakMb: Math.round(peakKb / 1024) }
 }
 
 function readNextDirSizeMb(): number {
-  if (!existsSync(resolve(process.cwd(), '.next'))) return 0
-  const du = spawnSync('du', ['-sk', '.next'], { encoding: 'utf8' })
-  if (du.status !== 0) return 0
-  const kb = Number(du.stdout.trim().split(/\s+/)[0])
-  return Number.isFinite(kb) ? Math.round(kb / 1024) : 0
+  const nextDir = resolve(process.cwd(), '.next')
+  if (!existsSync(nextDir)) return 0
+  let totalBytes = 0
+  const stack = [nextDir]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    if (!current) continue
+    let entries
+    try {
+      entries = readdirSync(current, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      const fullPath = join(current, entry.name)
+      try {
+        if (entry.isDirectory()) stack.push(fullPath)
+        else if (entry.isFile()) totalBytes += statSync(fullPath).size
+      } catch {
+        continue
+      }
+    }
+  }
+  return Math.round(totalBytes / (1024 * 1024))
 }
 
 async function timedFetch(path: string): Promise<{ status: number; ms: number }> {
@@ -82,7 +115,7 @@ async function waitForReady(childExit: () => number | null): Promise<number> {
 
 async function runMeasurement(): Promise<void> {
   let exitCode: number | null = null
-  const child = spawn('bunx', ['next', 'dev', '--port', String(PORT)], {
+  const child = spawn(process.execPath, ['x', 'next', 'dev', '--port', String(PORT)], {
     cwd: process.cwd(),
     env: { ...process.env, PORT: String(PORT) },
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -19,7 +19,7 @@ export function runForecastBacktest(params: {
   for (const row of params.rollups) {
     dailyTotals.set(row.businessDate, (dailyTotals.get(row.businessDate) ?? 0) + row.unitsSold)
   }
-  const allDates = [...dailyTotals.keys()].sort()
+  const allDates = [...dailyTotals.keys()].sort((a, b) => a.localeCompare(b))
   if (allDates.length < 14) return null
 
   const points: ForecastBacktestDto['points'] = []

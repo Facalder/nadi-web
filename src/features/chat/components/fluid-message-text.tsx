@@ -76,7 +76,7 @@ function renderBlock(block: MessageBlock, key: number): ReactNode {
 export function FluidMessageText({ text }: { text: string }) {
   return (
     <div className="min-w-0 space-y-1.5 break-words">
-      {parseMessageBlocks(text).map(renderBlock)}
+      {parseMessageBlocks(text).map((block, index) => renderBlock(block, index))}
     </div>
   )
 }

@@ -187,7 +187,7 @@ export function buildMenuCreateArtifact(
       actionType: 'starter_data_seed',
       dedupeKey: `chat:menu:${menus
         .map((item) => item.sku)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .join(',')}`.slice(0, 120),
       title: title.slice(0, 120),
       rationaleSummary: describePlan(plan, menus, unverified),

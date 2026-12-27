@@ -177,7 +177,11 @@ export function createCartLine(
   qty: number
 ): PosCartLine {
   return {
-    key: JSON.stringify([product.id, options.map((option) => option.id).sort(), note]),
+    key: JSON.stringify([
+      product.id,
+      options.map((option) => option.id).sort((a, b) => a.localeCompare(b)),
+      note
+    ]),
     product,
     options,
     note,

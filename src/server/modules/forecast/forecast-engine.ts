@@ -84,7 +84,9 @@ export function dayMultiplier(
 function groupDailySales(
   rollups: readonly ForecastRollupInput[]
 ): Map<string, ForecastRollupInput[]> {
-  const activeDays = [...new Set(rollups.map((row) => row.businessDate))].sort()
+  const activeDays = [...new Set(rollups.map((row) => row.businessDate))].sort((a, b) =>
+    a.localeCompare(b)
+  )
   const sales = new Map<string, Map<string, number>>()
   for (const row of rollups) {
     const days = sales.get(row.productId) ?? new Map<string, number>()
@@ -93,7 +95,7 @@ function groupDailySales(
   }
   return new Map(
     [...sales].map(([productId, days]) => {
-      const firstSale = [...days.keys()].sort()[0]
+      const firstSale = [...days.keys()].sort((a, b) => a.localeCompare(b))[0]
       const series = activeDays
         .filter((day) => day >= firstSale)
         .map((day) => ({ businessDate: day, productId, unitsSold: days.get(day) ?? 0 }))

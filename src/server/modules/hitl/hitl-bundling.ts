@@ -68,7 +68,7 @@ export function buildBundleDrafts(params: {
 
   const pairCounts = new Map<string, number>()
   for (const set of byTx.values()) {
-    const ids = [...set].sort()
+    const ids = [...set].sort((a, b) => a.localeCompare(b))
     if (ids.length < 2) continue
     for (let i = 0; i < ids.length; i += 1) {
       for (let j = i + 1; j < ids.length; j += 1) {
@@ -108,7 +108,7 @@ export function buildBundleDrafts(params: {
     const bundlePrice = totalSell - discountValue
     if (totalCost > 0 && bundlePrice < totalCost) continue
 
-    const pairTag = [candidate.a.id, candidate.b.id].sort().join('_')
+    const pairTag = [candidate.a.id, candidate.b.id].sort((a, b) => a.localeCompare(b)).join('_')
     const pairLabel = `${candidate.a.name} + ${candidate.b.name}`
     const fastSlowNote = candidate.isFastSlow
       ? ' Menggabungkan menu laris dan menu yang lebih lambat untuk mendongkrak perputaran.'

@@ -3,8 +3,8 @@ export type MessageBlock =
   | { kind: 'list'; ordered: boolean; items: string[] }
   | { kind: 'table'; header: string[]; rows: string[][] }
 
-const BULLET = /^\s*[-•]\s+(.+)$/
-const NUMBERED = /^\s*\d{1,2}[.)]\s+(.+)$/
+const BULLET = /^[-•]\s+(.+)$/
+const NUMBERED = /^\d{1,2}[.)]\s+(.+)$/
 const TABLE_LINE = /^\s*\|.*\|\s*$/
 const DIVIDER_CELL = /^:?-{2,}:?$/
 
@@ -30,7 +30,8 @@ function appendListItem(blocks: MessageBlock[], ordered: boolean, item: string):
 export function parseMessageBlocks(text: string): MessageBlock[] {
   const lines = text.split('\n')
   const blocks: MessageBlock[] = []
-  for (let index = 0; index < lines.length; index += 1) {
+  let index = 0
+  while (index < lines.length) {
     const line = lines[index]!
     if (TABLE_LINE.test(line)) {
       let end = index
@@ -38,15 +39,17 @@ export function parseMessageBlocks(text: string): MessageBlock[] {
       const table = readTable(lines.slice(index, end))
       if (table) {
         blocks.push(table)
-        index = end - 1
+        index = end
         continue
       }
     }
-    const bullet = BULLET.exec(line)
-    const numbered = bullet ? null : NUMBERED.exec(line)
+    const trimmed = line.trimStart()
+    const bullet = BULLET.exec(trimmed)
+    const numbered = bullet ? null : NUMBERED.exec(trimmed)
     if (bullet) appendListItem(blocks, false, bullet[1]!)
     else if (numbered) appendListItem(blocks, true, numbered[1]!)
-    else if (line.trim()) blocks.push({ kind: 'paragraph', text: line })
+    else if (trimmed.trim()) blocks.push({ kind: 'paragraph', text: line })
+    index += 1
   }
   return blocks
 }

@@ -13,9 +13,8 @@ const TableRowSelectionContext = React.createContext<{
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <div
-      tabIndex={0}
       data-slot="table-container"
-      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface"
     >
       <table
         data-slot="table"

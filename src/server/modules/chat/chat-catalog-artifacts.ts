@@ -145,7 +145,11 @@ export function buildPurchaseOrderArtifact(
   const totalIdr = lines.reduce((sum, line) => sum + line.subtotal, 0)
   return buildProposal({
     actionType: 'po_issue',
-    dedupeKey: `chat:po:${supplier.id}:${[...items.keys()].sort().join(',')}`.slice(0, 120),
+    dedupeKey:
+      `chat:po:${supplier.id}:${[...items.keys()].sort((a, b) => a.localeCompare(b)).join(',')}`.slice(
+        0,
+        120
+      ),
     title: `Pesan ${lines.length} barang ke ${supplier.name}`,
     rationaleSummary: `Total ${formatIdr(totalIdr)}. Pesanan dibuat setelah kamu setujui.`,
     estimatedImpactIdr: totalIdr,

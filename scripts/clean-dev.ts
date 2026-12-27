@@ -1,30 +1,58 @@
-import { spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 function isNextDevRunningInWorkspace(cwd: string): boolean {
-  const ps = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' })
-  if (ps.status !== 0) return false
-  for (const line of ps.stdout.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    const isNextDev = trimmed.includes('next-server') || trimmed.includes('next dev')
-    if (!isNextDev) continue
-    const pid = Number(trimmed.split(/\s+/)[0])
+  let entries: string[]
+  try {
+    entries = readdirSync('/proc')
+  } catch {
+    return false
+  }
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue
+    const pid = Number(entry)
     if (!Number.isFinite(pid) || pid === process.pid) continue
-    const cwdLink = spawnSync('readlink', [`/proc/${pid}/cwd`], { encoding: 'utf8' })
-    if (cwdLink.status === 0 && cwdLink.stdout.trim() === cwd) {
-      return true
+    try {
+      const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ')
+      if (!cmdline.includes('next-server') && !cmdline.includes('next dev')) continue
+      if (readlinkSync(`/proc/${pid}/cwd`) === cwd) return true
+    } catch {
+      continue
     }
   }
   return false
 }
 
+function readDirSizeBytes(targetDir: string): number {
+  let total = 0
+  const stack = [targetDir]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    if (!current) continue
+    let entries
+    try {
+      entries = readdirSync(current, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      const fullPath = join(current, entry.name)
+      try {
+        if (entry.isDirectory()) {
+          stack.push(fullPath)
+        } else if (entry.isFile()) {
+          total += statSync(fullPath).size
+        }
+      } catch {
+        continue
+      }
+    }
+  }
+  return total
+}
+
 function readDirSizeMb(targetDir: string): number {
-  const du = spawnSync('du', ['-sk', targetDir], { encoding: 'utf8' })
-  if (du.status !== 0) return 0
-  const kb = Number(du.stdout.trim().split(/\s+/)[0])
-  return Number.isFinite(kb) ? Math.round(kb / 1024) : 0
+  return Math.round(readDirSizeBytes(targetDir) / (1024 * 1024))
 }
 
 function main(): void {

@@ -151,6 +151,19 @@ function parseJsonReply(json: string): ParsedChatReply | null {
   return cleanReply(reply.data, data.followups, null, issues)
 }
 
+function stripMarkdownFence(raw: string): string {
+  let text = raw.trim()
+  if (text.startsWith('```')) {
+    const firstNewline = text.indexOf('\n')
+    text = firstNewline === -1 ? text.slice(3) : text.slice(firstNewline + 1)
+  }
+  text = text.trimEnd()
+  if (text.endsWith('```')) {
+    text = text.slice(0, -3).trimEnd()
+  }
+  return text.trim()
+}
+
 export function parseChatLlmReply(raw: string): ParsedChatReply | null {
   const start = raw.indexOf('{')
   const end = raw.lastIndexOf('}')
@@ -161,10 +174,7 @@ export function parseChatLlmReply(raw: string): ParsedChatReply | null {
       return salvageReply(raw)
     }
   }
-  const plain = raw
-    .replace(/^```(?:json|markdown|text)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim()
+  const plain = stripMarkdownFence(raw)
   if (plain.startsWith('{')) return salvageReply(plain)
   return plain.length >= 2 ? cleanReply(plain, [], null, null) : null
 }

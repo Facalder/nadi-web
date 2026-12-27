@@ -58,11 +58,14 @@ function isAuthInvalidationStatus(status: number, code: string): boolean {
   return status === 401 || code === 'USER_BANNED' || code === 'PASSWORD_CHANGE_REQUIRED'
 }
 
+let fallbackTabSeq = 0
+
 function createTabId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  fallbackTabSeq += 1
+  return `${Date.now()}-${fallbackTabSeq.toString(36)}`
 }
 
 function isKitchenAlarmEnabled(permissions: readonly Permission[]): boolean {

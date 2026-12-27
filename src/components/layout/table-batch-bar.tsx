@@ -90,19 +90,17 @@ export function TableSelectCheckbox({
   onToggle: (shiftKey: boolean) => void
 }) {
   return (
-    <div
-      className="inline-flex size-9 items-center justify-center align-middle"
-      onClick={(event) => {
-        if (event.shiftKey) {
-          event.preventDefault()
-          onToggle(true)
-        }
-      }}
-    >
+    <div className="inline-flex size-9 items-center justify-center align-middle">
       <Checkbox
         checked={checked}
         indeterminate={indeterminate}
         aria-label={ariaLabel}
+        onClick={(event) => {
+          if (event.shiftKey) {
+            event.preventDefault()
+            onToggle(true)
+          }
+        }}
         onCheckedChange={() => onToggle(false)}
       />
     </div>

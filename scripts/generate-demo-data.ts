@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, dirname, resolve, sep } from 'node:path'
 
 function createSeededRng(seed: number) {
   let state = seed >>> 0
@@ -68,8 +68,14 @@ export function generateDemoTransactionsCsv(
 }
 
 if (import.meta.main) {
-  const outPath = resolve(process.cwd(), process.argv[2] ?? 'tmp/demo-transactions.csv')
-  mkdirSync(resolve(outPath, '..'), { recursive: true })
+  const baseDir = resolve(process.cwd(), 'tmp')
+  const requested = process.argv[2] ?? 'demo-transactions.csv'
+  const safeName = basename(requested).replace(/[^a-zA-Z0-9._-]/g, '_') || 'demo-transactions.csv'
+  const outPath = resolve(baseDir, safeName)
+  if (!outPath.startsWith(`${baseDir}${sep}`)) {
+    throw new Error('Output path must stay inside tmp/')
+  }
+  mkdirSync(dirname(outPath), { recursive: true })
   const csv = generateDemoTransactionsCsv()
   writeFileSync(outPath, csv, 'utf8')
   const rows = csv.trim().split('\n').length - 1

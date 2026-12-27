@@ -3,7 +3,9 @@ import { formatNumberId } from './format'
 const MAX_DIGITS = 12
 
 export function parseRupiahText(text: string): number | null {
-  const digits = text.replace(/,.*$/, '').replace(/\D/g, '').slice(0, MAX_DIGITS)
+  const commaIdx = text.indexOf(',')
+  const wholePart = commaIdx === -1 ? text : text.slice(0, commaIdx)
+  const digits = wholePart.replace(/\D/g, '').slice(0, MAX_DIGITS)
   return digits === '' ? null : Number(digits)
 }
 

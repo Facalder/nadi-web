@@ -47,7 +47,7 @@ export type PulseAuthSnapshot = {
 }
 
 export function computePermissionsFingerprint(permissions: readonly Permission[]): string {
-  const unique = Array.from(new Set(permissions)).sort()
+  const unique = Array.from(new Set(permissions)).sort((a, b) => a.localeCompare(b))
   const serialized = unique.join(',')
   let hash = 0x811c9dc5
   for (let i = 0; i < serialized.length; i += 1) {

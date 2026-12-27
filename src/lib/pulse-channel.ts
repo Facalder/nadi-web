@@ -183,7 +183,11 @@ function handleCoordinatorMessage(
     state.activeLeaderId = null
     clearTimer(state.leaseTimer)
     state.leaseTimer = null
-    timers.scheduleClaim(50 + Math.floor(Math.random() * 100), true)
+    let jitter = 0
+    for (let i = 0; i < options.tabId.length; i += 1) {
+      jitter = (jitter * 31 + options.tabId.charCodeAt(i)) % 100
+    }
+    timers.scheduleClaim(50 + jitter, true)
     return
   }
   if (message.type === 'pulse_data') {
