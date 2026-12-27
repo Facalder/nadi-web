@@ -44,7 +44,7 @@ function ButtonGroupText({ className, render, ...props }: useRender.ComponentPro
     props: mergeProps<'div'>(
       {
         className: cn(
-          "flex items-center gap-2 rounded-lg border border-border bg-muted px-3 text-sm font-medium [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
+          "flex items-center gap-2 rounded-lg border border-border bg-muted px-3 text-sm font-medium inset-shadow-btn-surface [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
           className
         )
       },

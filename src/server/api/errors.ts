@@ -118,6 +118,9 @@ function mapSqliteError(text: string): AppError | null {
       'CONSTRAINT_VIOLATION'
     )
   }
+  if (/no such (column|table)|syntax error/.test(text)) {
+    return null
+  }
   if (text.includes('SQLITE_BUSY') || text.includes('D1_ERROR')) {
     return new ServiceUnavailableError('Database sedang sibuk, silakan ulangi sesaat lagi')
   }

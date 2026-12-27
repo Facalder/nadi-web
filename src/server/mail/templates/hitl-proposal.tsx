@@ -6,7 +6,8 @@ import {
   EmailParagraph
 } from '../components/email-blocks'
 import { EmailLayout } from '../components/email-layout'
-import { formatEmailDateTime, formatEmailIdr } from '../../../shared/email-theme'
+import { formatEmailDateTime } from '../../../shared/email-theme'
+import { formatIdr } from '../../../shared/format'
 
 export type HitlProposalEmailProps = {
   recipientName: string
@@ -59,7 +60,7 @@ export function HitlProposalEmail({
         items={[
           { label: 'Jenis tindakan', value: actionTypeLabel },
           { label: 'Tingkat risiko', value: isHighRisk ? 'Tier 2 (Wajib tinjauan)' : 'Tier 1' },
-          { label: 'Estimasi nilai', value: formatEmailIdr(estimatedImpactIdr), mono: true },
+          { label: 'Estimasi nilai', value: formatIdr(estimatedImpactIdr), mono: true },
           { label: 'Kedaluwarsa pada', value: formatEmailDateTime(expiresAt) }
         ]}
       />
@@ -78,7 +79,7 @@ HitlProposalEmail.PreviewProps = {
   recipientName: 'Raka Pratama',
   workspaceName: 'Kopi Nadi Pusat',
   proposalTitle: 'Restock Biji Kopi Arabika Gayo sebanyak 10 kg',
-  actionTypeLabel: 'Penerbitan PO',
+  actionTypeLabel: 'Belanja Stok',
   riskTier: 2,
   rationaleSummary:
     'Stok saat ini (0 kg) berada di bawah batas minimum (5 kg) dengan pemasok aktif tersedia.',

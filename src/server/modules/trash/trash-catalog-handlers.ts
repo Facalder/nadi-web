@@ -16,10 +16,9 @@ type CatalogTrashKey = 'product' | 'supplier' | 'promo' | 'purchase_order'
 
 export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler> = {
   product: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
-        .select({ id: products.id, sku: products.sku })
+        .select({ id: products.id, sku: products.sku, imageUrl: products.imageUrl })
         .from(products)
         .where(
           and(
@@ -47,6 +46,22 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
             )
             .limit(1),
           'SKU produk sudah digunakan oleh produk aktif lain'
+        )
+      }
+      if (row.imageUrl) {
+        await assertNoActiveRow(
+          db
+            .select({ id: products.id })
+            .from(products)
+            .where(
+              and(
+                eq(products.workspaceId, workspaceId),
+                eq(products.imageUrl, row.imageUrl),
+                isNull(products.deletedAt)
+              )
+            )
+            .limit(1),
+          'Foto produk ini sudah dipakai produk aktif lain'
         )
       }
     },
@@ -105,7 +120,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   supplier: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: suppliers.id })
@@ -151,7 +165,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   promo: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({ id: promos.id, code: promos.code })
@@ -201,7 +214,6 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         )
   },
   purchase_order: {
-    cacheNamespace: () => 'catalog',
     validateRestore: async (db, workspaceId, entityId) => {
       const rows = await db
         .select({
@@ -220,7 +232,7 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
         .limit(1)
       const row = rows[0]
       if (!row) {
-        throw new NotFoundError('Purchase order di sampah tidak ditemukan')
+        throw new NotFoundError('Belanja stok di sampah tidak ditemukan')
       }
       const activeSupplier = await db
         .select({ id: suppliers.id })
@@ -251,7 +263,7 @@ export const TRASH_CATALOG_HANDLERS: Record<CatalogTrashKey, TrashEntityHandler>
             )
           )
           .limit(1),
-        'Nomor PO sudah digunakan oleh PO aktif lain'
+        'Nomor belanja stok sudah digunakan oleh catatan aktif lain'
       )
     },
     buildRestore: (db, workspaceId, entityId, now) =>

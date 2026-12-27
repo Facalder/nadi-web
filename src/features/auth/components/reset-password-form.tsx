@@ -32,7 +32,7 @@ function ResetPasswordFields({
 }) {
   const form = useForm({
     defaultValues: { password: '', confirmPassword: '' },
-    validators: { onBlur: resetPasswordFormSchema, onSubmit: resetPasswordFormSchema },
+    validators: { onChange: resetPasswordFormSchema, onSubmit: resetPasswordFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'reset-password', errors: formApi.getFieldMeta('password')?.errors ?? [] },
@@ -105,7 +105,7 @@ function ResetPasswordFields({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+      <Button type="submit" className="mt-1 w-full" disabled={isPending}>
         {isPending ? 'Menyimpan kata sandi…' : 'Simpan kata sandi baru'}
       </Button>
     </form>
@@ -150,7 +150,7 @@ export function ResetPasswordForm({
             setNotice(null)
             try {
               await resetMutation.mutateAsync({ token, newPassword })
-              router.replace(`${ROUTES.LOGIN}?reset=1`)
+              router.replace(`${ROUTES.LOGIN}?diatur-ulang=1`)
             } catch (error) {
               setNotice(
                 extractServerErrorNotice(error, { title: 'Gagal memperbarui kata sandi' }).notice
@@ -161,7 +161,7 @@ export function ResetPasswordForm({
       ) : (
         <Link
           href={ROUTES.FORGOT_PASSWORD}
-          className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'w-full')}
+          className={cn(buttonVariants({ variant: 'default' }), 'w-full')}
         >
           Minta tautan baru
         </Link>

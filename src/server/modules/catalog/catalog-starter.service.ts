@@ -1,7 +1,8 @@
 import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
-import { bumpModuleCache, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
+import { loadCategoryNameResolver } from '@/server/db/product-category-helpers'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { findWorkspaceBusinessType, listActiveSkusInWorkspace } from './catalog-product-queries'
 import { STARTER_PRODUCT_TEMPLATES } from './catalog-starter-templates'
@@ -17,7 +18,7 @@ export async function seedStarterCatalogTemplates(
   const db = requireDb(bindings)
   const businessType = await findWorkspaceBusinessType(db, workspace.workspaceId)
   if (!businessType) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
   const templates = STARTER_PRODUCT_TEMPLATES[businessType]
   const excludedSkus = new Set((options?.excludeSkus ?? []).map((sku) => sku.trim().toUpperCase()))
@@ -26,9 +27,14 @@ export async function seedStarterCatalogTemplates(
       .map((row) => row.sku)
       .filter((sku): sku is string => Boolean(sku))
   )
+  const resolveCategory = await loadCategoryNameResolver(db, workspace.workspaceId)
   const toInsert = templates
     .filter((tpl) => !excludedSkus.has(tpl.sku) && !existingSkus.has(tpl.sku))
-    .map((tpl) => ({ ...tpl, id: crypto.randomUUID() }))
+    .map((tpl) => ({
+      ...tpl,
+      category: resolveCategory(tpl.category, tpl.itemType),
+      id: crypto.randomUUID()
+    }))
 
   await seedStarterProductsBatch(db, {
     workspaceId: workspace.workspaceId,
@@ -36,6 +42,5 @@ export async function seedStarterCatalogTemplates(
     actorId: actor.userId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   return { insertedCount: toInsert.length, skippedCount: templates.length - toInsert.length }
 }

@@ -14,14 +14,47 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/components/ui/sheet'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
+import { SITE_METADATA } from '@/shared/site-metadata'
 import { cn } from 'cn'
 
 const NAV_LINKS = [
   { href: ROUTES.DASHBOARD, label: 'Ringkasan' },
-  { href: ROUTES.POS, label: 'Kasir' },
-  { href: ROUTES.ONBOARDING, label: 'Penyiapan' }
+  { href: buildDashboardEntryHref(DASHBOARD_SUBPATHS.POS), label: 'Kasir' }
 ] as const
+
+function MarketingFooter() {
+  return (
+    <footer
+      data-slot="app-footer"
+      className="border-t border-border bg-[var(--surface-footer)] inset-shadow-ui-surface"
+    >
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-1">
+          <NadiLogo size="sm" tone="muted" className="self-start" />
+          <span>{SITE_METADATA.footerSummary}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <Link
+            href={ROUTES.PRIVACY}
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Kebijakan Privasi
+          </Link>
+          <Link
+            href={ROUTES.TERMS}
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Syarat & Ketentuan
+          </Link>
+          <span>
+            © {SITE_METADATA.copyrightYear} {SITE_METADATA.name}
+          </span>
+        </div>
+      </div>
+    </footer>
+  )
+}
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -30,11 +63,11 @@ export function MarketingShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-background">
       <header
         data-slot="app-header"
-        className="sticky top-0 z-30 h-16 border-b border-border bg-background/85 backdrop-blur-xl"
+        className="sticky top-0 z-30 h-16 border-b border-border bg-background/85 inset-shadow-ui-surface backdrop-blur-xl"
       >
         <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-8">
-            <Link href={ROUTES.HOME} className="inline-flex min-h-11 items-center rounded-lg">
+            <Link href={ROUTES.HOME} className="inline-flex min-h-9 items-center rounded-lg">
               <NadiLogo />
             </Link>
             <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
@@ -73,7 +106,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon-lg"
+                    size="icon"
                     aria-label="Buka menu navigasi"
                     className="md:hidden"
                   />
@@ -81,10 +114,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               >
                 <ListIcon aria-hidden="true" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-72 p-4">
-                <SheetHeader className="p-0 pb-4">
+              <SheetContent side="right" className="p-4 data-[side=right]:w-72">
+                <SheetHeader className="border-b-0 p-0 pb-4">
                   <SheetTitle>Navigasi</SheetTitle>
-                  <SheetDescription>Akses contoh layout dan halaman utama.</SheetDescription>
+                  <SheetDescription>
+                    Akses cepat ke ringkasan toko, kasir, dan akun.
+                  </SheetDescription>
                 </SheetHeader>
                 <nav aria-label="Navigasi mobile" className="flex flex-col gap-1">
                   {NAV_LINKS.map((item) => (
@@ -92,10 +127,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
-                      className={cn(
-                        buttonVariants({ variant: 'ghost', size: 'lg' }),
-                        'justify-start'
-                      )}
+                      className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')}
                     >
                       {item.label}
                     </Link>
@@ -103,20 +135,14 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                   <Link
                     href={ROUTES.LOGIN}
                     onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'lg' }),
-                      'mt-3 justify-center'
-                    )}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'mt-3 justify-center')}
                   >
                     Masuk
                   </Link>
                   <Link
                     href={ROUTES.REGISTER}
                     onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      buttonVariants({ variant: 'default', size: 'lg' }),
-                      'mt-1 justify-center'
-                    )}
+                    className={cn(buttonVariants({ variant: 'default' }), 'mt-1 justify-center')}
                   >
                     Daftar
                   </Link>
@@ -129,12 +155,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-border bg-[var(--surface-footer)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <NadiLogo size="sm" tone="muted" className="self-start sm:self-auto" />
-          <span>Fondasi operasional toko, katalog, dan kasir.</span>
-        </div>
-      </footer>
+      <MarketingFooter />
     </div>
   )
 }

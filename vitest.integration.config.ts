@@ -4,6 +4,13 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.resolve(__dirname, 'src/server/db/migrations'))
+  const rawMaxWorkers = Number(process.env.VITEST_MAX_WORKERS)
+  const maxWorkers =
+    Number.isInteger(rawMaxWorkers) && rawMaxWorkers > 0
+      ? rawMaxWorkers
+      : process.env.CI === 'true'
+        ? undefined
+        : 4
 
   return {
     resolve: {
@@ -27,7 +34,8 @@ export default defineConfig(async () => {
       })
     ],
     test: {
-      include: ['tests/integration/**/*.test.ts']
+      include: ['tests/integration/**/*.test.ts'],
+      ...(maxWorkers ? { maxWorkers } : {})
     }
   }
 })

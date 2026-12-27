@@ -24,6 +24,7 @@ import {
   purchaseOrders,
   session,
   stockMovements,
+  productCategories,
   suppliers,
   trash,
   user,
@@ -76,6 +77,7 @@ export const workspacesRelations = relations(workspaces, ({ one, many }) => ({
   roles: many(workspaceRoles),
   members: many(workspaceMembers),
   products: many(products),
+  productCategories: many(productCategories),
   customers: many(customers),
   promos: many(promos),
   suppliers: many(suppliers),
@@ -189,6 +191,13 @@ export const promoItemsRelations = relations(promoItems, ({ one }) => ({
   workspace: one(workspaces, { fields: [promoItems.workspaceId], references: [workspaces.id] }),
   promo: one(promos, { fields: [promoItems.promoId], references: [promos.id] }),
   product: one(products, { fields: [promoItems.productId], references: [products.id] })
+}))
+
+export const productCategoriesRelations = relations(productCategories, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [productCategories.workspaceId],
+    references: [workspaces.id]
+  })
 }))
 
 export const suppliersRelations = relations(suppliers, ({ one, many }) => ({

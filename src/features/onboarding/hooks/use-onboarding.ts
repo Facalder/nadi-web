@@ -20,6 +20,12 @@ export function useCreateWorkspaceMutation() {
     }) => createWorkspace(vars.payload, vars.idempotencyKey),
     meta: SUPPRESS_TOAST_META,
     onSuccess: async () => {
+      await queryClient.cancelQueries({
+        predicate: (query) => query.queryKey[0] !== 'auth'
+      })
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== 'auth'
+      })
       await queryClient.invalidateQueries({ queryKey: ['auth'] })
     }
   })

@@ -4,13 +4,13 @@ import type { AppDatabase } from '@/server/db/client'
 import {
   auditLogs,
   session,
-  trash,
   workspaceAiPolicies,
   workspaceMembers,
   workspaceRoles,
   workspaces
 } from '@/server/db/schema'
 import type { BusinessType, WorkspaceRole } from '@/shared/enums'
+import type { WorkspaceProfilePatch } from './workspace.types'
 
 export async function findWorkspacesByUserId(db: AppDatabase, userId: string) {
   return db
@@ -19,6 +19,7 @@ export async function findWorkspacesByUserId(db: AppDatabase, userId: string) {
       name: workspaces.name,
       slug: workspaces.slug,
       businessType: workspaces.businessType,
+      businessTypeLabel: workspaces.businessTypeLabel,
       status: workspaces.status,
       timezone: workspaces.timezone,
       currency: workspaces.currency,
@@ -51,9 +52,16 @@ export async function findWorkspaceById(db: AppDatabase, workspaceId: string) {
       name: workspaces.name,
       slug: workspaces.slug,
       businessType: workspaces.businessType,
+      businessTypeLabel: workspaces.businessTypeLabel,
       status: workspaces.status,
       timezone: workspaces.timezone,
       currency: workspaces.currency,
+      logoUrl: workspaces.logoUrl,
+      address: workspaces.address,
+      phone: workspaces.phone,
+      receiptFooter: workspaces.receiptFooter,
+      taxRateBps: workspaces.taxRateBps,
+      serviceRateBps: workspaces.serviceRateBps,
       createdAt: workspaces.createdAt
     })
     .from(workspaces)
@@ -102,6 +110,7 @@ export async function createWorkspaceBatch(
     name: string
     slug: string
     businessType: BusinessType
+    businessTypeLabel: string | null
     timezone: string
     currency: string
     ownerRoleId: string
@@ -124,6 +133,7 @@ export async function createWorkspaceBatch(
       name: params.name,
       slug: params.slug,
       businessType: params.businessType,
+      businessTypeLabel: params.businessTypeLabel,
       status: 'active',
       timezone: params.timezone,
       currency: params.currency,
@@ -190,34 +200,16 @@ export async function updateWorkspaceBatch(
     workspaceId: string
     actorId: string
     actorRole: string
-    name?: string
-    businessType?: BusinessType
-    timezone?: string
+    patch: WorkspaceProfilePatch
+    humanDiffJson: string
     requestId?: string
     now: Date
   }
 ): Promise<void> {
-  const updates: {
-    name?: string
-    businessType?: BusinessType
-    timezone?: string
-    updatedAt: Date
-  } = { updatedAt: params.now }
-
-  if (params.name !== undefined) {
-    updates.name = params.name
-  }
-  if (params.businessType !== undefined) {
-    updates.businessType = params.businessType
-  }
-  if (params.timezone !== undefined) {
-    updates.timezone = params.timezone
-  }
-
   await db.batch([
     db
       .update(workspaces)
-      .set(updates)
+      .set({ ...params.patch, updatedAt: params.now })
       .where(and(eq(workspaces.id, params.workspaceId), isNull(workspaces.deletedAt))),
     db.insert(auditLogs).values({
       workspaceId: params.workspaceId,
@@ -228,60 +220,7 @@ export async function updateWorkspaceBatch(
       entityId: params.workspaceId,
       actorId: params.actorId,
       actorRole: params.actorRole,
-      executionStatus: 'success',
-      occurredAt: params.now
-    })
-  ])
-}
-
-export async function softDeleteWorkspaceBatch(
-  db: AppDatabase,
-  params: {
-    workspaceId: string
-    actorId: string
-    actorRole: string
-    displayName: string
-    snapshotJson: string
-    purgeAfter: Date
-    requestId?: string
-    now: Date
-  }
-): Promise<void> {
-  await db.batch([
-    db
-      .update(workspaces)
-      .set({
-        deletedAt: params.now,
-        deletedBy: params.actorId,
-        updatedAt: params.now
-      })
-      .where(and(eq(workspaces.id, params.workspaceId), isNull(workspaces.deletedAt))),
-    db
-      .update(session)
-      .set({
-        activeWorkspaceId: null,
-        updatedAt: params.now
-      })
-      .where(eq(session.activeWorkspaceId, params.workspaceId)),
-    db.insert(trash).values({
-      workspaceId: params.workspaceId,
-      entityType: 'workspace',
-      entityId: params.workspaceId,
-      displayName: params.displayName,
-      snapshotJson: params.snapshotJson,
-      deletedBy: params.actorId,
-      deletedAt: params.now,
-      purgeAfter: params.purgeAfter
-    }),
-    db.insert(auditLogs).values({
-      workspaceId: params.workspaceId,
-      requestId: params.requestId ?? null,
-      eventCategory: 'trash',
-      action: 'workspace_soft_deleted',
-      entityType: 'workspace',
-      entityId: params.workspaceId,
-      actorId: params.actorId,
-      actorRole: params.actorRole,
+      humanDiffJson: params.humanDiffJson,
       executionStatus: 'success',
       occurredAt: params.now
     })

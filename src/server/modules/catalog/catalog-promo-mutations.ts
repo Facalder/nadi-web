@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, promoItems, promos, trash, workspaceAiPolicies } from '@/server/db/schema'
 import type { PromoType } from '@/shared/enums'
@@ -61,7 +62,9 @@ export async function createPromoBatch(
 
   if (params.items.length > 0) {
     stmts.push(
-      db.insert(promoItems).values(
+      ...buildInsertStatements(
+        db,
+        promoItems,
         params.items.map((item) => ({
           workspaceId: params.workspaceId,
           promoId: params.id,
@@ -134,7 +137,9 @@ export async function updatePromoBatch(
     )
     if (params.replaceItems.length > 0) {
       stmts.push(
-        db.insert(promoItems).values(
+        ...buildInsertStatements(
+          db,
+          promoItems,
           params.replaceItems.map((item) => ({
             workspaceId: params.workspaceId,
             promoId: params.promoId,

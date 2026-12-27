@@ -10,9 +10,13 @@ import {
   products,
   stockMovements
 } from '@/server/db/schema'
+import { APP_CONSTANTS } from '@/shared/constants'
 import { CASHFLOW_CATEGORIES, type AiActionType } from '@/shared/enums'
+import type { Permission } from '@/shared/permissions'
+import { fillCustomerName } from '@/shared/whatsapp'
+import { findContactableCustomer, findProductForExecution } from './hitl-execution-queries'
+import { isSafePriceChange } from './hitl-model-output'
 import { redactFreeTextPii } from './hitl-pii-redactor'
-import { findProductForExecution, resolveCustomersByMaskCodes } from './hitl-scan-queries'
 
 const priceChangeSchema = z.object({
   productId: z.string().min(1),
@@ -50,8 +54,9 @@ export type BuildExecutionContext = {
     proposedPayloadJson: string
   }
   payload: Record<string, unknown>
-  actorId: string
+  actorId: string | null
   actorRole: string
+  actorPermissions?: readonly Permission[]
   limits: { maxPoAmountIdr: number; maxDiscountPercent: number }
   isModified: boolean
   decisionNote?: string
@@ -64,8 +69,6 @@ export type ExecutionActionDraft = {
   statements: BatchItem<'sqlite'>[]
   executedEntityType: string
   executedEntityId: string
-  bumpCatalog: boolean
-  bumpPos: boolean
 }
 
 export async function buildPriceChangeStatements(
@@ -82,6 +85,11 @@ export async function buildPriceChangeStatements(
       conflict: `catalogVersion berubah (${expectedVer} -> ${product.catalogVersion})`
     }
   }
+  if (!isSafePriceChange(product, parsed.newSellPriceIdr)) {
+    throw new BadRequestError(
+      'Lewat asisten, harga hanya boleh berubah paling banyak 20% dan tidak di bawah harga modal. Ubah di halaman menu kalau perlu lebih.'
+    )
+  }
   return {
     statements: [
       ctx.db
@@ -94,9 +102,7 @@ export async function buildPriceChangeStatements(
         .where(and(eq(products.workspaceId, ctx.workspaceId), eq(products.id, product.id)))
     ],
     executedEntityType: 'product',
-    executedEntityId: product.id,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: product.id
   }
 }
 
@@ -137,9 +143,7 @@ export async function buildStockAdjustStatements(
       })
     ],
     executedEntityType: 'product',
-    executedEntityId: product.id,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: product.id
   }
 }
 
@@ -151,37 +155,35 @@ export async function buildCustomerBlastStatements(
   if (parsed.customerMaskCode) {
     codes.add(parsed.customerMaskCode)
   }
-  const resolved = await resolveCustomersByMaskCodes(ctx.db, ctx.workspaceId, Array.from(codes))
-  const cleanMessage = redactFreeTextPii(parsed.messageTemplate)
-  const targetCustomers = resolved.length > 0 ? resolved : [{ id: null as string | null }]
-  const simIds: string[] = []
-  const statements: BatchItem<'sqlite'>[] = []
-
-  for (const target of targetCustomers) {
-    const simId = crypto.randomUUID()
-    simIds.push(simId)
-    statements.push(
-      ctx.db.insert(customerMessageSimulations).values({
-        id: simId,
-        workspaceId: ctx.workspaceId,
-        proposalId: ctx.proposal.id,
-        customerId: target.id,
-        channel: 'whatsapp_simulation',
-        renderedMessage: cleanMessage,
-        status: 'simulated_sent',
-        simulatedAt: ctx.now,
-        createdAt: ctx.now,
-        updatedAt: ctx.now
-      })
+  const since = new Date(ctx.now.getTime() - APP_CONSTANTS.FOLLOW_UP_GAP_DAYS * 86_400_000)
+  const found = await Promise.all(
+    Array.from(codes, (code) => findContactableCustomer(ctx.db, ctx.workspaceId, code, since))
+  )
+  const targets = found.filter((customer) => customer !== null)
+  if (targets.length === 0) {
+    throw new BadRequestError(
+      'Pelanggan ini tidak bisa dikirimi pesan. Mungkin ditandai jangan dihubungi atau baru saja dikirimi.'
     )
   }
+  const template = redactFreeTextPii(parsed.messageTemplate)
+  const messages = targets.map((customer) => ({
+    id: crypto.randomUUID(),
+    workspaceId: ctx.workspaceId,
+    proposalId: ctx.proposal.id,
+    customerId: customer.id,
+    channel: 'whatsapp_link' as const,
+    renderedMessage: fillCustomerName(template, customer.fullName),
+    status: 'draft' as const,
+    createdAt: ctx.now,
+    updatedAt: ctx.now
+  }))
 
   return {
-    statements,
+    statements: messages.map((message) =>
+      ctx.db.insert(customerMessageSimulations).values(message)
+    ),
     executedEntityType: 'customer_message_simulation',
-    executedEntityId: simIds[0] ?? ctx.proposal.id,
-    bumpCatalog: false,
-    bumpPos: false
+    executedEntityId: messages[0].id
   }
 }
 
@@ -206,8 +208,6 @@ export function buildExpenseCategorizationStatements(
         )
     ],
     executedEntityType: 'cashflow_entry',
-    executedEntityId: parsed.cashflowEntryId,
-    bumpCatalog: false,
-    bumpPos: true
+    executedEntityId: parsed.cashflowEntryId
   }
 }

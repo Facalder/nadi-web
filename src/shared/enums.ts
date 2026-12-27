@@ -4,7 +4,14 @@ export type UserRole = (typeof USER_ROLES)[number]
 export const WORKSPACE_ROLES = ['owner', 'manager', 'cashier', 'staff'] as const
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number]
 
-export const BUSINESS_TYPES = ['coffee_shop', 'fashion', 'catering', 'retail', 'culinary'] as const
+export const BUSINESS_TYPES = [
+  'coffee_shop',
+  'culinary',
+  'catering',
+  'bakery',
+  'beverage_snack',
+  'other_fnb'
+] as const
 export type BusinessType = (typeof BUSINESS_TYPES)[number]
 
 export const WORKSPACE_STATUSES = ['active', 'suspended'] as const
@@ -36,6 +43,7 @@ export type PosShiftStatus = (typeof POS_SHIFT_STATUSES)[number]
 
 export const POS_ORDER_TYPES = ['dine_in', 'takeaway', 'retail'] as const
 export type PosOrderType = (typeof POS_ORDER_TYPES)[number]
+export const SERVICE_ORDER_TYPES = ['dine_in', 'takeaway'] as const satisfies PosOrderType[]
 
 export const POS_FULFILLMENT_STATUSES = [
   'queued',
@@ -68,8 +76,16 @@ export const CASHFLOW_CATEGORIES = [
 ] as const
 export type CashflowCategory = (typeof CASHFLOW_CATEGORIES)[number]
 
-export const CASHFLOW_ENTRY_SOURCES = ['manual', 'csv_import', 'excel_import'] as const
+export const CASHFLOW_ENTRY_SOURCES = [
+  'manual',
+  'csv_import',
+  'excel_import',
+  'purchase_order'
+] as const
 export type CashflowEntrySource = (typeof CASHFLOW_ENTRY_SOURCES)[number]
+
+export const CASHFLOW_SUMMARY_PERIODS = ['today', '7d', '30d', 'all'] as const
+export type CashflowSummaryPeriod = (typeof CASHFLOW_SUMMARY_PERIODS)[number]
 
 export const STOCK_MOVEMENT_TYPES = [
   'pos_sale',
@@ -131,6 +147,7 @@ export type AiReportPeriod = (typeof AI_REPORT_PERIODS)[number]
 
 export const AI_INSIGHT_TYPES = [
   'business_health_pulse',
+  'data_readiness',
   'daily_cashflow',
   'stockout_warning',
   'overstock_warning',
@@ -157,9 +174,20 @@ export const AI_ACTION_TYPES = [
   'promo_activate',
   'price_change_apply',
   'customer_blast_simulate',
-  'stock_adjustment_apply'
+  'stock_adjustment_apply',
+  'starter_data_seed',
+  'catalog_batch_apply',
+  'role_create',
+  'customer_create',
+  'cashflow_create',
+  'calendar_event_create'
 ] as const
 export type AiActionType = (typeof AI_ACTION_TYPES)[number]
+
+export const CUSTOMER_ACTION_TYPES: readonly AiActionType[] = [
+  'customer_followup_draft',
+  'customer_blast_simulate'
+]
 
 export const AI_PROPOSAL_STATUSES = [
   'draft',
@@ -176,23 +204,47 @@ export const AI_PROPOSAL_STATUSES = [
 ] as const
 export type AiProposalStatus = (typeof AI_PROPOSAL_STATUSES)[number]
 
+export const PROPOSAL_DECISION_REASONS = [
+  'too_expensive',
+  'bad_timing',
+  'wrong_quantity',
+  'already_handled',
+  'not_suitable',
+  'other'
+] as const
+export type ProposalDecisionReason = (typeof PROPOSAL_DECISION_REASONS)[number]
+export { PROPOSAL_DECISION_REASON_LABELS } from './hitl-labels'
+
 export const AI_TARGET_ENTITY_TYPES = [
   'product',
   'promo',
   'purchase_order',
   'cashflow_entry',
-  'customer_message'
+  'customer_message',
+  'workspace'
 ] as const
 export type AiTargetEntityType = (typeof AI_TARGET_ENTITY_TYPES)[number]
 
-export const MESSAGE_SIMULATION_CHANNELS = ['whatsapp_simulation'] as const
+export const MESSAGE_SIMULATION_CHANNELS = ['whatsapp_simulation', 'whatsapp_link'] as const
 export type MessageSimulationChannel = (typeof MESSAGE_SIMULATION_CHANNELS)[number]
 
-export const MESSAGE_SIMULATION_STATUSES = ['draft', 'simulated_sent', 'cancelled'] as const
+export const MESSAGE_SIMULATION_STATUSES = [
+  'draft',
+  'simulated_sent',
+  'cancelled',
+  'opened'
+] as const
 export type MessageSimulationStatus = (typeof MESSAGE_SIMULATION_STATUSES)[number]
 
 export const SCAN_INTERVAL_HOURS = [6, 24, 72, 168] as const
-export type ScanIntervalHours = (typeof SCAN_INTERVAL_HOURS)[number]
+export type ScanIntervalPresetHours = (typeof SCAN_INTERVAL_HOURS)[number]
+export const SCAN_INTERVAL_MIN_HOURS = 1
+export const SCAN_INTERVAL_MAX_HOURS = 720
+export const SCAN_INTERVAL_MIN_MINUTES = 5
+export const SCAN_INTERVAL_MAX_MINUTES = 43200
+export const SCAN_INTERVAL_UNITS = ['minutes', 'hours', 'days'] as const
+export type ScanIntervalUnit = (typeof SCAN_INTERVAL_UNITS)[number]
+export type ScanIntervalHours = number
 
 export const AUDIT_EVENT_CATEGORIES = [
   'auth',
@@ -208,15 +260,39 @@ export const TRASH_ENTITY_TYPES = [
   'workspace_role',
   'workspace_member',
   'product',
+  'product_category',
+  'menu_option_group',
   'supplier',
   'promo',
   'purchase_order',
   'customer',
   'cashflow_entry',
   'data_import',
+  'media_asset',
   'business_calendar_event',
   'ai_insight',
   'ai_action_proposal',
+  'ai_workflow',
   'customer_message_simulation'
 ] as const
 export type TrashEntityType = (typeof TRASH_ENTITY_TYPES)[number]
+
+export const MEDIA_ASSET_CATEGORIES = [
+  'product',
+  'workspace_logo',
+  'cashflow_receipt',
+  'document'
+] as const
+export type MediaAssetCategory = (typeof MEDIA_ASSET_CATEGORIES)[number]
+
+export const NOTIFICATION_CATEGORIES = [
+  'pos_kitchen',
+  'ai_approval',
+  'stock_alert',
+  'import',
+  'system'
+] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+
+export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'critical'] as const
+export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number]

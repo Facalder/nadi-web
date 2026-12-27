@@ -24,17 +24,25 @@ export const posTransactions = sqliteTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     shiftId: text('shift_id').references(() => posShifts.id, { onDelete: 'set null' }),
+    refundShiftId: text('refund_shift_id').references(() => posShifts.id, { onDelete: 'set null' }),
     receiptNo: text('receipt_no').notNull(),
+    queueNumber: integer('queue_number'),
+    businessDate: text('business_date'),
     cashierId: text('cashier_id').references(() => user.id, { onDelete: 'set null' }),
     customerId: text('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    customerNameSnapshot: text('customer_name_snapshot'),
     appliedPromoId: text('applied_promo_id').references(() => promos.id, { onDelete: 'set null' }),
     orderType: text('order_type', { enum: POS_ORDER_TYPES }).notNull().default('retail'),
+    tableLabel: text('table_label'),
     fulfillmentStatus: text('fulfillment_status', { enum: POS_FULFILLMENT_STATUSES })
       .notNull()
       .default('completed'),
     paymentMethod: text('payment_method', { enum: POS_PAYMENT_METHODS }).notNull(),
+    paymentReference: text('payment_reference'),
     subtotalIdr: integer('subtotal_idr').notNull(),
     discountIdr: integer('discount_idr').notNull().default(0),
+    serviceIdr: integer('service_idr').notNull().default(0),
+    taxIdr: integer('tax_idr').notNull().default(0),
     totalIdr: integer('total_idr').notNull(),
     amountPaidIdr: integer('amount_paid_idr').notNull(),
     changeIdr: integer('change_idr').notNull().default(0),
@@ -64,6 +72,13 @@ export const posTransactions = sqliteTable(
       .where(isNull(t.deletedAt)),
     index('idx_pos_tx_ws_fulfillment_transacted')
       .on(t.workspaceId, t.fulfillmentStatus, t.transactedAt)
-      .where(isNull(t.deletedAt))
+      .where(isNull(t.deletedAt)),
+    index('idx_pos_tx_ws_updated').on(t.workspaceId, t.updatedAt).where(isNull(t.deletedAt)),
+    index('idx_pos_tx_ws_bdate_queue')
+      .on(t.workspaceId, t.businessDate, t.queueNumber)
+      .where(isNull(t.deletedAt)),
+    index('idx_pos_tx_ws_refund_shift')
+      .on(t.workspaceId, t.refundShiftId)
+      .where(sql`${t.refundShiftId} IS NOT NULL AND ${t.deletedAt} IS NULL`)
   ]
 )

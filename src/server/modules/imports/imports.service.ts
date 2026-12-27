@@ -2,7 +2,6 @@ import 'server-only'
 import { NotFoundError, ServiceUnavailableError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   deriveScopedId,
@@ -13,6 +12,7 @@ import {
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { dispatchNotificationSafe } from '@/server/modules/notifications/notifications.service'
 import type { CursorPage } from '@/shared/api-contract'
 import type { ImportType } from '@/shared/enums'
 import {
@@ -177,7 +177,19 @@ export async function uploadWorkspaceImport(
     throw error
   }
 
-  await bumpModuleCache('imports', bindings)
+  await dispatchNotificationSafe(
+    {
+      eventKey: 'import.completed',
+      workspaceId: workspace.workspaceId,
+      importId,
+      filename: params.filename.slice(0, 120),
+      status,
+      totalRows: validation.totalRows,
+      failedRows: validation.errors.length,
+      requestId
+    },
+    bindings
+  )
   return getWorkspaceImport(actor, importId, bindings)
 }
 
@@ -228,6 +240,5 @@ export async function deleteWorkspaceImport(
     requestId,
     now
   })
-  await bumpModuleCache('imports', bindings)
   return { deleted: true, importId }
 }

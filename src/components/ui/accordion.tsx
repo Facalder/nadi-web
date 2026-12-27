@@ -7,7 +7,7 @@ function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
     <AccordionPrimitive.Root
       data-slot="accordion"
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-xl border border-border bg-card bg-clip-padding',
+        'flex w-full flex-col overflow-hidden rounded-xl border border-border bg-card bg-clip-padding inset-shadow-ui-surface',
         className
       )}
       {...props}
@@ -19,7 +19,10 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
   return (
     <AccordionPrimitive.Item
       data-slot="accordion-item"
-      className={cn('not-last:border-b not-last:border-border data-open:bg-muted/40', className)}
+      className={cn(
+        'not-last:border-b not-last:border-border data-open:bg-muted/40 data-open:inset-shadow-ui-surface',
+        className
+      )}
       {...props}
     />
   )
@@ -31,7 +34,7 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          'group/accordion-trigger relative flex flex-1 items-start justify-between gap-4 px-3.5 py-3 text-left text-sm font-medium transition-[color,background-color] duration-150 outline-none hover:bg-black/[0.025] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-white/[0.04] **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground',
+          'group/accordion-trigger relative flex flex-1 items-start justify-between gap-4 px-3.5 py-3 text-left text-sm font-medium transition-[color,background-color,box-shadow] duration-150 outline-none hover:bg-black/[0.025] hover:inset-shadow-btn-surface focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-white/[0.04] **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground',
           className
         )}
         {...props}
@@ -39,7 +42,7 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
         {children}
         <CaretDownIcon
           data-slot="accordion-trigger-icon"
-          className="pointer-events-none shrink-0 transition-transform duration-260 ease-[var(--ease-fluid)] group-aria-expanded/accordion-trigger:rotate-180"
+          className="pointer-events-none shrink-0 transition-transform duration-300 ease-[var(--ease-fluid)] group-aria-expanded/accordion-trigger:rotate-180"
         />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
@@ -50,7 +53,7 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-280 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0"
+      className="h-(--accordion-panel-height) overflow-hidden px-3.5 text-sm transition-[height,opacity] duration-300 ease-[var(--ease-fluid)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-220 data-starting-style:h-0 data-starting-style:opacity-0"
       {...props}
     >
       <div

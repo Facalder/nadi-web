@@ -16,6 +16,7 @@ export function detectBrowserTimezone(): string {
 export const INITIAL_ONBOARDING_DRAFT: OnboardingDraft = {
   workspaceName: '',
   businessType: 'coffee_shop',
+  businessTypeLabel: '',
   timezone: 'Asia/Jakarta',
   dataSetup: 'starter_pack',
   excludedStarterSkus: [],
@@ -51,6 +52,7 @@ export function parseStoredOnboardingState(
         ...INITIAL_ONBOARDING_DRAFT,
         workspaceName: data.workspaceName,
         businessType: data.businessType,
+        businessTypeLabel: data.businessTypeLabel ?? '',
         timezone: data.timezone,
         dataSetup: data.dataSetup,
         excludedStarterSkus: data.excludedStarterSkus,
@@ -82,6 +84,7 @@ export function persistOnboardingState(
     JSON.stringify({
       workspaceName: draft.workspaceName,
       businessType: draft.businessType,
+      businessTypeLabel: draft.businessTypeLabel,
       timezone: draft.timezone,
       dataSetup: draft.dataSetup,
       excludedStarterSkus: draft.excludedStarterSkus,
@@ -97,6 +100,13 @@ export function persistOnboardingState(
         draft.dataSetup === 'import_csv' && !draft.importFile && !checkpoint.uploadedImportId
     })
   )
+}
+
+export function shouldSkipOnboarding(
+  workspaceCount: number,
+  createdWorkspaceId: string | null
+): boolean {
+  return workspaceCount > 0 && !createdWorkspaceId
 }
 
 export function isOnboardingDraftDirty(draft: OnboardingDraft): boolean {

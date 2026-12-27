@@ -99,11 +99,11 @@ export async function restoreWorkspaceTrashItem(
 
   const handler = getTrashEntityHandler(item.entityType)
   if (!handler) {
-    throw new BadRequestError('Tipe entitas sampah tidak didukung untuk pemulihan')
+    throw new BadRequestError('Jenis data sampah ini tidak didukung untuk pemulihan')
   }
 
   const now = new Date()
-  await handler.validateRestore(db, workspace.workspaceId, item.entityId)
+  await handler.validateRestore(db, workspace.workspaceId, item.entityId, workspace)
   const restoreStmt = handler.buildRestore(db, workspace.workspaceId, item.entityId, now)
 
   await executeTrashRestoreBatch(db, {
@@ -118,7 +118,9 @@ export async function restoreWorkspaceTrashItem(
     now
   })
 
-  await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  if (handler.cacheNamespace) {
+    await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  }
   return {
     restored: true,
     trashId: item.id,
@@ -142,7 +144,7 @@ export async function purgeWorkspaceTrashItem(
 
   const handler = getTrashEntityHandler(item.entityType)
   if (!handler) {
-    throw new BadRequestError('Tipe entitas sampah tidak didukung untuk penghapusan permanen')
+    throw new BadRequestError('Jenis data sampah ini tidak didukung untuk penghapusan permanen')
   }
 
   const canPurge = await handler.canPurge(db, workspace.workspaceId, item.entityId)
@@ -172,7 +174,9 @@ export async function purgeWorkspaceTrashItem(
   })
 
   const r2ObjectDeleted = await deleteR2ObjectSafely(bindings.R2_BUCKET, r2Key)
-  await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  if (handler.cacheNamespace) {
+    await bumpModuleCache(handler.cacheNamespace(workspace.workspaceId), bindings)
+  }
   return {
     purged: true,
     trashId: item.id,

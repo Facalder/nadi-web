@@ -1,6 +1,8 @@
 'use client'
 
 import { ArrowsClockwiseIcon, CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { toast } from '@/lib/toast'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -48,9 +50,12 @@ export function HealthStatusCard() {
           <Button
             type="button"
             variant="outline"
-            size="lg"
             disabled={isFetching}
-            onClick={() => void refetch()}
+            onClick={() => {
+              void refetch().then((result) => {
+                if (!result.isError) toast.success('Data berhasil dimuat ulang.')
+              })
+            }}
           >
             <ArrowsClockwiseIcon data-icon="inline-start" aria-hidden="true" />
             <span>{isFetching ? 'Memeriksa…' : 'Periksa Ulang'}</span>
@@ -62,18 +67,18 @@ export function HealthStatusCard() {
         {isPending ? (
           <p className="text-sm text-muted-foreground">Memuat status runtime layanan…</p>
         ) : isError ? (
-          <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-            <WarningCircleIcon className="mt-0.5 shrink-0" aria-hidden="true" />
-            <div className="flex flex-col gap-1">
-              <p className="font-medium">Pemeriksaan kesehatan API gagal dijalankan</p>
-              <p>Pastikan endpoint /api/v1/health aktif lalu coba muat ulang.</p>
-            </div>
-          </div>
+          <Alert variant="destructive" role="alert">
+            <WarningCircleIcon aria-hidden="true" />
+            <AlertTitle>Pemeriksaan kesehatan API gagal dijalankan</AlertTitle>
+            <AlertDescription>
+              Pastikan endpoint /api/v1/health aktif lalu coba muat ulang.
+            </AlertDescription>
+          </Alert>
         ) : !data ? (
           <p className="text-sm text-muted-foreground">Belum ada data kesehatan yang diterima.</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-2 rounded-xl border border-black/4 bg-background p-3 shadow-(--shadow-float) dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Database D1</span>
                 <Badge variant={getBadgeVariant(data.checks.d1)}>
@@ -87,9 +92,9 @@ export function HealthStatusCard() {
               >
                 binding: DB (SQLite)
               </p>
-            </div>
+            </Card>
 
-            <div className="flex flex-col gap-2 rounded-xl border border-black/[0.04] bg-background p-3 shadow-[var(--shadow-float)] dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Cache Store</span>
                 <Badge variant={getBadgeVariant(data.checks.cache.status)}>
@@ -103,9 +108,9 @@ export function HealthStatusCard() {
               >
                 driver: {data.checks.cache.driver}
               </p>
-            </div>
+            </Card>
 
-            <div className="flex flex-col gap-2 rounded-xl border border-black/[0.04] bg-background p-3 shadow-[var(--shadow-float)] dark:border-border dark:bg-popover dark:shadow-none">
+            <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">AI Gateway Pool</span>
                 <Badge variant="secondary">
@@ -122,7 +127,7 @@ export function HealthStatusCard() {
               >
                 service: {data.service}
               </p>
-            </div>
+            </Card>
           </div>
         )}
       </CardContent>

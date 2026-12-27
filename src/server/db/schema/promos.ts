@@ -2,7 +2,7 @@ import 'server-only'
 import { isNull } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { PROMO_TYPES } from '@/shared/enums'
-import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
+import { archiveColumns, primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { aiActionProposals } from './ai-action-proposals'
 import { workspaces } from './workspaces'
 
@@ -26,6 +26,7 @@ export const promos = sqliteTable(
       onDelete: 'set null'
     }),
     ...timestampColumns(),
+    ...archiveColumns(),
     ...softDeleteColumns()
   },
   (t) => [

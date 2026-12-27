@@ -1,94 +1,127 @@
 import 'server-only'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   auditLogs,
   customers,
-  dailySalesRollups,
   posTransactions,
   products,
   stockMovements,
   workspaceAiPolicies
 } from '@/server/db/schema'
-
-type VoidItem = {
-  productId: string
-  qty: number
-  unitPriceIdr: number
-  unitCostIdr: number
-  discountIdr: number
-  lineTotalIdr: number
-}
-
-function buildRollupReversal(
-  db: AppDatabase,
-  workspaceId: string,
-  businessDate: string,
-  item: VoidItem,
-  now: Date
-): BatchItem<'sqlite'> {
-  const gross = item.qty * item.unitPriceIdr
-  const cogs = item.qty * item.unitCostIdr
-  return db
-    .update(dailySalesRollups)
-    .set({
-      unitsSold: sql`MAX(0, ${dailySalesRollups.unitsSold} - ${item.qty})`,
-      grossRevenueIdr: sql`MAX(0, ${dailySalesRollups.grossRevenueIdr} - ${gross})`,
-      discountIdr: sql`MAX(0, ${dailySalesRollups.discountIdr} - ${item.discountIdr})`,
-      netRevenueIdr: sql`MAX(0, ${dailySalesRollups.netRevenueIdr} - ${item.lineTotalIdr})`,
-      cogsIdr: sql`MAX(0, ${dailySalesRollups.cogsIdr} - ${cogs})`,
-      txCount: sql`MAX(0, ${dailySalesRollups.txCount} - 1)`,
-      updatedAt: now
-    })
-    .where(
-      and(
-        eq(dailySalesRollups.workspaceId, workspaceId),
-        eq(dailySalesRollups.businessDate, businessDate),
-        eq(dailySalesRollups.productId, item.productId)
-      )
-    )
-}
+import type { PosFulfillmentStatus } from '@/shared/enums'
+import { buildRollupReversal, sumLinesByProduct, type SoldLine } from './pos-rollups'
+import { buildOpenShiftGuard } from './pos-shift-cash'
 
 export async function updateKitchenStatusBatch(
   db: AppDatabase,
   params: {
     txId: string
     workspaceId: string
-    fulfillmentStatus: 'preparing' | 'ready' | 'completed'
+    fromStatus: PosFulfillmentStatus
+    fulfillmentStatus: 'queued' | 'preparing' | 'ready' | 'completed'
     now: Date
   }
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(posTransactions)
     .set({ fulfillmentStatus: params.fulfillmentStatus, updatedAt: params.now })
     .where(
       and(
         eq(posTransactions.id, params.txId),
         eq(posTransactions.workspaceId, params.workspaceId),
+        eq(posTransactions.status, 'completed'),
+        eq(posTransactions.fulfillmentStatus, params.fromStatus),
         isNull(posTransactions.deletedAt)
+      )
+    )
+    .returning({ id: posTransactions.id })
+  return updated.length > 0
+}
+
+export async function listTxStockMovements(db: AppDatabase, workspaceId: string, txId: string) {
+  return db
+    .select({
+      productId: stockMovements.productId,
+      qtyDelta: stockMovements.qtyDelta,
+      currentStockQty: products.stockQty
+    })
+    .from(stockMovements)
+    .innerJoin(products, eq(stockMovements.productId, products.id))
+    .where(
+      and(
+        eq(stockMovements.workspaceId, workspaceId),
+        eq(stockMovements.referenceType, 'pos_transaction'),
+        eq(stockMovements.referenceId, txId)
       )
     )
 }
 
+function buildVoidGuard(db: AppDatabase, workspaceId: string, txId: string) {
+  return db.insert(posTransactions).select(
+    db
+      .select()
+      .from(posTransactions)
+      .where(
+        and(
+          eq(posTransactions.id, txId),
+          eq(posTransactions.workspaceId, workspaceId),
+          ne(posTransactions.status, 'completed')
+        )
+      )
+  )
+}
+
+type VoidBatchParams = {
+  txId: string
+  workspaceId: string
+  customerId: string | null
+  totalIdr: number
+  businessDate: string
+  reason: string
+  items: SoldLine[]
+  stockReversals: Array<{ productId: string; restoreQty: number; qtyAfter: number }>
+  refundShiftId: string | null
+  guardShiftId: string | null
+  outsideDrawer: boolean
+  actorId: string
+  actorRole: string
+  requestId?: string
+  now: Date
+}
+
+function buildVoidAudit(db: AppDatabase, params: VoidBatchParams) {
+  return db.insert(auditLogs).values({
+    workspaceId: params.workspaceId,
+    requestId: params.requestId ?? null,
+    eventCategory: 'pos',
+    action: 'pos_transaction_voided',
+    entityType: 'pos_transaction',
+    entityId: params.txId,
+    actorId: params.actorId,
+    actorRole: params.actorRole,
+    humanDiffJson: JSON.stringify({
+      reason: params.reason,
+      totalIdr: params.totalIdr,
+      ...(params.refundShiftId ? { refundShiftId: params.refundShiftId } : {}),
+      ...(params.outsideDrawer ? { refundOutsideDrawer: true } : {})
+    }),
+    executionStatus: 'success',
+    occurredAt: params.now
+  })
+}
+
 export async function voidPosTransactionBatch(
   db: AppDatabase,
-  params: {
-    txId: string
-    workspaceId: string
-    customerId: string | null
-    totalIdr: number
-    businessDate: string
-    reason: string
-    items: VoidItem[]
-    stockReversals: Array<{ productId: string; restoreQty: number; qtyAfter: number }>
-    actorId: string
-    actorRole: string
-    requestId?: string
-    now: Date
-  }
+  params: VoidBatchParams
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
+    buildVoidGuard(db, params.workspaceId, params.txId),
+    ...(params.guardShiftId
+      ? [buildOpenShiftGuard(db, params.workspaceId, params.guardShiftId)]
+      : []),
     db
       .update(posTransactions)
       .set({
@@ -97,6 +130,7 @@ export async function voidPosTransactionBatch(
         voidReason: params.reason,
         voidedBy: params.actorId,
         voidedAt: params.now,
+        refundShiftId: params.refundShiftId,
         updatedAt: params.now
       })
       .where(
@@ -119,31 +153,21 @@ export async function voidPosTransactionBatch(
           )
         )
     ),
-    ...params.items.map((item) =>
+    ...sumLinesByProduct(params.items).map((item) =>
       buildRollupReversal(db, params.workspaceId, params.businessDate, item, params.now)
     ),
     db
       .update(workspaceAiPolicies)
       .set({ lastDataMutatedAt: params.now, updatedAt: params.now })
       .where(eq(workspaceAiPolicies.workspaceId, params.workspaceId)),
-    db.insert(auditLogs).values({
-      workspaceId: params.workspaceId,
-      requestId: params.requestId ?? null,
-      eventCategory: 'pos',
-      action: 'pos_transaction_voided',
-      entityType: 'pos_transaction',
-      entityId: params.txId,
-      actorId: params.actorId,
-      actorRole: params.actorRole,
-      humanDiffJson: JSON.stringify({ reason: params.reason, totalIdr: params.totalIdr }),
-      executionStatus: 'success',
-      occurredAt: params.now
-    })
+    buildVoidAudit(db, params)
   ]
 
   if (params.stockReversals.length > 0) {
     stmts.push(
-      db.insert(stockMovements).values(
+      ...buildInsertStatements(
+        db,
+        stockMovements,
         params.stockReversals.map((rev) => ({
           workspaceId: params.workspaceId,
           productId: rev.productId,

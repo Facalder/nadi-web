@@ -1,0 +1,278 @@
+import 'server-only'
+import { withTimeout } from '@/server/api/async-handler'
+import type { RuntimeBindings } from '@/server/cloudflare/context'
+import { getServerEnv } from '@/server/env'
+import { generateLlmText } from '@/server/llm/gateway'
+import type { LlmGenerateTextInput } from '@/server/llm/types'
+import { searchWebGrounding } from '@/server/llm/web-search'
+import { getLogger } from '@/server/logging/logger'
+import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
+import type { ChatAttachmentInput } from '@/shared/chat-schemas'
+import { buildChatActionArtifacts } from './chat-artifacts'
+import { buildDeterministicChatReply, type ChatStoreContext } from './chat-context'
+import {
+  buildOutOfScopeReply,
+  CHAT_SYSTEM_PROMPT,
+  inferFallbackAction,
+  isMenuCreationRequest,
+  parseChatLlmReply,
+  shouldEnableChatWebSearch,
+  type ParsedChatAction,
+  type ParsedChatReply
+} from './chat-intent'
+import { buildChatLlmPrompt, summarizeAttachments } from './chat-prompt'
+import type { ChatGrounding } from './chat-supplier-artifacts'
+import type { ChatServiceDeps, ChatTraceStep } from './chat.types'
+
+export {
+  buildChatActionArtifacts,
+  CHAT_SYSTEM_PROMPT,
+  inferFallbackAction,
+  parseChatLlmReply,
+  shouldEnableChatWebSearch,
+  type ParsedChatAction
+}
+
+const CHAT_OUTPUT_TOKENS = 3000
+const CHAT_BATCH_OUTPUT_TOKENS = 4500
+const INVALID_ACTION_NOTE =
+  'Saran belum bisa saya siapkan karena rinciannya belum lengkap. Coba sebutkan nama, jumlah, atau harganya.'
+
+function findMissingBatchItems(
+  action: Extract<ParsedChatAction, { kind: 'catalog_batch' }>
+): string[] {
+  const requested = action.requestedItems ?? []
+  if (requested.length === 0) return []
+  const produced = [
+    ...(action.addMenus ?? []).map((m) => m.name),
+    ...(action.addIngredients ?? []).map((i) => i.name),
+    ...(action.updates ?? []).map((u) => u.productName),
+    ...(action.archives ?? []).map((a) => a.productName),
+    ...(action.deletes ?? []).map((d) => d.productName)
+  ].map((s) => s.trim().toLowerCase())
+  return requested.filter((req) => {
+    const lower = req.trim().toLowerCase()
+    return !produced.some((p) => p === lower || p.includes(lower) || lower.includes(p))
+  })
+}
+
+function mergeCatalogBatches(
+  base: Extract<ParsedChatAction, { kind: 'catalog_batch' }>,
+  extra: Extract<ParsedChatAction, { kind: 'catalog_batch' }>
+): Extract<ParsedChatAction, { kind: 'catalog_batch' }> {
+  return {
+    kind: 'catalog_batch',
+    requestedItems: base.requestedItems,
+    addIngredients: [...(base.addIngredients ?? []), ...(extra.addIngredients ?? [])].slice(0, 30),
+    addMenus: [...(base.addMenus ?? []), ...(extra.addMenus ?? [])].slice(0, 10),
+    updates: [...(base.updates ?? []), ...(extra.updates ?? [])].slice(0, 30),
+    archives: [...(base.archives ?? []), ...(extra.archives ?? [])].slice(0, 30),
+    deletes: [...(base.deletes ?? []), ...(extra.deletes ?? [])].slice(0, 30)
+  }
+}
+
+type LlmFn = typeof generateLlmText
+
+type ModelAnswer = {
+  parsed: ParsedChatReply
+  modelId: string
+  usedWebSearch: boolean
+}
+
+async function callModel(
+  llmFn: LlmFn,
+  request: LlmGenerateTextInput,
+  envRecord: Record<string, unknown>,
+  timeoutMs: number
+) {
+  const output = await withTimeout(llmFn(request, envRecord), timeoutMs, 'Assistant chat')
+  const parsed = parseChatLlmReply(output.text)
+  const problem =
+    output.finishReason === 'length'
+      ? 'jawaban terpotong, ringkas lagi'
+      : parsed
+        ? parsed.actionError
+        : 'balasan bukan JSON yang valid'
+  return { output, parsed, problem }
+}
+
+async function askAssistant(
+  llmFn: LlmFn,
+  request: LlmGenerateTextInput,
+  envRecord: Record<string, unknown>,
+  timeoutMs: number
+): Promise<ModelAnswer | null> {
+  const startedAt = Date.now()
+  let best = await callModel(llmFn, request, envRecord, timeoutMs)
+  if (best.problem && Date.now() - startedAt < timeoutMs / 2) {
+    const prompt = `${request.prompt}\n\nBalasan sebelumnya bermasalah (${best.problem}). Balas ulang dengan JSON valid sesuai bentuk yang diminta.`
+    try {
+      const retry = await callModel(llmFn, { ...request, prompt }, envRecord, timeoutMs)
+      if (retry.parsed && (!retry.problem || !best.parsed)) best = retry
+    } catch (error) {
+      getLogger().warn({ err: error }, 'Percobaan ulang jawaban asisten gagal')
+    }
+  }
+  if (!best.parsed) return null
+  let finalParsed = best.parsed
+  if (finalParsed.action?.kind === 'catalog_batch' && Date.now() - startedAt < timeoutMs * 0.6) {
+    const missing = findMissingBatchItems(finalParsed.action)
+    if (missing.length > 0) {
+      const followupPrompt = `${request.prompt}\n\nItem berikut belum masuk ke catalog_batch: ${missing.join(', ')}. Kembalikan JSON catalog_batch HANYA untuk item yang belum masuk tersebut.`
+      try {
+        const extra = await callModel(
+          llmFn,
+          { ...request, prompt: followupPrompt },
+          envRecord,
+          Math.max(5_000, timeoutMs - (Date.now() - startedAt))
+        )
+        if (extra.parsed?.action?.kind === 'catalog_batch') {
+          finalParsed = {
+            ...finalParsed,
+            action: mergeCatalogBatches(finalParsed.action, extra.parsed.action)
+          }
+        }
+      } catch (error) {
+        getLogger().warn({ err: error }, 'Permintaan ulang item batch yang kurang gagal')
+      }
+    }
+  }
+  return {
+    parsed: finalParsed,
+    modelId: best.output.modelId,
+    usedWebSearch: Boolean(best.output.usedWebSearch)
+  }
+}
+
+function buildTraces(attachmentCount: number, usedSearch: boolean): ChatTraceStep[] {
+  const traces: ChatTraceStep[] = []
+  if (attachmentCount > 0) {
+    traces.push({ title: `Membaca lampiran (${attachmentCount} berkas)`, status: 'done' })
+  }
+  if (usedSearch) {
+    traces.push({ title: 'Mencari referensi di web', status: 'done' })
+    traces.push({ title: 'Menyusun rekomendasi untuk tokomu', status: 'done' })
+  } else {
+    traces.push({ title: 'Menyiapkan jawaban dari data toko', status: 'done' })
+  }
+  return traces
+}
+
+export async function resolveAssistantReply(
+  cleanMessage: string,
+  roleName: string,
+  ctx: ChatStoreContext,
+  bindings: RuntimeBindings,
+  deps?: ChatServiceDeps,
+  recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> = [],
+  attachments: readonly ChatAttachmentInput[] = [],
+  lastProposalSummary?: string | null
+): Promise<{
+  inScope: boolean
+  reply: string
+  followups: string[]
+  action: ParsedChatAction | null
+  actionNote: string | null
+  grounding: ChatGrounding
+  modelId: string
+  traces: ChatTraceStep[]
+}> {
+  const envRecord = bindings as unknown as Record<string, unknown>
+  const env = getServerEnv(envRecord)
+  const llmFn =
+    deps?.generateLlm ?? (env.OPENROUTER_API_KEY.trim().length > 0 ? generateLlmText : null)
+  const searchFn = deps?.searchWeb ?? searchWebGrounding
+  const wantsWebSearch = env.AI_WEB_SEARCH_ENABLED && shouldEnableChatWebSearch(cleanMessage)
+  const parsedAttachments = summarizeAttachments(attachments)
+  const grounding: ChatGrounding = { userText: cleanMessage, sources: [], modelSearched: false }
+  let llmFailed = false
+
+  if (llmFn) {
+    try {
+      const webResults = wantsWebSearch
+        ? await searchFn(
+            `${isMenuCreationRequest(cleanMessage) ? 'pemasok distributor bahan baku ' : ''}${redactFreeTextPii(cleanMessage)} ${ctx.businessLabel} Indonesia`,
+            envRecord
+          )
+        : []
+      const prompt = buildChatLlmPrompt({
+        roleName,
+        ctx,
+        webResults,
+        parsedAttachments,
+        recentConversation,
+        lastProposalSummary,
+        cleanMessage
+      })
+      const images = parsedAttachments.images.map(({ dataUrl, mimeType }) => ({
+        dataUrl,
+        mimeType
+      }))
+      const maxOutputTokens = isMenuCreationRequest(cleanMessage)
+        ? CHAT_BATCH_OUTPUT_TOKENS
+        : CHAT_OUTPUT_TOKENS
+      const answer = await askAssistant(
+        llmFn,
+        {
+          system: CHAT_SYSTEM_PROMPT,
+          prompt,
+          maxOutputTokens,
+          enableWebSearch: wantsWebSearch && webResults.length === 0,
+          ...(images.length > 0 ? { images } : {})
+        },
+        envRecord,
+        env.AI_TIMEOUT_MS
+      )
+      if (answer) {
+        if (!answer.parsed.inScope) {
+          const refused = buildOutOfScopeReply(ctx.workspaceName)
+          return {
+            inScope: false,
+            reply: refused.reply,
+            followups: refused.followups,
+            action: null,
+            actionNote: null,
+            grounding,
+            modelId: answer.modelId,
+            traces: []
+          }
+        }
+        return {
+          inScope: true,
+          reply: answer.parsed.reply,
+          followups: answer.parsed.followups,
+          action: answer.parsed.action,
+          actionNote: answer.parsed.actionError ? INVALID_ACTION_NOTE : null,
+          grounding: { ...grounding, sources: webResults, modelSearched: answer.usedWebSearch },
+          modelId: answer.modelId,
+          traces: buildTraces(attachments.length, webResults.length > 0 || answer.usedWebSearch)
+        }
+      }
+      llmFailed = true
+    } catch (error) {
+      llmFailed = true
+      getLogger().warn({ err: error }, 'Chat LLM gagal, memakai jawaban aturan toko')
+    }
+  }
+
+  const fallbackAction = inferFallbackAction(cleanMessage)
+  const fallback = buildDeterministicChatReply(cleanMessage, ctx, {
+    llmUnavailable: llmFailed || !llmFn,
+    hasAction: Boolean(fallbackAction),
+    attachmentNames: attachments.map((item) => item.name)
+  })
+  return {
+    inScope: true,
+    reply: fallback.reply,
+    followups: fallback.followups,
+    action: fallbackAction,
+    actionNote: null,
+    grounding,
+    modelId: 'deterministic-fallback',
+    traces: [
+      fallback.matched
+        ? { title: 'Menyiapkan jawaban cepat dari data toko', status: 'done' }
+        : { title: 'Layanan AI sedang sibuk, coba kirim ulang sebentar lagi', status: 'error' }
+    ]
+  }
+}

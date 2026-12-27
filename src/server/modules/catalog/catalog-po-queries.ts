@@ -1,7 +1,14 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
-import { products, purchaseOrderItems, purchaseOrders, suppliers } from '@/server/db/schema'
+import {
+  products,
+  purchaseOrderItems,
+  purchaseOrders,
+  suppliers,
+  workspaceAiPolicies
+} from '@/server/db/schema'
 
 export async function listPurchaseOrdersCursor(
   db: AppDatabase,
@@ -93,6 +100,18 @@ export async function findPurchaseOrderByNumber(
   return rows[0] ?? null
 }
 
+export async function findWorkspacePoPolicyLimits(db: AppDatabase, workspaceId: string) {
+  const rows = await db
+    .select({
+      maxPoAmountIdr: workspaceAiPolicies.maxPoAmountIdr,
+      managerMaxPoAmountIdr: workspaceAiPolicies.managerMaxPoAmountIdr
+    })
+    .from(workspaceAiPolicies)
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
+    .limit(1)
+  return rows[0] ?? null
+}
+
 export async function listPoItemsForOrders(db: AppDatabase, workspaceId: string, poIds: string[]) {
   if (poIds.length === 0) {
     return []
@@ -113,7 +132,7 @@ export async function listPoItemsForOrders(db: AppDatabase, workspaceId: string,
     .where(
       and(
         eq(purchaseOrderItems.workspaceId, workspaceId),
-        inArray(purchaseOrderItems.purchaseOrderId, poIds)
+        inIds(purchaseOrderItems.purchaseOrderId, poIds)
       )
     )
 }

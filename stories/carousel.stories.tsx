@@ -9,7 +9,7 @@ import {
 
 const PROMO_SLIDES = [
   { title: 'Paket Kopi Pagi', detail: 'Diskon 15% untuk pembelian 2 gelas sebelum pukul 10:00.' },
-  { title: 'Bundling Roti Sourdough', detail: 'Tambahan potongan Rp 8.000 dengan minuman dingin.' },
+  { title: 'Bundling Roti Sourdough', detail: 'Tambahan potongan Rp8.000 dengan minuman dingin.' },
   { title: 'Stok Biji Sangrai Baru', detail: 'Pengiriman batch Desember siap di rak kasir utama.' }
 ]
 

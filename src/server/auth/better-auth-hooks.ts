@@ -7,8 +7,13 @@ import type { AppDatabase } from '@/server/db/client'
 import { user, verification, workspaceMembers, workspaces } from '@/server/db/schema'
 import { getLogger } from '@/server/logging/logger'
 import { sendEmailWithResend } from '@/server/mail/resend'
-import { buildOtpEmail, type OtpEmailPurpose } from '@/server/mail/templates'
+import {
+  buildOtpEmail,
+  buildPasswordChangedEmail,
+  type OtpEmailPurpose
+} from '@/server/mail/templates'
 import { APP_CONSTANTS } from '@/shared/constants'
+import { ROUTES } from '@/shared/routes'
 import { getPublicEnv } from '@/shared/env'
 
 export const OTP_RESEND_COOLDOWN_SECONDS = 60
@@ -168,7 +173,36 @@ export function buildUserAdditionalFields() {
   }
 }
 
-export function buildAuthDatabaseHooks(db: AppDatabase) {
+export async function sendPasswordChangedNotice(params: {
+  email: string
+  name: string
+  source: 'reset_link' | 'first_login' | 'account_settings'
+  bindings: RuntimeBindings
+}): Promise<void> {
+  const email = params.email.trim().toLowerCase()
+  if (!email || email.endsWith(APP_CONSTANTS.SYNTHETIC_LOGIN_DOMAIN)) {
+    return
+  }
+  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL
+  try {
+    await sendEmailWithResend(
+      await buildPasswordChangedEmail({
+        to: email,
+        name: params.name,
+        changedAt: new Date().toISOString(),
+        source: params.source,
+        loginUrl: `${appUrl}${ROUTES.LOGIN}`,
+        forgotPasswordUrl: `${appUrl}${ROUTES.FORGOT_PASSWORD}`,
+        appUrl
+      }),
+      params.bindings
+    )
+  } catch (error) {
+    getLogger().warn({ err: error }, 'Gagal mengirim email perubahan kata sandi')
+  }
+}
+
+export function buildAuthDatabaseHooks(db: AppDatabase, bindings: RuntimeBindings) {
   return {
     user: {
       create: {
@@ -213,10 +247,25 @@ export function buildAuthDatabaseHooks(db: AppDatabase) {
             updatedAccount.password &&
             context?.path === '/change-password'
           ) {
-            await db
-              .update(user)
-              .set({ mustChangePassword: false, updatedAt: new Date() })
-              .where(eq(user.id, updatedAccount.userId))
+            const [target] = await Promise.all([
+              db
+                .select({ email: user.email, name: user.name })
+                .from(user)
+                .where(eq(user.id, updatedAccount.userId))
+                .limit(1),
+              db
+                .update(user)
+                .set({ mustChangePassword: false, updatedAt: new Date() })
+                .where(eq(user.id, updatedAccount.userId))
+            ])
+            if (target[0]) {
+              await sendPasswordChangedNotice({
+                email: target[0].email,
+                name: target[0].name,
+                source: 'account_settings',
+                bindings
+              })
+            }
           }
         }
       }

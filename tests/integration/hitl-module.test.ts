@@ -138,7 +138,7 @@ async function verifyLifecycleFlow(bindings: TestBindings) {
               dedupeKey: `price:${productId}`,
               title: 'Naikkan Harga Es Kopi Aren',
               rationaleSummary: 'Biaya bahan naik',
-              proposedPayload: { productId, newSellPriceIdr: 22000 },
+              proposedPayload: { productId, newSellPriceIdr: 21000 },
               targetEntityType: 'product',
               targetEntityId: productId,
               expectedTargetVersion: 1
@@ -151,24 +151,14 @@ async function verifyLifecycleFlow(bindings: TestBindings) {
 
   expect(scan.run.status).toBe('completed')
   expect(scan.insightsCreated).toBe(1)
-  expect(scan.proposalsCreated).toBe(2)
+  expect(scan.proposalsCreated).toBe(1)
+  expect(scan.approvalsCreated).toBe(1)
 
   const listPropRes = await jsonReq(app, bindings, 'GET', '/hitl/proposals', undefined, ownerCookie)
   const proposals = (
     (await listPropRes.json()) as { data: { items: Array<{ id: string; riskTier: number }> } }
   ).data.items
-  const tier1 = proposals.find((p) => p.riskTier === 1)!
   const tier2 = proposals.find((p) => p.riskTier === 2)!
-
-  const promoteRes = await jsonReq(
-    app,
-    bindings,
-    'POST',
-    `/hitl/proposals/${tier1.id}/promote`,
-    {},
-    ownerCookie
-  )
-  expect(promoteRes.status).toBe(200)
 
   const approveRes = await jsonReq(
     app,
@@ -192,7 +182,7 @@ async function verifyLifecycleFlow(bindings: TestBindings) {
   const prodAfter = (
     (await prodAfterRes.json()) as { data: { sellPriceIdr: number; catalogVersion: number } }
   ).data
-  expect(prodAfter.sellPriceIdr).toBe(22000)
+  expect(prodAfter.sellPriceIdr).toBe(21000)
   expect(prodAfter.catalogVersion).toBe(2)
 }
 
@@ -206,7 +196,7 @@ describe('Modul HITL lifecycle', () => {
     await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
   })
 
-  it('menjalankan scan teranonimisasi, promote Tier 1, dan eksekusi atomik Tier 2', async () => {
+  it('menjalankan scan teranonimisasi dan eksekusi atomik setelah persetujuan', async () => {
     await verifyLifecycleFlow(bindings)
   })
 })

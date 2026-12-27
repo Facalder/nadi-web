@@ -12,6 +12,7 @@ import {
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { AUDIT_EVENT_CATEGORIES } from '@/shared/enums'
+import { scanIntervalHoursSchema, scanIntervalMinutesSchema } from '@/shared/scan-schedule'
 import {
   activateKillSwitch,
   getWorkspacePolicy,
@@ -20,16 +21,18 @@ import {
   updateWorkspacePolicy
 } from './governance.service'
 
-const scanIntervalSchema = z.union([z.literal(6), z.literal(24), z.literal(72), z.literal(168)])
-
 const updatePolicySchema = z
   .object({
     proactiveScanEnabled: z.boolean().optional(),
-    scanIntervalHours: scanIntervalSchema.optional(),
+    scanIntervalHours: scanIntervalHoursSchema.optional(),
+    scanIntervalMinutes: scanIntervalMinutesSchema.optional(),
     maxPoAmountIdr: z.number().int().min(0).max(1000000000).optional(),
     maxDiscountPercent: z.number().int().min(0).max(100).optional(),
     managerMaxPoAmountIdr: z.number().int().min(0).max(1000000000).optional(),
-    managerMaxDiscountPercent: z.number().int().min(0).max(100).optional()
+    managerMaxDiscountPercent: z.number().int().min(0).max(100).optional(),
+    autoRestockEnabled: z.boolean().optional(),
+    autoRestockMaxOrderIdr: z.number().int().min(0).max(1000000000).optional(),
+    autoRestockDailyMaxIdr: z.number().int().min(0).max(1000000000).optional()
   })
   .strict()
 

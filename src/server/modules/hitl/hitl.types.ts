@@ -11,8 +11,17 @@ import type {
   AiTargetEntityType,
   BusinessHealthStatus,
   MessageSimulationChannel,
-  MessageSimulationStatus
+  MessageSimulationStatus,
+  ProposalDecisionReason
 } from '@/shared/enums'
+
+export type ProposalEvidence = {
+  source: 'rule' | 'model'
+  confidence: 'high' | 'medium' | 'low'
+  dataDays: number
+  metrics: Array<{ label: string; value: string }>
+  adjustedFromEdits?: number
+}
 
 export type InsightDto = {
   id: string
@@ -52,11 +61,17 @@ export type ProposalDto = {
   expiresAt: string | null
   decidedBy: string | null
   decidedAt: string | null
+  decisionReason: ProposalDecisionReason | null
   decisionNote: string | null
+  escalatedBy: string | null
+  escalatedAt: string | null
+  escalatedNote: string | null
+  evidence: ProposalEvidence | null
   executedAt: string | null
   executedEntityType: string | null
   executedEntityId: string | null
   idempotencyKey: string | null
+  customerName: string | null
   createdAt: string
 }
 
@@ -81,6 +96,8 @@ export type MessageSimulationDto = {
   workspaceId: string
   proposalId: string
   customerId: string | null
+  customerName: string | null
+  whatsappUrl: string | null
   channel: MessageSimulationChannel
   renderedMessage: string
   status: MessageSimulationStatus
@@ -122,16 +139,45 @@ export type TriggerScanInput = {
   triggerType?: AiAgentTriggerType
   reportPeriod?: AiReportPeriod
   force?: boolean
+  background?: boolean
 }
 
 export type DecideProposalInput = {
-  decision: 'approve' | 'reject'
+  decision: 'approve' | 'reject' | 'escalate'
   modifiedPayload?: Record<string, unknown>
+  decisionReason?: ProposalDecisionReason
   decisionNote?: string
   idempotencyKey?: string
 }
 
+export type ProposalOutcomeDto = {
+  proposalId: string
+  title: string
+  actionType: AiActionType
+  executedAt: string
+  status: 'measured' | 'waiting'
+  summary: string
+  beforeValue: number | null
+  afterValue: number | null
+  unitLabel: string
+  calendarNote: string | null
+}
+
+export type CollaborationReportDto = {
+  totalDecided: number
+  approvedPercent: number
+  modifiedPercent: number
+  rejectedPercent: number
+  medianDecisionMinutes: number | null
+  topRejectReasons: Array<{ reason: ProposalDecisionReason; label: string; count: number }>
+  learnedAdjustmentsCount: number
+  autoRestockStreak: number
+  autoRestockOfferEligible: boolean
+  outcomes: ProposalOutcomeDto[]
+}
+
 export type GeneratedInsightDraft = {
+  id?: string
   insightType: AiInsightType
   healthStatus: BusinessHealthStatus
   severity: AiInsightSeverity
@@ -153,14 +199,18 @@ export type GeneratedProposalDraft = {
   targetEntityType?: AiTargetEntityType | null
   targetEntityId?: string | null
   expectedTargetVersion?: number | null
+  autoRestock?: boolean
+  evidence?: ProposalEvidence
 }
 
 export type ScanResultDto = {
   run: AgentRunDto
   insightsCreated: number
   proposalsCreated: number
+  approvalsCreated: number
   proposalsSkippedDedupe: number
   autoSnoozed: boolean
+  latestInsight: InsightDto | null
 }
 
 export type ScheduledCronResultDto = {

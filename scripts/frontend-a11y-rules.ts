@@ -2,6 +2,7 @@ import ts from 'typescript'
 import type { RuleViolation } from './complexity-rules'
 
 const FORM_CONTROL_TAGS = new Set(['Input', 'Textarea', 'input', 'textarea'])
+const BUTTON_TAGS = new Set(['Button', 'InputGroupButton'])
 
 const FORBIDDEN_HTML_TAGS = new Map<string, { rule: string; message: string }>([
   [
@@ -168,6 +169,44 @@ function checkPhosphorIconA11y(
   ]
 }
 
+function checkButtonUx(
+  file: string,
+  tagName: string,
+  attrs: ts.JsxAttributes,
+  line: number
+): RuleViolation[] {
+  const isEnforcedScope =
+    file.startsWith('src/features/') ||
+    file.startsWith('src/components/layout/') ||
+    file.startsWith('src/app/')
+  if (!isEnforcedScope || !BUTTON_TAGS.has(tagName)) {
+    return []
+  }
+
+  const sizeAttr = getAttr(attrs, 'size')
+  const implicitSize = tagName === 'InputGroupButton' ? 'xs' : 'default'
+  const size = sizeAttr ? getStringLiteralAttrValue(sizeAttr) : implicitSize
+  const violations: RuleViolation[] = []
+  if (size === 'xs' || size === 'icon-xs') {
+    violations.push({
+      file,
+      line,
+      rule: 'ux-target-size',
+      message: `${tagName} ukuran ${size} (24px) terlalu kecil untuk disentuh; gunakan default atau icon`
+    })
+  }
+  const hasLabel = Boolean(getAttr(attrs, 'aria-label') || getAttr(attrs, 'aria-labelledby'))
+  if (size?.startsWith('icon') && !hasLabel) {
+    violations.push({
+      file,
+      line,
+      rule: 'a11y-icon-button-label',
+      message: `${tagName} khusus ikon wajib memiliki aria-label atau aria-labelledby`
+    })
+  }
+  return violations
+}
+
 export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile): RuleViolation[] {
   if (!file.endsWith('.tsx')) {
     return []
@@ -218,7 +257,19 @@ export function checkFrontendA11yRules(file: string, sourceFile: ts.SourceFile):
           message: forbiddenTag.message
         })
       }
+      if (
+        !file.startsWith('src/components/ui/') &&
+        getAttr(node.attributes, 'dangerouslySetInnerHTML')
+      ) {
+        violations.push({
+          file,
+          line,
+          rule: 'no-dangerously-set-inner-html',
+          message: 'Dilarang dangerouslySetInnerHTML di luar src/components/ui/**'
+        })
+      }
       violations.push(...checkFormControlAttrs(file, tagName, node.attributes, line))
+      violations.push(...checkButtonUx(file, tagName, node.attributes, line))
       violations.push(...checkPhosphorIconA11y(file, tagName, node.attributes, line, phosphorIcons))
     }
 

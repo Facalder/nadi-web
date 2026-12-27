@@ -1,124 +1,166 @@
 'use client'
 
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { DashboardHeader } from '@/components/layout/dashboard-header'
+import { DashboardRouteProvider } from '@/components/layout/dashboard-route-context'
+import { DashboardSidebarNav } from '@/components/layout/dashboard-sidebar-nav'
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
+import { OfflineBanner } from '@/components/layout/offline-banner'
+import { OperationalShell } from '@/components/layout/operational-shell'
+import { QuickActionProvider } from '@/components/layout/quick-action-context'
+import { QuickActionSheets } from '@/components/layout/quick-action-sheets'
+import { QuickCommandPalette } from '@/components/layout/quick-command-palette'
+import { SidebarAccountMenu } from '@/components/layout/sidebar-account-menu'
 import {
-  CashRegisterIcon,
-  HouseIcon,
-  ListChecksIcon,
-  SignOutIcon,
-  SquaresFourIcon
-} from '@phosphor-icons/react'
-import { NadiLogo } from '@/components/layout/nadi-logo'
-import { ThemeToggle } from '@/components/layout/theme-toggle'
-import { Button } from '@/components/ui/button'
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger
-} from '@/components/ui/sidebar'
-import { useAuthMeQuery, useSignOutMutation } from '@/features/auth/hooks/use-auth'
-import { ROUTES } from '@/shared/routes'
-import { cn } from 'cn'
+  useChatDockState,
+  useChatShortcut,
+  useIsWideDesktop
+} from '@/components/layout/use-chat-dock'
+import { useHeaderStatus, type HeaderStatus } from '@/components/layout/use-header-status'
+import { WorkspaceSwitcher } from '@/components/layout/workspace-switcher'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { Sidebar, SidebarInset, SidebarProvider, SidebarRail } from '@/components/ui/sidebar'
+import { useAuthMeQuery, type AuthMeDto } from '@/features/auth'
+import { ChatPanel, ChatSheet } from '@/features/chat'
+import { KitchenOrderAlertBanner } from '@/features/kitchen'
+import { useAppPulse } from '@/hooks/use-app-pulse'
+import type { Permission } from '@/shared/permissions'
+import { computePermissionsFingerprint } from '@/shared/pulse-schemas'
+import { isOperationalSubpath, parseDashboardPath, resolveWorkspaceRoleSlug } from '@/shared/routes'
 
-const PRIMARY_NAV = [
-  { href: ROUTES.DASHBOARD, label: 'Ringkasan', icon: SquaresFourIcon },
-  { href: ROUTES.POS, label: 'Kasir (Full)', icon: CashRegisterIcon }
-] as const
-
-const FLOW_NAV = [
-  { href: ROUTES.ONBOARDING, label: 'Tambah toko', icon: ListChecksIcon },
-  { href: ROUTES.HOME, label: 'Beranda', icon: HouseIcon }
-] as const
-
-function NavGroup({
-  label,
-  items,
-  pathname
+function DashboardDockedPanel({
+  mainContent,
+  isDockedOpen,
+  userName,
+  permissions,
+  workspaceId,
+  pinned,
+  closing,
+  onTogglePin,
+  onClose
 }: {
-  label: string
-  items: typeof PRIMARY_NAV | typeof FLOW_NAV
-  pathname: string
+  mainContent: ReactNode
+  isDockedOpen: boolean
+  userName: string
+  permissions: readonly Permission[]
+  workspaceId: string | undefined
+  pinned: boolean
+  closing: boolean
+  onTogglePin: () => void
+  onClose: () => void
 }) {
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {items.map((item) => {
-            const Icon = item.icon
-            return (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  isActive={pathname === item.href}
-                  tooltip={item.label}
-                  render={<Link href={item.href} />}
-                >
-                  <Icon weight="duotone" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )
-          })}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <ResizablePanelGroup orientation="horizontal" className="h-svh min-w-0 flex-1">
+      <ResizablePanel id="dashboard-main" defaultSize={isDockedOpen ? '70%' : '100%'} minSize="52%">
+        {mainContent}
+      </ResizablePanel>
+      {isDockedOpen && (
+        <>
+          <ResizableHandle withHandle />
+          <ResizablePanel id="dashboard-assistant" defaultSize="30%" minSize="24%" maxSize="44%">
+            <div
+              className={
+                closing
+                  ? 'chat-panel-exit h-svh min-w-0 overflow-hidden'
+                  : 'chat-panel-enter h-svh min-w-0 overflow-hidden'
+              }
+            >
+              <ChatPanel
+                key={workspaceId}
+                workspaceId={workspaceId}
+                userName={userName}
+                permissions={permissions}
+                pinned={pinned}
+                onTogglePin={onTogglePin}
+                onClose={onClose}
+              />
+            </div>
+          </ResizablePanel>
+        </>
+      )}
+    </ResizablePanelGroup>
   )
 }
 
-function DashboardSidebarFooter({
-  userName,
-  workspaceName,
-  signingOut,
-  onSignOut
+function DashboardOverlays({
+  me,
+  roleSlug,
+  permissions,
+  status,
+  isWideDesktop,
+  dock,
+  toggleChat
 }: {
-  userName?: string
-  workspaceName?: string | null
-  signingOut: boolean
-  onSignOut: () => void
+  me: AuthMeDto | undefined
+  roleSlug: string | null
+  permissions: readonly Permission[]
+  status: HeaderStatus
+  isWideDesktop: boolean
+  dock: ReturnType<typeof useChatDockState>
+  toggleChat: () => void
 }) {
+  const activeWorkspace = me?.activeWorkspace ?? null
+  const isSuperAdmin = me?.user.role === 'super_admin'
+  if (!activeWorkspace && !isSuperAdmin) return null
+
   return (
-    <SidebarFooter className="p-2 group-data-[collapsible=icon]:items-center">
-      {userName && (
-        <div className="px-2 pb-1 text-xs group-data-[collapsible=icon]:hidden">
-          <p className="truncate font-semibold text-sidebar-foreground">{userName}</p>
-          {workspaceName && <p className="truncate text-muted-foreground">{workspaceName}</p>}
-        </div>
+    <>
+      {activeWorkspace && (!isWideDesktop || !dock.chatPinned) && (
+        <ChatSheet
+          key={activeWorkspace.workspaceId}
+          workspaceId={activeWorkspace.workspaceId}
+          open={dock.chatOpen}
+          onOpenChange={dock.setChatOpen}
+          userName={me?.user.name ?? 'Pemilik'}
+          permissions={permissions}
+          pinned={isWideDesktop ? dock.chatPinned : undefined}
+          onTogglePin={isWideDesktop ? dock.togglePin : undefined}
+        />
       )}
-      <div className="group-data-[collapsible=icon]:hidden">
-        <ThemeToggle />
-      </div>
-      <div className="hidden group-data-[collapsible=icon]:block">
-        <ThemeToggle compact />
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={signingOut}
-        onClick={onSignOut}
-        className="w-full justify-start group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-        aria-label="Keluar dari akun"
-      >
-        <SignOutIcon data-icon="inline-start" aria-hidden="true" />
-        <span className="group-data-[collapsible=icon]:sr-only">
-          {signingOut ? 'Keluar…' : 'Keluar'}
-        </span>
-      </Button>
-    </SidebarFooter>
+      <QuickCommandPalette
+        workspaceId={activeWorkspace?.workspaceId}
+        roleSlug={roleSlug}
+        permissions={permissions}
+        isSuperAdmin={isSuperAdmin}
+        hasOpenShift={status.hasOpenShift}
+        pendingApprovalsCount={status.pendingApprovalsCount}
+        onToggleChat={activeWorkspace ? toggleChat : undefined}
+        onTriggerScan={activeWorkspace && status.canScanAi ? status.triggerScan : undefined}
+      />
+      {activeWorkspace && <QuickActionSheets />}
+    </>
   )
+}
+
+function buildAuthSnapshot(me: AuthMeDto | undefined) {
+  if (!me) return null
+  const activeWorkspace = me.activeWorkspace ?? null
+  return {
+    userId: me.user.id,
+    workspaceId: activeWorkspace?.workspaceId ?? null,
+    workspaceStatus: activeWorkspace?.workspaceStatus ?? null,
+    roleId: activeWorkspace?.roleId ?? null,
+    permissionsFingerprint: activeWorkspace
+      ? computePermissionsFingerprint(activeWorkspace.effectivePermissions)
+      : '0:811c9dc5'
+  }
+}
+
+function useDashboardPulse(me: AuthMeDto | undefined, pathname: string) {
+  const permissions = useMemo(
+    () => me?.activeWorkspace?.effectivePermissions ?? [],
+    [me?.activeWorkspace?.effectivePermissions]
+  )
+  const authSnapshot = useMemo(() => buildAuthSnapshot(me), [me])
+  useAppPulse({
+    enabled: Boolean(me),
+    workspaceId: me?.activeWorkspace?.workspaceId,
+    pathname,
+    permissions,
+    authSnapshot
+  })
+  return permissions
 }
 
 export function DashboardShell({
@@ -129,72 +171,112 @@ export function DashboardShell({
   children: ReactNode
 }) {
   const pathname = usePathname()
-  const router = useRouter()
-  const meQuery = useAuthMeQuery(true)
-  const signOutMutation = useSignOutMutation()
-  const isFullWorkspace = pathname.startsWith(ROUTES.POS)
-  const pageTitle = isFullWorkspace ? 'Kasir & Workspace Penuh' : 'Ringkasan Operasional'
-  const workspaceName = meQuery.data?.activeWorkspace?.workspaceName ?? null
+  const me = useAuthMeQuery(true).data
+  const activeWorkspace = me?.activeWorkspace ?? null
+  const roleSlug = resolveWorkspaceRoleSlug(activeWorkspace)
+  const permissions = useDashboardPulse(me, pathname)
+  const { subpath } = parseDashboardPath(pathname)
+  const isOperational = isOperationalSubpath(subpath)
+  const status = useHeaderStatus(
+    isOperational ? undefined : activeWorkspace?.workspaceId,
+    roleSlug,
+    permissions
+  )
+  const isWideDesktop = useIsWideDesktop()
+  const dock = useChatDockState(isWideDesktop)
+  const toggleChat = useCallback(() => {
+    if (dock.chatOpen) dock.closeDocked()
+    else dock.setChatOpen(true)
+  }, [dock])
+  useChatShortcut(!isOperational && Boolean(activeWorkspace), toggleChat)
 
-  async function handleSignOut() {
-    try {
-      await signOutMutation.mutateAsync()
-      router.replace(ROUTES.LOGIN)
-      router.refresh()
-    } catch {
-      return
-    }
+  if (isOperational) {
+    return (
+      <DashboardRouteProvider roleSlug={roleSlug}>
+        <QuickActionProvider enabled={Boolean(activeWorkspace)}>
+          <OperationalShell me={me} subpath={subpath} roleSlug={roleSlug}>
+            {children}
+          </OperationalShell>
+        </QuickActionProvider>
+      </DashboardRouteProvider>
+    )
   }
 
+  const isDockedOpen = dock.chatOpen && isWideDesktop && dock.chatPinned && Boolean(activeWorkspace)
+  const mainContent = (
+    <SidebarInset className="h-svh min-w-0 overflow-y-auto overflow-x-clip">
+      <DashboardHeader
+        pathname={pathname}
+        status={status}
+        chatOpen={dock.chatOpen}
+        onToggleChat={activeWorkspace ? toggleChat : undefined}
+      />
+      <OfflineBanner />
+      <KitchenOrderAlertBanner
+        workspaceId={activeWorkspace?.workspaceId}
+        permissions={permissions}
+        isOnKitchenPage={false}
+      />
+      <div className="w-full min-w-0 flex-1 px-4 pt-6 pb-20 sm:px-6 md:pb-6 lg:px-8">
+        {children}
+      </div>
+      <MobileBottomNav
+        pathname={pathname}
+        roleSlug={roleSlug}
+        permissions={permissions}
+        pendingApprovalsCount={status.pendingApprovalsCount}
+      />
+    </SidebarInset>
+  )
+
   return (
-    <SidebarProvider defaultOpen={defaultOpen}>
-      <Sidebar collapsible="icon">
-        <SidebarHeader className="h-14 flex-row items-center justify-between px-3 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <Link
-            href={ROUTES.DASHBOARD}
-            className="inline-flex min-h-10 items-center rounded-lg group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center"
-          >
-            <NadiLogo
-              className="text-sidebar-foreground"
-              wordmarkClassName="group-data-[collapsible=icon]:sr-only"
+    <DashboardRouteProvider roleSlug={roleSlug}>
+      <QuickActionProvider enabled={Boolean(activeWorkspace) || me?.user.role === 'super_admin'}>
+        <SidebarProvider defaultOpen={defaultOpen}>
+          <Sidebar collapsible="icon">
+            <WorkspaceSwitcher
+              activeWorkspace={activeWorkspace}
+              workspaces={me?.workspaces ?? []}
+              canCreateWorkspace={Boolean(me?.user.emailVerified)}
             />
-          </Link>
-        </SidebarHeader>
-        <SidebarContent>
-          <NavGroup label="Navigasi" items={PRIMARY_NAV} pathname={pathname} />
-          <NavGroup label="Akun & Toko" items={FLOW_NAV} pathname={pathname} />
-        </SidebarContent>
-        <DashboardSidebarFooter
-          userName={meQuery.data?.user.name}
-          workspaceName={workspaceName}
-          signingOut={signOutMutation.isPending}
-          onSignOut={() => void handleSignOut()}
-        />
-        <SidebarRail />
-      </Sidebar>
-      <SidebarInset className={cn(isFullWorkspace && 'h-dvh min-h-0 overflow-hidden')}>
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md">
-          <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger />
-            <span className="truncate font-heading text-sm font-semibold text-foreground">
-              {workspaceName ?? pageTitle}
-            </span>
-          </div>
-          <Link
-            href={ROUTES.ONBOARDING}
-            className="shrink-0 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Tambah toko
-          </Link>
-        </header>
-        {isFullWorkspace ? (
-          <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
-        ) : (
-          <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-            {children}
-          </div>
-        )}
-      </SidebarInset>
-    </SidebarProvider>
+            <DashboardSidebarNav
+              pathname={pathname}
+              roleSlug={roleSlug}
+              permissions={permissions}
+              isSuperAdmin={me?.user.role === 'super_admin'}
+              pendingApprovalsCount={status.pendingApprovalsCount}
+            />
+            {me && (
+              <SidebarAccountMenu
+                userName={me.user.name}
+                userEmail={me.user.email}
+                roleName={activeWorkspace?.roleName ?? null}
+              />
+            )}
+            <SidebarRail />
+          </Sidebar>
+          <DashboardDockedPanel
+            mainContent={mainContent}
+            isDockedOpen={isDockedOpen}
+            userName={me?.user.name ?? 'Pemilik'}
+            permissions={permissions}
+            workspaceId={activeWorkspace?.workspaceId}
+            pinned={dock.chatPinned}
+            closing={dock.chatClosing}
+            onTogglePin={dock.togglePin}
+            onClose={dock.closeDocked}
+          />
+          <DashboardOverlays
+            me={me}
+            roleSlug={roleSlug}
+            permissions={permissions}
+            status={status}
+            isWideDesktop={isWideDesktop}
+            dock={dock}
+            toggleChat={toggleChat}
+          />
+        </SidebarProvider>
+      </QuickActionProvider>
+    </DashboardRouteProvider>
   )
 }

@@ -94,7 +94,7 @@ export const SPECIMENS: TypeSpecimen[] = [
     fontLabel: 'Inter Variable',
     weightLabel: '500 Medium',
     metrics: '0.875rem (14px) / 1.35 / 0.005em',
-    sample: 'Batas nilai persetujuan manajer (IDR)'
+    sample: 'Batas nilai persetujuan manajer (Rp)'
   },
   {
     id: 'caption',
@@ -124,7 +124,7 @@ export const SPECIMENS: TypeSpecimen[] = [
     fontLabel: 'Inter Variable',
     weightLabel: '500 Medium',
     metrics: 'tabular-nums lining-nums',
-    sample: 'Rp 12.450.000   |   180 unit   |   98,4%'
+    sample: 'Rp12.450.000   |   180 unit   |   98,4%'
   }
 ]
 

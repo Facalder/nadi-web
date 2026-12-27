@@ -29,6 +29,7 @@ export type CreateRoleInput = {
 
 export type UpdateRoleInput = {
   name?: string
+  slug?: string
   description?: string | null
   permissions?: Permission[]
   maxPoAmountIdr?: number | null

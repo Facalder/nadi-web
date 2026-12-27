@@ -15,14 +15,10 @@ import {
   createWorkspaceCalendarEvent,
   deleteWorkspaceCalendarEvent,
   listWorkspaceCalendarEvents,
-  seedIndonesianCalendar,
   updateWorkspaceCalendarEvent
 } from './forecast-calendar.service'
-import {
-  generateWorkspaceForecasts,
-  listWorkspaceForecasts,
-  listWorkspaceRollups
-} from './forecast.service'
+import { generateWorkspaceForecasts, listWorkspaceForecasts } from './forecast.service'
+import { getWorkspacePurchasePlan } from './purchase-plan.service'
 
 const DATE_YMD_RE = /^\d{4}-\d{2}-\d{2}$/
 const eventIdParam = z.object({ eventId: z.string().uuid('eventId harus UUID valid') })
@@ -62,10 +58,6 @@ const generateForecastSchema = z
   })
   .strict()
 
-const rollupsQuery = z.object({
-  days: z.coerce.number().int().min(1).max(90).optional().default(30)
-})
-
 function mountCalendarRoutes(router: Hono<AppEnv>): void {
   router.get(
     '/calendar',
@@ -76,11 +68,6 @@ function mountCalendarRoutes(router: Hono<AppEnv>): void {
         c,
         await listWorkspaceCalendarEvents(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
-  )
-  router.post(
-    '/calendar/seed-indonesia',
-    requireWorkspacePermission('forecast:manage'),
-    async (c) => jsonCreated(c, await seedIndonesianCalendar(getActorOrThrow(c), getBindings(c)))
   )
   router.post(
     '/calendar',
@@ -148,6 +135,9 @@ export function createForecastController() {
         await listWorkspaceForecasts(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
   )
+  router.get('/plan', requireWorkspacePermission('forecast:read'), async (c) =>
+    jsonOk(c, await getWorkspacePurchasePlan(getActorOrThrow(c), getBindings(c)))
+  )
   router.post(
     '/generate',
     requireWorkspacePermission('forecast:manage'),
@@ -157,15 +147,6 @@ export function createForecastController() {
         c,
         await generateWorkspaceForecasts(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
       )
-  )
-  router.get(
-    '/rollups',
-    requireWorkspacePermission('forecast:read'),
-    zValidator('query', rollupsQuery, zodValidationHook),
-    async (c) => {
-      const { days } = c.req.valid('query')
-      return jsonOk(c, await listWorkspaceRollups(getActorOrThrow(c), days, getBindings(c)))
-    }
   )
 
   return router

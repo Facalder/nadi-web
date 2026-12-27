@@ -74,13 +74,13 @@ export function PasswordStrengthMeter({ id, password }: { id: string; password: 
             <span
               aria-hidden="true"
               className={cn(
-                'block h-1.5 w-full rounded-full transition-colors duration-200',
+                'block h-1.5 w-full rounded-full transition-colors duration-220',
                 rule.met ? tier.barClassName : 'bg-muted'
               )}
             />
             <span
               className={cn(
-                'text-center text-[13px] leading-tight transition-colors duration-200',
+                'text-center text-[13px] leading-tight transition-colors duration-220',
                 rule.met ? 'font-medium text-foreground' : 'text-muted-foreground'
               )}
             >

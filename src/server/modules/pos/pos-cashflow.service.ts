@@ -1,25 +1,83 @@
 import 'server-only'
-import { BadRequestError, NotFoundError } from '@/server/api/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
+  formatBusinessDate,
   requireActiveWorkspace,
   requireDb,
-  resolvePageLimit
+  resolvePageLimit,
+  utcOffsetMs
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { addDaysToDateKey } from '@/shared/calendar-dates'
+import type { CashflowRangeQuery } from '@/shared/insight-filters'
+import type { CashflowWindow } from './pos-cashflow-breakdown.types'
 import {
   createCashflowBatch,
   findCashflowById,
+  findCashflowWorkspaceTimezone,
   listCashflowCursor,
+  queryCashflowSummaryTotals,
   softDeleteCashflowBatch
 } from './pos-cashflow-mutations'
 import { mapCashflowDto } from './pos-mappers'
-import type { CashflowEntryDto, CreateCashflowInput, ListCashflowQuery } from './pos.types'
+import { findShiftById } from './pos-shift-queries'
+import type {
+  CashflowEntryDto,
+  CashflowSummaryDto,
+  CreateCashflowInput,
+  ListCashflowQuery
+} from './pos.types'
+
+export function resolveCashflowWindow(
+  query: CashflowRangeQuery,
+  timezone: string,
+  now: Date
+): CashflowWindow {
+  const today = formatBusinessDate(now, timezone)
+  const offsetMs = utcOffsetMs(now, timezone)
+  const midnight = (dateKey: string) => new Date(Date.parse(`${dateKey}T00:00:00Z`) - offsetMs)
+  const custom = query.from && query.to ? { from: query.from, to: query.to } : null
+  const daysBack = { today: 0, '7d': 6, '30d': 29, all: null }[query.period]
+  const sinceDateKey =
+    custom?.from ?? (daysBack === null ? null : addDaysToDateKey(today, -daysBack))
+  return {
+    today,
+    offsetMs,
+    sinceDateKey,
+    untilDateKey: custom?.to ?? null,
+    since: sinceDateKey ? midnight(sinceDateKey) : null,
+    until: custom ? midnight(addDaysToDateKey(custom.to, 1)) : null
+  }
+}
+
+export async function getWorkspaceCashflowSummary(
+  actor: AuthActor,
+  query: CashflowRangeQuery,
+  bindings: RuntimeBindings
+): Promise<CashflowSummaryDto> {
+  const workspace = requireActiveWorkspace(actor)
+  const db = requireDb(bindings)
+  const timezone = await findCashflowWorkspaceTimezone(db, workspace.workspaceId)
+  const window = resolveCashflowWindow(query, timezone, new Date())
+  const totals = await queryCashflowSummaryTotals(db, workspace.workspaceId, window)
+  const totalInflowIdr = totals.posSalesTotalIdr + totals.otherIncomeIdr
+  const totalOutflowIdr = totals.expenseIdr
+  const estimatedProfitIdr =
+    totals.posSalesTotalIdr - totals.posTaxIdr - totals.cogsIdr - totals.nonRawMaterialExpenseIdr
+  return {
+    period: window.untilDateKey ? 'custom' : query.period,
+    ...totals,
+    totalInflowIdr,
+    totalOutflowIdr,
+    netCashflowIdr: totalInflowIdr - totalOutflowIdr,
+    estimatedProfitIdr
+  }
+}
 
 export async function listWorkspaceCashflow(
   actor: AuthActor,
@@ -53,6 +111,17 @@ export async function createWorkspaceCashflow(
   if (Number.isNaN(occurredAt.getTime())) {
     throw new BadRequestError('Tanggal transaksi kas tidak valid')
   }
+  let resolvedShiftId: string | null = null
+  if (input.shiftId) {
+    const shift = await findShiftById(db, workspace.workspaceId, input.shiftId)
+    if (!shift) {
+      throw new NotFoundError('Shift kasir tidak ditemukan')
+    }
+    if (shift.status !== 'open') {
+      throw new ConflictError('Shift kasir sudah ditutup sebelumnya', 'SHIFT_ALREADY_CLOSED')
+    }
+    resolvedShiftId = shift.id
+  }
   const entryId = crypto.randomUUID()
   await createCashflowBatch(db, {
     id: entryId,
@@ -62,12 +131,12 @@ export async function createWorkspaceCashflow(
     description: input.description.trim(),
     amountIdr: input.amountIdr,
     occurredAt,
+    shiftId: resolvedShiftId,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('pos', bindings)
   const created = await findCashflowById(db, workspace.workspaceId, entryId)
   if (!created) {
     throw new NotFoundError('Catatan kas tidak ditemukan')
@@ -103,6 +172,5 @@ export async function deleteWorkspaceCashflow(
     requestId,
     now
   })
-  await bumpModuleCache('pos', bindings)
   return { deleted: true, entryId }
 }

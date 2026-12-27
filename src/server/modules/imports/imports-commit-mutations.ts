@@ -1,6 +1,11 @@
 import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
+import {
+  buildEnsureCategoryStatements,
+  loadCategoryNameResolver
+} from '@/server/db/product-category-helpers'
 import { cashflowEntries, customers, products, stockMovements } from '@/server/db/schema'
 import { buildCommitMetaStatements } from './imports-tx-commit'
 import type { ParsedCustomerRow, ParsedExpenseRow, ParsedProductRow } from './imports.types'
@@ -17,8 +22,19 @@ export async function commitProductImportBatch(
     now: Date
   }
 ): Promise<void> {
-  const withIds = params.rows.map((row) => ({ ...row, id: crypto.randomUUID() }))
+  const resolveCategory = await loadCategoryNameResolver(db, params.workspaceId)
+  const withIds = params.rows.map((row) => ({
+    ...row,
+    category: resolveCategory(row.category, row.itemType),
+    id: crypto.randomUUID()
+  }))
   const stmts: BatchItem<'sqlite'>[] = [
+    ...buildEnsureCategoryStatements(
+      db,
+      params.workspaceId,
+      withIds.map((row) => ({ name: row.category, itemType: row.itemType })),
+      params.now
+    ),
     ...withIds.map((row) =>
       db.insert(products).values({
         id: row.id,
@@ -80,7 +96,9 @@ export async function commitCustomerImportBatch(
   }
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
-    db.insert(customers).values(
+    ...buildInsertStatements(
+      db,
+      customers,
       params.rows.map((row) => ({
         workspaceId: params.workspaceId,
         maskCode: `PLG-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
@@ -120,7 +138,9 @@ export async function commitExpenseImportBatch(
   }
 ): Promise<void> {
   const stmts: BatchItem<'sqlite'>[] = [
-    db.insert(cashflowEntries).values(
+    ...buildInsertStatements(
+      db,
+      cashflowEntries,
       params.rows.map((row) => ({
         workspaceId: params.workspaceId,
         entryType: 'expense' as const,

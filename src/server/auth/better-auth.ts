@@ -14,7 +14,8 @@ import {
   buildAuthDatabaseHooks,
   buildUserAdditionalFields,
   handleSendVerificationOtp,
-  isUserBanned
+  isUserBanned,
+  sendPasswordChangedNotice
 } from './better-auth-hooks'
 import { sendEmailWithResend } from '@/server/mail/resend'
 import { buildResetPasswordEmail } from '@/server/mail/templates'
@@ -25,6 +26,75 @@ const EMAIL_VERIFICATION_EXPIRES_IN_SECONDS = 86400
 const PASSWORD_RESET_EXPIRES_IN_SECONDS = 14400
 const EMAIL_OTP_EXPIRES_IN_SECONDS = 600
 const EMAIL_OTP_MAX_ATTEMPTS = 5
+
+function buildEmailAndPasswordConfig(
+  db: ReturnType<typeof requireDb>,
+  bindings: RuntimeBindings,
+  appUrl: string
+) {
+  return {
+    enabled: true,
+    requireEmailVerification: false,
+    autoSignIn: false,
+    minPasswordLength: APP_CONSTANTS.MIN_PASSWORD_LENGTH,
+    maxPasswordLength: APP_CONSTANTS.MAX_PASSWORD_LENGTH,
+    resetPasswordTokenExpiresIn: PASSWORD_RESET_EXPIRES_IN_SECONDS,
+    revokeSessionsOnPasswordReset: true,
+    password: { hash: hashPassword, verify: verifyPassword },
+    sendResetPassword: async ({
+      user: targetUser,
+      url
+    }: {
+      user: {
+        email: string
+        name: string
+        deletedAt?: Date | null
+        banned?: boolean | null
+        banExpires?: Date | string | null
+      }
+      url: string
+    }) => {
+      if (
+        targetUser.deletedAt ||
+        isUserBanned(targetUser) ||
+        targetUser.email.endsWith(APP_CONSTANTS.SYNTHETIC_LOGIN_DOMAIN)
+      ) {
+        return
+      }
+      await sendEmailWithResend(
+        await buildResetPasswordEmail({ to: targetUser.email, name: targetUser.name, url, appUrl }),
+        bindings
+      )
+    },
+    onPasswordReset: async ({
+      user: targetUser
+    }: {
+      user: { id: string; email: string; name: string }
+    }) => {
+      await db.batch([
+        db
+          .update(user)
+          .set({ mustChangePassword: false, updatedAt: new Date() })
+          .where(eq(user.id, targetUser.id)),
+        db.insert(auditLogs).values({
+          eventCategory: 'auth',
+          action: 'password_reset_completed',
+          entityType: 'user',
+          entityId: targetUser.id,
+          actorId: targetUser.id,
+          actorRole: 'user',
+          executionStatus: 'success'
+        })
+      ])
+      await sendPasswordChangedNotice({
+        email: targetUser.email,
+        name: targetUser.name,
+        source: 'reset_link',
+        bindings
+      })
+    }
+  }
+}
 
 export function createBetterAuth(options: { bindings: RuntimeBindings }) {
   const db = requireDb(options.bindings)
@@ -50,70 +120,34 @@ export function createBetterAuth(options: { bindings: RuntimeBindings }) {
     advanced: {
       database: { generateId: 'uuid', joins: true },
       ipAddress: {
-        ipAddressHeaders: env.TRUST_PROXY_HEADERS ? ['cf-connecting-ip', 'x-forwarded-for'] : []
+        ipAddressHeaders: env.TRUST_PROXY_HEADERS
+          ? ['cf-connecting-ip', 'x-forwarded-for']
+          : ['cf-connecting-ip']
       },
       useSecureCookies: env.NODE_ENV === 'production'
     },
+    disabledPaths: [
+      '/list-sessions',
+      '/revoke-session',
+      '/revoke-sessions',
+      '/revoke-other-sessions'
+    ],
     session: {
       expiresIn: env.AUTH_SESSION_EXPIRES_IN_SECONDS,
       updateAge: env.AUTH_SESSION_UPDATE_AGE_SECONDS,
       additionalFields: {
-        activeWorkspaceId: { type: 'string', required: false, input: false }
+        activeWorkspaceId: { type: 'string', required: false, input: false },
+        lastActiveAt: { type: 'date', required: false, input: false }
       }
     },
     user: {
       additionalFields: buildUserAdditionalFields()
     },
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: false,
-      autoSignIn: false,
-      minPasswordLength: APP_CONSTANTS.MIN_PASSWORD_LENGTH,
-      maxPasswordLength: APP_CONSTANTS.MAX_PASSWORD_LENGTH,
-      resetPasswordTokenExpiresIn: PASSWORD_RESET_EXPIRES_IN_SECONDS,
-      revokeSessionsOnPasswordReset: true,
-      password: { hash: hashPassword, verify: verifyPassword },
-      sendResetPassword: async ({ user: targetUser, url }) => {
-        const record = targetUser as {
-          deletedAt?: Date | null
-          banned?: boolean | null
-          banExpires?: Date | string | null
-        }
-        if (
-          record.deletedAt ||
-          isUserBanned(record) ||
-          targetUser.email.endsWith(APP_CONSTANTS.SYNTHETIC_LOGIN_DOMAIN)
-        ) {
-          return
-        }
-        await sendEmailWithResend(
-          await buildResetPasswordEmail({
-            to: targetUser.email,
-            name: targetUser.name,
-            url,
-            appUrl: publicEnv.NEXT_PUBLIC_APP_URL
-          }),
-          options.bindings
-        )
-      },
-      onPasswordReset: async ({ user: targetUser }) => {
-        await db.batch([
-          db
-            .update(user)
-            .set({ mustChangePassword: false, updatedAt: new Date() })
-            .where(eq(user.id, targetUser.id)),
-          db.insert(auditLogs).values({
-            eventCategory: 'auth',
-            action: 'password_reset_completed',
-            entityType: 'user',
-            entityId: targetUser.id,
-            actorId: targetUser.id,
-            actorRole: 'user',
-            executionStatus: 'success'
-          })
-        ])
-      }
-    },
+    emailAndPassword: buildEmailAndPasswordConfig(
+      db,
+      options.bindings,
+      publicEnv.NEXT_PUBLIC_APP_URL
+    ),
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: false,
@@ -131,7 +165,7 @@ export function createBetterAuth(options: { bindings: RuntimeBindings }) {
           handleSendVerificationOtp({ db, bindings: options.bindings, email, otp, type })
       })
     ],
-    databaseHooks: buildAuthDatabaseHooks(db)
+    databaseHooks: buildAuthDatabaseHooks(db, options.bindings)
   })
 }
 

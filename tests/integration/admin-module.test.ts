@@ -95,7 +95,7 @@ async function setupAdminAndTenant(app: ReturnType<typeof createApiApp>, binding
     bindings,
     'POST',
     '/workspaces',
-    { name: 'Toko Sentosa', businessType: 'retail' },
+    { name: 'Toko Sentosa', businessType: 'culinary' },
     ownerCookie
   )
   const workspaceId = ((await wsRes.json()) as { data: { workspace: { id: string } } }).data

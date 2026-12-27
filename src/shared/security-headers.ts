@@ -20,9 +20,11 @@ export function buildSecurityHeaders(options: SecurityHeadersOptions): SecurityH
     "object-src 'none'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self'"
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'"
   ].join('; ')
 
   const headers: SecurityHeaderEntry[] = [
@@ -30,7 +32,7 @@ export function buildSecurityHeaders(options: SecurityHeadersOptions): SecurityH
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
     { key: 'X-DNS-Prefetch-Control', value: 'off' }
   ]
 

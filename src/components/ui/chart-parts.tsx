@@ -181,7 +181,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'grid min-w-32 items-start gap-1.5 rounded-xl border border-border bg-popover bg-clip-padding px-3 py-2 text-xs text-popover-foreground shadow-[var(--shadow-float)] dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
+        'grid min-w-32 items-start gap-1.5 rounded-xl border border-border bg-popover bg-clip-padding px-3 py-2 text-xs text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-float)] dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
         className
       )}
     >

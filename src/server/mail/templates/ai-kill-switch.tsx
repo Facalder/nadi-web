@@ -40,22 +40,22 @@ export function AiKillSwitchEmail({
     <EmailLayout
       preview={
         isActivated
-          ? `Kill switch otomatisasi diaktifkan untuk ${workspaceName}.`
-          : `Otomatisasi diaktifkan kembali untuk ${workspaceName}.`
+          ? `Asisten dihentikan sementara untuk ${workspaceName}.`
+          : `Asisten diaktifkan kembali untuk ${workspaceName}.`
       }
       workspaceName={workspaceName}
       appUrl={appUrl}
       logoUrl={logoUrl}
-      footerNote="Pesan tata kelola ini dikirim kepada pemilik dan pengelola kebijakan toko."
+      footerNote="Pesan ini dikirim kepada pemilik dan pengelola aturan toko."
     >
       <EmailHeading>
-        {isActivated ? 'Otomatisasi toko dihentikan sementara' : 'Otomatisasi toko dilanjutkan'}
+        {isActivated ? 'Asisten toko dihentikan sementara' : 'Asisten toko dilanjutkan'}
       </EmailHeading>
       <EmailParagraph>Halo {displayName},</EmailParagraph>
       <EmailParagraph>
         {isActivated
-          ? `${triggeredByName} telah mengaktifkan kill switch untuk ${workspaceName}. Pemindaian proaktif dan eksekusi usulan otomatis dihentikan hingga diaktifkan kembali.`
-          : `${triggeredByName} telah menonaktifkan kill switch sehingga pemindaian berkala dan pengajuan usulan di ${workspaceName} kembali berjalan sesuai kebijakan.`}
+          ? `${triggeredByName} menghentikan sementara asisten di ${workspaceName}. Pemeriksaan rutin dan saran otomatis berhenti sampai kamu mengaktifkannya kembali.`
+          : `${triggeredByName} mengaktifkan kembali asisten di ${workspaceName}. Pemeriksaan rutin dan saran kembali berjalan sesuai aturan toko.`}
       </EmailParagraph>
       <EmailKeyValuePanel
         items={[
@@ -86,7 +86,7 @@ AiKillSwitchEmail.PreviewProps = {
   state: 'activated',
   triggeredByName: 'Raka Pratama',
   triggeredAt: '2026-12-24T00:45:00+07:00',
-  reason: 'Menunggu audit selisih stok sebelum rekomendasi PO baru dibuat.',
+  reason: 'Menunggu pemeriksaan selisih stok sebelum saran belanja stok baru dibuat.',
   haltedProposalsCount: 2,
   governanceUrl: 'https://nadi.app/dashboard?tab=governance',
   appUrl: 'https://nadi.app'

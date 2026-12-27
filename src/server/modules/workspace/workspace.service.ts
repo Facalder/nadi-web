@@ -2,7 +2,6 @@ import 'server-only'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   bumpRbacCache,
-  computeTrashPurgeDate,
   deriveScopedId,
   isSqlitePrimaryKeyConflict,
   requireActiveWorkspace,
@@ -13,6 +12,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { getServerEnv } from '@/server/env'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { resolveWorkspaceLogoUrl } from '@/server/modules/media/media.service'
 import { SYSTEM_ROLE_DEFINITIONS } from '@/shared/permissions'
 import {
   countOwnedWorkspaces,
@@ -21,15 +21,22 @@ import {
   findWorkspaceBySlug,
   findWorkspaceRolesByWorkspaceId,
   findWorkspacesByUserId,
-  softDeleteWorkspaceBatch,
   updateWorkspaceBatch
 } from './workspace.repository'
+import { resolveBusinessTypeLabel } from './workspace-business-label'
 import type {
   CreateWorkspaceInput,
   CreateWorkspaceResult,
   UpdateWorkspaceInput,
-  WorkspaceDetailDto
+  WorkspaceDetailDto,
+  WorkspaceProfilePatch
 } from './workspace.types'
+
+type WorkspaceDetailRow = NonNullable<Awaited<ReturnType<typeof findWorkspaceById>>>
+
+function toWorkspaceDetailDto(row: WorkspaceDetailRow): WorkspaceDetailDto {
+  return { ...row, createdAt: row.createdAt.toISOString() }
+}
 
 async function resolveUniqueSlug(
   db: AppDatabase,
@@ -59,19 +66,9 @@ export async function getCurrentWorkspace(
   const workspace = requireActiveWorkspace(actor)
   const row = await findWorkspaceById(requireDb(bindings), workspace.workspaceId)
   if (!row) {
-    throw new NotFoundError('Workspace tidak ditemukan')
+    throw new NotFoundError('Toko tidak ditemukan')
   }
-  return {
-    id: row.id,
-    ownerId: row.ownerId,
-    name: row.name,
-    slug: row.slug,
-    businessType: row.businessType,
-    status: row.status,
-    timezone: row.timezone,
-    currency: row.currency,
-    createdAt: row.createdAt.toISOString()
-  }
+  return toWorkspaceDetailDto(row)
 }
 
 async function loadOwnedWorkspaceResult(
@@ -85,17 +82,7 @@ async function loadOwnedWorkspaceResult(
   }
   const roles = await findWorkspaceRolesByWorkspaceId(db, workspaceId)
   return {
-    workspace: {
-      id: existing.id,
-      ownerId: existing.ownerId,
-      name: existing.name,
-      slug: existing.slug,
-      businessType: existing.businessType,
-      status: existing.status,
-      timezone: existing.timezone,
-      currency: existing.currency,
-      createdAt: existing.createdAt.toISOString()
-    },
+    workspace: toWorkspaceDetailDto(existing),
     roles
   }
 }
@@ -108,6 +95,7 @@ export async function createWorkspace(
   idempotencyKey?: string | null
 ): Promise<CreateWorkspaceResult> {
   const db = requireDb(bindings)
+  const businessTypeLabel = resolveBusinessTypeLabel(input) ?? null
   const workspaceId = idempotencyKey
     ? await deriveScopedId(`ws:${actor.userId}`, idempotencyKey)
     : crypto.randomUUID()
@@ -150,6 +138,7 @@ export async function createWorkspace(
       name: input.name.trim(),
       slug,
       businessType: input.businessType,
+      businessTypeLabel,
       timezone,
       currency,
       ownerRoleId: ownerRole.id,
@@ -169,17 +158,24 @@ export async function createWorkspace(
   await bumpRbacCache(workspaceId, bindings)
 
   return {
-    workspace: {
+    workspace: toWorkspaceDetailDto({
       id: workspaceId,
       ownerId: actor.userId,
       name: input.name.trim(),
       slug,
       businessType: input.businessType,
+      businessTypeLabel,
       status: 'active',
       timezone,
       currency,
-      createdAt: now.toISOString()
-    },
+      logoUrl: null,
+      address: null,
+      phone: null,
+      receiptFooter: null,
+      taxRateBps: 0,
+      serviceRateBps: 0,
+      createdAt: now
+    }),
     roles: seededRoles.map((role) => ({
       id: role.id,
       systemKey: role.systemKey,
@@ -190,6 +186,35 @@ export async function createWorkspace(
   }
 }
 
+async function buildWorkspacePatch(
+  current: WorkspaceDetailRow,
+  input: UpdateWorkspaceInput,
+  bindings: RuntimeBindings
+): Promise<WorkspaceProfilePatch> {
+  const requested: WorkspaceProfilePatch = {
+    name: input.name?.trim(),
+    businessType: input.businessType,
+    businessTypeLabel: resolveBusinessTypeLabel(input, current),
+    timezone: input.timezone?.trim(),
+    address: input.address === undefined ? undefined : input.address.trim() || null,
+    phone: input.phone === undefined ? undefined : input.phone.trim() || null,
+    receiptFooter:
+      input.receiptFooter === undefined ? undefined : input.receiptFooter.trim() || null,
+    taxRateBps: input.taxRateBps,
+    serviceRateBps: input.serviceRateBps,
+    logoUrl: input.logoAssetId
+      ? await resolveWorkspaceLogoUrl(current.id, input.logoAssetId, bindings)
+      : input.logoAssetId === null
+        ? null
+        : undefined
+  }
+  return Object.fromEntries(
+    Object.entries(requested).filter(
+      ([key, value]) => value !== undefined && value !== current[key as keyof WorkspaceProfilePatch]
+    )
+  )
+}
+
 export async function updateCurrentWorkspace(
   actor: AuthActor,
   input: UpdateWorkspaceInput,
@@ -197,59 +222,31 @@ export async function updateCurrentWorkspace(
   requestId?: string
 ): Promise<WorkspaceDetailDto> {
   const workspace = requireActiveWorkspace(actor)
-  if (
-    input.name === undefined &&
-    input.businessType === undefined &&
-    input.timezone === undefined
-  ) {
+  if (Object.values(input).every((value) => value === undefined)) {
     throw new BadRequestError('Tidak ada perubahan yang dikirimkan')
   }
-  await updateWorkspaceBatch(requireDb(bindings), {
+  const db = requireDb(bindings)
+  const current = await findWorkspaceById(db, workspace.workspaceId)
+  if (!current) {
+    throw new NotFoundError('Toko tidak ditemukan')
+  }
+  const patch = await buildWorkspacePatch(current, input, bindings)
+  const changedKeys = Object.keys(patch) as Array<keyof WorkspaceProfilePatch>
+  if (changedKeys.length === 0) {
+    return toWorkspaceDetailDto(current)
+  }
+  await updateWorkspaceBatch(db, {
     workspaceId: workspace.workspaceId,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
-    name: input.name?.trim(),
-    businessType: input.businessType,
-    timezone: input.timezone?.trim(),
+    patch,
+    humanDiffJson: JSON.stringify({
+      before: Object.fromEntries(changedKeys.map((key) => [key, current[key]])),
+      after: patch
+    }),
     requestId,
     now: new Date()
   })
   await bumpRbacCache(workspace.workspaceId, bindings)
   return getCurrentWorkspace(actor, bindings)
-}
-
-export async function deleteCurrentWorkspace(
-  actor: AuthActor,
-  bindings: RuntimeBindings,
-  requestId?: string
-): Promise<{ deleted: true; workspaceId: string }> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const row = await findWorkspaceById(db, workspace.workspaceId)
-  if (!row) {
-    throw new NotFoundError('Workspace tidak ditemukan')
-  }
-  if (row.ownerId !== actor.userId) {
-    throw new ForbiddenError('Hanya pemilik utama workspace yang dapat menghapus toko')
-  }
-
-  const now = new Date()
-  await softDeleteWorkspaceBatch(db, {
-    workspaceId: workspace.workspaceId,
-    actorId: actor.userId,
-    actorRole: workspace.roleSlug,
-    displayName: row.name,
-    snapshotJson: JSON.stringify({
-      id: row.id,
-      ownerId: row.ownerId,
-      name: row.name,
-      slug: row.slug,
-      businessType: row.businessType
-    }),
-    purgeAfter: computeTrashPurgeDate(now),
-    requestId,
-    now
-  })
-  await bumpRbacCache(workspace.workspaceId, bindings)
-  return { deleted: true, workspaceId: workspace.workspaceId }
 }

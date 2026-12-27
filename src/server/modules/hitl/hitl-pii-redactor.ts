@@ -5,7 +5,8 @@ import type { WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 const PHONE_PATTERN = /(?:\+62|62|08)[0-9][0-9 -]{6,14}[0-9]/g
-const ADDRESS_PATTERN = /\b(?:jl\.?|jalan)\s+[A-Za-z0-9 .#/-]{3,40}/gi
+const ADDRESS_PATTERN =
+  /\b(?:[Jj][Ll][Nn]?\.\s+[A-Za-z0-9 .#/-]{3,40}|[Jj]alan\s+[A-Z][A-Za-z0-9 .#/-]{2,35}(?:\s+[Nn]o\.?\s*\d+[A-Za-z]?|\s+\d+))/g
 
 const AUTOMATIC_TRIGGERS = new Set<AiAgentTriggerType>([
   'proactive_scan',
@@ -17,13 +18,13 @@ const AUTOMATIC_TRIGGERS = new Set<AiAgentTriggerType>([
 
 export type MaskedScanProduct = {
   id: string
-  sku: string | null
   name: string
   category: string
-  itemType: string
+  unitsSold7d: number
   sellPriceIdr: number
   costPriceIdr: number
   stockQty: number
+  hasRecipe: boolean
   minStockThreshold: number
   catalogVersion: number
 }
@@ -38,24 +39,28 @@ export type MaskedScanCustomer = {
 export type MaskedScanContext = {
   workspaceName: string
   businessType: string
+  businessTypeLabel: string | null
   timezone: string
+  dataSummary: {
+    finishedGoodCount: number
+    rawMaterialCount: number
+    recipeCount: number
+    supplierCount: number
+    categoryCount: number
+    salesDaysCount: number
+  }
   products: MaskedScanProduct[]
-  suppliers: Array<{ id: string; name: string; leadTimeDays: number }>
-  recentRollups: Array<{
-    businessDate: string
-    productId: string
-    unitsSold: number
-    netRevenueIdr: number
-  }>
-  forecasts: Array<{
-    productId: string
-    targetDate: string
-    predictedUnits: number
-    stockoutRiskScore: number
-  }>
-  shiftVariances: Array<{ id: string; varianceIdr: number; openedAt: string }>
+  revenue7dIdr: number
+  shiftVariances: Array<{ varianceIdr: number; openedAt: string }>
   maskedCustomers: MaskedScanCustomer[]
   expenseSummaryIdr: number
+  ownerPreferences?: {
+    totalDecided: number
+    approvedCount: number
+    rejectedCount: number
+    topRejectionReasons: string[]
+    adjustedProductCount: number
+  }
 }
 
 export function redactFreeTextPii(text: string): string {
@@ -107,8 +112,14 @@ export function resolveActorApprovalLimits(
     }
   }
   return {
-    maxPoAmountIdr: workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr,
-    maxDiscountPercent: workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent
+    maxPoAmountIdr: Math.min(
+      workspace.maxPoAmountIdr ?? policy.managerMaxPoAmountIdr,
+      policy.maxPoAmountIdr
+    ),
+    maxDiscountPercent: Math.min(
+      workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent,
+      policy.maxDiscountPercent
+    )
   }
 }
 

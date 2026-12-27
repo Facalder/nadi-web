@@ -25,11 +25,11 @@ export const LaciGeser = () => {
           <div className="flex flex-col gap-2 px-4 py-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transaksi tunai</span>
-              <span className="type-numeric font-medium">Rp 3.120.000</span>
+              <span className="type-numeric font-medium">Rp3.120.000</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transaksi QRIS</span>
-              <span className="type-numeric font-medium">Rp 5.300.000</span>
+              <span className="type-numeric font-medium">Rp5.300.000</span>
             </div>
           </div>
           <DrawerFooter>

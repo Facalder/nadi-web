@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import { aiActionProposals, auditLogs, workspaceAiPolicies } from '@/server/db/schema'
+import { aiActionProposals, auditLogs, user, workspaceAiPolicies } from '@/server/db/schema'
 import type { AuditEventCategory } from '@/shared/enums'
 
 export async function findWorkspaceAiPolicy(db: AppDatabase, workspaceId: string) {
@@ -10,6 +10,7 @@ export async function findWorkspaceAiPolicy(db: AppDatabase, workspaceId: string
       workspaceId: workspaceAiPolicies.workspaceId,
       proactiveScanEnabled: workspaceAiPolicies.proactiveScanEnabled,
       scanIntervalHours: workspaceAiPolicies.scanIntervalHours,
+      scanIntervalMinutes: workspaceAiPolicies.scanIntervalMinutes,
       lastProactiveScanAt: workspaceAiPolicies.lastProactiveScanAt,
       nextScheduledScanAt: workspaceAiPolicies.nextScheduledScanAt,
       lastDataMutatedAt: workspaceAiPolicies.lastDataMutatedAt,
@@ -21,6 +22,9 @@ export async function findWorkspaceAiPolicy(db: AppDatabase, workspaceId: string
       maxDiscountPercent: workspaceAiPolicies.maxDiscountPercent,
       managerMaxPoAmountIdr: workspaceAiPolicies.managerMaxPoAmountIdr,
       managerMaxDiscountPercent: workspaceAiPolicies.managerMaxDiscountPercent,
+      autoRestockEnabled: workspaceAiPolicies.autoRestockEnabled,
+      autoRestockMaxOrderIdr: workspaceAiPolicies.autoRestockMaxOrderIdr,
+      autoRestockDailyMaxIdr: workspaceAiPolicies.autoRestockDailyMaxIdr,
       updatedBy: workspaceAiPolicies.updatedBy,
       updatedAt: workspaceAiPolicies.updatedAt
     })
@@ -39,11 +43,15 @@ export async function updateAiPolicyBatch(
     updates: {
       proactiveScanEnabled?: boolean
       scanIntervalHours?: number
+      scanIntervalMinutes?: number
       nextScheduledScanAt?: Date | null
       maxPoAmountIdr?: number
       maxDiscountPercent?: number
       managerMaxPoAmountIdr?: number
       managerMaxDiscountPercent?: number
+      autoRestockEnabled?: boolean
+      autoRestockMaxOrderIdr?: number
+      autoRestockDailyMaxIdr?: number
     }
     humanDiffJson: string
     requestId?: string
@@ -216,6 +224,7 @@ export async function listAuditLogsCursor(
       entityType: auditLogs.entityType,
       entityId: auditLogs.entityId,
       actorId: auditLogs.actorId,
+      actorName: user.name,
       actorRole: auditLogs.actorRole,
       maskedDataRefsJson: auditLogs.maskedDataRefsJson,
       initialDraftJson: auditLogs.initialDraftJson,
@@ -224,6 +233,7 @@ export async function listAuditLogsCursor(
       occurredAt: auditLogs.occurredAt
     })
     .from(auditLogs)
+    .leftJoin(user, eq(auditLogs.actorId, user.id))
     .where(and(...conditions))
     .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
     .limit(params.limit + 1)

@@ -18,19 +18,24 @@ import {
   POS_TRANSACTION_STATUSES
 } from '@/shared/enums'
 import { mountPosCashflowRoutes } from './pos-cashflow.controller'
+import { getWorkspacePosConfig } from './pos-config.service'
 import {
   closeWorkspaceShift,
+  getWorkspaceKitchenPulse,
   listWorkspaceKitchenQueue,
+  listWorkspaceRecentKitchen,
   listWorkspaceShifts,
+  listWorkspaceVoidedKitchen,
   openWorkspaceShift,
   updateWorkspaceKitchenStatus
 } from './pos-shifts.service'
 import {
   checkoutPosTransaction,
   getWorkspaceTransaction,
-  listWorkspaceTransactions,
-  voidWorkspaceTransaction
+  listWorkspaceTransactions
 } from './pos.service'
+import { checkWorkspaceCheckoutStock } from './pos-stock.service'
+import { voidWorkspaceTransaction } from './pos-void.service'
 
 const shiftIdParam = z.object({ shiftId: z.string().uuid('shiftId harus UUID valid') })
 const txIdParam = z.object({ transactionId: z.string().uuid('transactionId harus UUID valid') })
@@ -38,7 +43,8 @@ const txIdParam = z.object({ transactionId: z.string().uuid('transactionId harus
 const listShiftsQuery = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  status: z.enum(POS_SHIFT_STATUSES).optional()
+  status: z.enum(POS_SHIFT_STATUSES).optional(),
+  mine: z.literal('true').optional()
 })
 
 const shiftCashSchema = z
@@ -58,6 +64,7 @@ const closeShiftSchema = z
 const listTxQuery = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional(),
   status: z.enum(POS_TRANSACTION_STATUSES).optional(),
   fulfillmentStatus: z.enum(POS_FULFILLMENT_STATUSES).optional(),
   shiftId: z.string().uuid().optional()
@@ -67,27 +74,42 @@ const checkoutSchema = z
   .object({
     shiftId: z.string().uuid().nullable().optional(),
     customerId: z.string().uuid().nullable().optional(),
+    customerName: z.string().trim().max(80).nullable().optional(),
     promoId: z.string().uuid().nullable().optional(),
     orderType: z.enum(POS_ORDER_TYPES).optional(),
+    tableLabel: z.string().trim().max(20).nullable().optional(),
     paymentMethod: z.enum(POS_PAYMENT_METHODS),
+    paymentReference: z.string().trim().max(80).nullable().optional(),
     amountPaidIdr: z.number().int().min(0).max(1000000000),
     idempotencyKey: z.string().trim().min(4).max(100).optional(),
     notes: z.string().trim().max(240).nullable().optional(),
     items: z
       .array(
-        z.object({ productId: z.string().uuid(), qty: z.number().int().min(1).max(10000) }).strict()
+        z
+          .object({
+            productId: z.string().uuid(),
+            qty: z.number().int().min(1).max(10000),
+            optionIds: z.array(z.string().uuid()).max(100).default([]),
+            note: z.string().trim().max(120).nullable().optional()
+          })
+          .strict()
       )
       .min(1)
       .max(100)
   })
   .strict()
 
+const stockCheckSchema = z.object({ items: checkoutSchema.shape.items }).strict()
+
 const voidSchema = z
-  .object({ reason: z.string().trim().min(3, 'Alasan pembatalan minimal 3 karakter').max(240) })
+  .object({
+    reason: z.string().trim().min(3, 'Alasan pembatalan minimal 3 karakter').max(240),
+    refundOutsideDrawer: z.boolean().optional()
+  })
   .strict()
 
 const kitchenStatusSchema = z
-  .object({ fulfillmentStatus: z.enum(['preparing', 'ready', 'completed']) })
+  .object({ fulfillmentStatus: z.enum(['queued', 'preparing', 'ready', 'completed']) })
   .strict()
 
 function mountPosShiftAndKitchenRoutes(router: Hono<AppEnv>): void {
@@ -135,6 +157,15 @@ function mountPosShiftAndKitchenRoutes(router: Hono<AppEnv>): void {
   router.get('/kitchen', requireWorkspacePermission('pos:kitchen'), async (c) =>
     jsonOk(c, await listWorkspaceKitchenQueue(getActorOrThrow(c), getBindings(c)))
   )
+  router.get('/kitchen/pulse', requireWorkspacePermission('pos:kitchen'), async (c) =>
+    jsonOk(c, await getWorkspaceKitchenPulse(getActorOrThrow(c), getBindings(c)))
+  )
+  router.get('/kitchen/recent', requireWorkspacePermission('pos:kitchen'), async (c) =>
+    jsonOk(c, await listWorkspaceRecentKitchen(getActorOrThrow(c), getBindings(c)))
+  )
+  router.get('/kitchen/voided', requireWorkspacePermission('pos:kitchen'), async (c) =>
+    jsonOk(c, await listWorkspaceVoidedKitchen(getActorOrThrow(c), getBindings(c)))
+  )
   router.patch(
     '/kitchen/:transactionId/status',
     requireWorkspacePermission('pos:kitchen'),
@@ -160,6 +191,9 @@ export function createPosController() {
   mountPosShiftAndKitchenRoutes(router)
   mountPosCashflowRoutes(router)
 
+  router.get('/config', requireWorkspacePermission('pos:transact'), async (c) =>
+    jsonOk(c, await getWorkspacePosConfig(getActorOrThrow(c), getBindings(c)))
+  )
   router.get(
     '/transactions',
     requireWorkspacePermission('pos:transact'),
@@ -181,6 +215,16 @@ export function createPosController() {
         await getWorkspaceTransaction(getActorOrThrow(c), transactionId, getBindings(c))
       )
     }
+  )
+  router.post(
+    '/checkout/check',
+    requireWorkspacePermission('pos:transact'),
+    zValidator('json', stockCheckSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await checkWorkspaceCheckoutStock(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
+      )
   )
   router.post(
     '/transactions',

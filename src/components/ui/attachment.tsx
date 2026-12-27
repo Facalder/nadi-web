@@ -7,7 +7,7 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 
 const attachmentVariants = cva(
-  'group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-xl border border-border bg-popover text-card-foreground shadow-[var(--shadow-float)] transition-[color,background-color,border-color,box-shadow] duration-150 focus-within:ring-[3px] focus-within:ring-ring/50 has-[>a,>button]:hover:border-foreground/15 has-[>a,>button]:hover:bg-black/[0.02] data-[state=error]:border-destructive/30 data-[state=error]:shadow-none data-[state=idle]:border-dashed data-[state=idle]:border-border data-[state=idle]:bg-card data-[state=idle]:shadow-none dark:shadow-none dark:has-[>a,>button]:hover:border-white/20 dark:has-[>a,>button]:hover:bg-white/[0.05]',
+  'group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-xl border border-border bg-popover text-card-foreground inset-shadow-ui-surface shadow-[var(--shadow-float)] transition-[color,background-color,border-color,box-shadow] duration-150 focus-within:ring-[3px] focus-within:ring-ring/50 has-[>a,>button]:hover:border-foreground/15 has-[>a,>button]:hover:bg-black/[0.02] data-[state=error]:border-destructive/30 data-[state=error]:inset-shadow-btn-destructive data-[state=error]:shadow-none data-[state=idle]:border-dashed data-[state=idle]:border-border data-[state=idle]:bg-card data-[state=idle]:shadow-none dark:shadow-none dark:has-[>a,>button]:hover:border-white/20 dark:has-[>a,>button]:hover:bg-white/[0.05]',
   {
     variants: {
       size: {
@@ -47,7 +47,7 @@ function Attachment({
 }
 
 const attachmentMediaVariants = cva(
-  "relative flex aspect-square w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-foreground group-data-[orientation=vertical]/attachment:w-full group-data-[size=sm]/attachment:w-8 group-data-[size=xs]/attachment:w-7 group-data-[size=xs]/attachment:rounded-sm group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive group-data-[orientation=vertical]/attachment:*:data-[slot=spinner]:size-6! [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 group-data-[orientation=vertical]/attachment:[&_svg:not([class*='size-'])]:size-6 group-data-[size=xs]/attachment:[&_svg:not([class*='size-'])]:size-3.5",
+  "relative flex aspect-square w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-foreground inset-shadow-ui-input group-data-[orientation=vertical]/attachment:w-full group-data-[size=sm]/attachment:w-8 group-data-[size=xs]/attachment:w-7 group-data-[size=xs]/attachment:rounded-sm group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive group-data-[orientation=vertical]/attachment:*:data-[slot=spinner]:size-6! [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 group-data-[orientation=vertical]/attachment:[&_svg:not([class*='size-'])]:size-6 group-data-[size=xs]/attachment:[&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {

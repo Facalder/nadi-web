@@ -26,7 +26,7 @@ export const VarianPanel = () => {
         <PanelContent className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
             <span className="text-muted-foreground">Penjualan</span>
-            <span className="type-numeric font-medium">Rp 8.420.000</span>
+            <span className="type-numeric font-medium">Rp8.420.000</span>
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-muted-foreground">Transaksi</span>

@@ -1,5 +1,11 @@
 import 'server-only'
-import type { ProductItemType, ProductUnit, PromoType, PurchaseOrderStatus } from '@/shared/enums'
+import type {
+  ProductItemType,
+  ProductUnit,
+  PromoType,
+  PurchaseOrderStatus,
+  StockMovementType
+} from '@/shared/enums'
 
 export type ProductIngredientInput = {
   ingredientId: string
@@ -20,25 +26,68 @@ export type ProductDto = {
   sku: string | null
   name: string
   category: string
+  imageUrl: string | null
   itemType: ProductItemType
   unit: ProductUnit
   requiresKitchen: boolean
   sellPriceIdr: number
-  costPriceIdr: number
+  costPriceIdr: number | null
   stockQty: number
+  availableQty: number
   minStockThreshold: number
   maxStockThreshold: number | null
   isActive: boolean
   catalogVersion: number
   ingredients: ProductIngredientDto[]
+  optionGroupIds: string[]
   createdAt: string
   updatedAt: string
+}
+
+export type MenuOptionDto = {
+  id: string
+  name: string
+  priceDeltaIdr: number
+  isActive: boolean
+  ingredientId: string | null
+  ingredientName: string | null
+  ingredientUnit: ProductUnit | null
+  ingredientQty: number | null
+  availableQty: number | null
+}
+
+export type MenuOptionGroupDto = {
+  id: string
+  name: string
+  minSelect: number
+  maxSelect: number
+  productCount: number
+  options: MenuOptionDto[]
+}
+
+export type StockMovementDto = {
+  id: string
+  movementType: StockMovementType
+  qtyDelta: number
+  qtyAfter: number
+  note: string | null
+  actorName: string | null
+  createdAt: string
+}
+
+export type ProductCategoryDto = {
+  id: string
+  name: string
+  itemType: ProductItemType
+  sortOrder: number
+  productCount: number
 }
 
 export type CreateProductInput = {
   sku?: string | null
   name: string
   category?: string
+  imageUrl?: string | null
   itemType?: ProductItemType
   unit?: ProductUnit
   requiresKitchen?: boolean
@@ -49,12 +98,14 @@ export type CreateProductInput = {
   maxStockThreshold?: number | null
   isActive?: boolean
   ingredients?: ProductIngredientInput[]
+  optionGroupIds?: string[]
 }
 
 export type UpdateProductInput = {
   sku?: string | null
   name?: string
   category?: string
+  imageUrl?: string | null
   itemType?: ProductItemType
   unit?: ProductUnit
   requiresKitchen?: boolean
@@ -64,6 +115,7 @@ export type UpdateProductInput = {
   maxStockThreshold?: number | null
   isActive?: boolean
   ingredients?: ProductIngredientInput[]
+  optionGroupIds?: string[]
 }
 
 export type AdjustStockInput = {
@@ -74,9 +126,12 @@ export type AdjustStockInput = {
 export type ListProductsQuery = {
   cursor?: string
   limit?: number
+  q?: string
   category?: string
   itemType?: ProductItemType
   activeOnly?: boolean
+  lowStockOnly?: boolean
+  archived?: boolean
 }
 
 export type SupplierDto = {
@@ -88,6 +143,7 @@ export type SupplierDto = {
   email: string | null
   leadTimeDays: number
   notes: string | null
+  address: string | null
   createdAt: string
   updatedAt: string
 }
@@ -99,6 +155,7 @@ export type CreateSupplierInput = {
   email?: string | null
   leadTimeDays?: number
   notes?: string | null
+  address?: string | null
 }
 
 export type UpdateSupplierInput = Partial<CreateSupplierInput>
@@ -133,7 +190,7 @@ export type PromoDto = {
 }
 
 export type CreatePromoInput = {
-  code: string
+  code?: string
   name: string
   promoType: PromoType
   discountValue: number
@@ -189,6 +246,8 @@ export type CreatePurchaseOrderInput = {
 export type ListCursorQuery = {
   cursor?: string
   limit?: number
+  q?: string
+  archived?: boolean
 }
 
 export type StarterTemplateSeedResultDto = {

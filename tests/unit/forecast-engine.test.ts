@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  addDaysToBusinessDate,
-  computeDeterministicForecasts
-} from '@/server/modules/forecast/forecast-engine'
+import { computeDeterministicForecasts } from '@/server/modules/forecast/forecast-engine'
+import { addDaysToDateKey } from '@/shared/calendar-dates'
 
 describe('Forecast engine deterministik', () => {
   it('menghitung proyeksi dengan faktor kalender gajian berulang dan skor risiko stockout', () => {
@@ -37,7 +35,7 @@ describe('Forecast engine deterministik', () => {
     })
 
     expect(results).toHaveLength(2)
-    expect(results[0]?.targetDate).toBe(addDaysToBusinessDate('2026-12-24', 1))
+    expect(results[0]?.targetDate).toBe(addDaysToDateKey('2026-12-24', 1))
     expect(results[0]?.predictedUnits).toBe(15)
     expect(results[0]?.calendarFactors[0]?.title).toBe('Tanggal Gajian')
     expect(results[0]?.stockoutRiskScore).toBe(95)

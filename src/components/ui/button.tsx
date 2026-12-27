@@ -7,26 +7,27 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default:
+          'bg-primary text-primary-foreground inset-shadow-btn-default hover:bg-primary/90 active:inset-shadow-btn-default-active',
         outline:
-          'border-border bg-[var(--control-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.04)] hover:border-foreground/15 hover:bg-black/[0.025] hover:text-foreground aria-expanded:bg-black/[0.04] aria-expanded:text-foreground dark:shadow-none dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:aria-expanded:bg-white/[0.1]',
+          'border-border bg-[var(--control-bg)] inset-shadow-btn-surface hover:border-foreground/15 hover:bg-black/[0.025] hover:text-foreground active:inset-shadow-btn-surface-active aria-expanded:bg-black/[0.04] aria-expanded:text-foreground dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:aria-expanded:bg-white/[0.1]',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_6%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-secondary text-secondary-foreground inset-shadow-btn-surface hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_6%)] active:inset-shadow-btn-surface-active aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         ghost:
-          'hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground',
+          'hover:bg-accent hover:text-accent-foreground hover:inset-shadow-btn-surface active:inset-shadow-btn-surface-active aria-expanded:bg-accent aria-expanded:text-accent-foreground aria-expanded:inset-shadow-btn-surface',
         destructive:
-          'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-        link: 'text-primary underline-offset-4 hover:underline active:scale-100 active:opacity-75 dark:text-[#6699FF]'
+          'bg-destructive/10 text-destructive inset-shadow-btn-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 active:inset-shadow-btn-destructive-active dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
+        link: 'text-primary underline-offset-4 hover:underline hover:inset-shadow-btn-link active:scale-100 active:opacity-75 active:inset-shadow-btn-link-active dark:text-[#6699FF]'
       },
       size: {
         default:
           'h-9 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: 'h-8 gap-1 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+        sm: 'h-9 gap-1 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
         lg: 'h-11 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
         icon: 'size-9',
         'icon-xs': "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        'icon-sm': 'size-8',
+        'icon-sm': 'size-9',
         'icon-lg': 'size-11'
       }
     },
@@ -46,6 +47,7 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      data-variant={variant ?? 'default'}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

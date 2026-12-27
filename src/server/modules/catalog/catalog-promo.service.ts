@@ -1,8 +1,7 @@
 import 'server-only'
-import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -10,14 +9,17 @@ import {
   resolvePageLimit
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
-import type { AuthActor } from '@/server/modules/auth/auth.types'
+import type { AppDatabase } from '@/server/db/client'
+import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { resolveUniquePromoCode } from '@/shared/code-generator'
 import { groupPromoItems, mapPromoDto, parsePromoDates } from './catalog-mappers'
 import { findActiveProductsByIds } from './catalog-product-queries'
 import { createPromoBatch, softDeletePromoBatch, updatePromoBatch } from './catalog-promo-mutations'
 import {
   findPromoByCode,
   findPromoById,
+  findWorkspaceDiscountPolicyLimits,
   listPromoItemsForPromos,
   listPromosCursor
 } from './catalog-promo-queries'
@@ -34,6 +36,7 @@ export async function listWorkspacePromos(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listPromosCursor(db, {
     workspaceId: workspace.workspaceId,
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit
@@ -49,6 +52,36 @@ export async function listWorkspacePromos(
   return { ...page, items: page.items.map((row) => mapPromoDto(row, itemMap.get(row.id) ?? [])) }
 }
 
+async function assertDiscountWithinRoleLimit(
+  db: AppDatabase,
+  workspace: WorkspaceAccessContext,
+  promoType: string,
+  discountValue: number
+): Promise<void> {
+  if (promoType !== 'percentage') {
+    return
+  }
+  if (discountValue > 100) {
+    throw new BadRequestError('Diskon persentase maksimal 100%')
+  }
+  if (workspace.systemKey === 'owner') {
+    return
+  }
+  const policy = await findWorkspaceDiscountPolicyLimits(db, workspace.workspaceId)
+  const cap = policy
+    ? Math.min(
+        workspace.maxDiscountPercent ?? policy.managerMaxDiscountPercent,
+        policy.maxDiscountPercent
+      )
+    : workspace.maxDiscountPercent
+  if (cap !== null && discountValue > cap) {
+    throw new ForbiddenError(
+      `Diskon ${discountValue}% melebihi batas delegasi jabatan (${cap}%)`,
+      'DELEGATION_LIMIT_EXCEEDED'
+    )
+  }
+}
+
 export async function createWorkspacePromo(
   actor: AuthActor,
   input: CreatePromoInput,
@@ -57,13 +90,16 @@ export async function createWorkspacePromo(
 ): Promise<PromoDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
-  const code = input.code.trim().toUpperCase()
-  if (await findPromoByCode(db, workspace.workspaceId, code)) {
+  const explicitCode = input.code?.trim().toUpperCase() || null
+  if (explicitCode && (await findPromoByCode(db, workspace.workspaceId, explicitCode))) {
     throw new ConflictError('Kode promo sudah digunakan di toko ini', 'PROMO_CODE_CONFLICT')
   }
-  if (input.promoType === 'percentage' && input.discountValue > 100) {
-    throw new BadRequestError('Diskon persentase maksimal 100%')
-  }
+  const code =
+    explicitCode ??
+    (await resolveUniquePromoCode(async (candidate) =>
+      Boolean(await findPromoByCode(db, workspace.workspaceId, candidate))
+    ))
+  await assertDiscountWithinRoleLimit(db, workspace, input.promoType, input.discountValue)
   const { startsAt, endsAt } = parsePromoDates(input.startsAt, input.endsAt)
   const items = input.items ?? []
   if (items.length > 0) {
@@ -92,7 +128,6 @@ export async function createWorkspacePromo(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const created = await findPromoById(db, workspace.workspaceId, promoId)
   if (!created) {
     throw new NotFoundError('Promo tidak ditemukan')
@@ -119,6 +154,11 @@ export async function updateWorkspacePromo(
   if (nextCode && (await findPromoByCode(db, workspace.workspaceId, nextCode, promoId))) {
     throw new ConflictError('Kode promo sudah digunakan di toko ini', 'PROMO_CODE_CONFLICT')
   }
+  const nextType = input.promoType ?? existing.promoType
+  const nextDiscount = input.discountValue ?? existing.discountValue
+  if (input.promoType !== undefined || input.discountValue !== undefined) {
+    await assertDiscountWithinRoleLimit(db, workspace, nextType, nextDiscount)
+  }
   const dates =
     input.startsAt !== undefined || input.endsAt !== undefined
       ? parsePromoDates(
@@ -143,7 +183,6 @@ export async function updateWorkspacePromo(
     actorId: actor.userId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const updated = await findPromoById(db, workspace.workspaceId, promoId)
   if (!updated) {
     throw new NotFoundError('Promo tidak ditemukan')
@@ -178,6 +217,5 @@ export async function deleteWorkspacePromo(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, promoId }
 }

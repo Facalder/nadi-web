@@ -1,7 +1,10 @@
 import 'server-only'
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import { buildInsertStatements } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
+import { buildEnsureCategoryStatements } from '@/server/db/product-category-helpers'
 import { auditLogs, products, stockMovements, trash, workspaceAiPolicies } from '@/server/db/schema'
+import { buildStockGuard } from '@/server/db/stock-guard'
 import type { ProductItemType, ProductUnit } from '@/shared/enums'
 
 export async function adjustProductStockBatch(
@@ -11,6 +14,7 @@ export async function adjustProductStockBatch(
     workspaceId: string
     qtyDelta: number
     qtyAfter: number
+    note: string | null
     actorId: string
     actorRole: string
     requestId?: string
@@ -18,6 +22,7 @@ export async function adjustProductStockBatch(
   }
 ): Promise<void> {
   await db.batch([
+    buildStockGuard(db, params.workspaceId, params.productId, Math.max(0, -params.qtyDelta)),
     db
       .update(products)
       .set({ stockQty: sql`${products.stockQty} + ${params.qtyDelta}`, updatedAt: params.now })
@@ -36,6 +41,7 @@ export async function adjustProductStockBatch(
       qtyAfter: params.qtyAfter,
       referenceType: 'stock_adjust',
       referenceId: params.productId,
+      note: params.note,
       actorId: params.actorId,
       createdAt: params.now
     }),
@@ -132,8 +138,10 @@ export async function seedStarterProductsBatch(
   if (params.items.length === 0) {
     return
   }
-  await db.batch([
-    db.insert(products).values(
+  const [first, ...rest] = [
+    ...buildInsertStatements(
+      db,
+      products,
       params.items.map((item) => ({
         ...item,
         workspaceId: params.workspaceId,
@@ -142,7 +150,9 @@ export async function seedStarterProductsBatch(
         updatedAt: params.now
       }))
     ),
-    db.insert(stockMovements).values(
+    ...buildInsertStatements(
+      db,
+      stockMovements,
       params.items.map((item) => ({
         workspaceId: params.workspaceId,
         productId: item.id,
@@ -158,6 +168,13 @@ export async function seedStarterProductsBatch(
     db
       .update(workspaceAiPolicies)
       .set({ lastDataMutatedAt: params.now, updatedAt: params.now })
-      .where(eq(workspaceAiPolicies.workspaceId, params.workspaceId))
-  ])
+      .where(eq(workspaceAiPolicies.workspaceId, params.workspaceId)),
+    ...buildEnsureCategoryStatements(
+      db,
+      params.workspaceId,
+      params.items.map((item) => ({ name: item.category, itemType: item.itemType })),
+      params.now
+    )
+  ]
+  await db.batch([first, ...rest])
 }

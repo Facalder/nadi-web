@@ -22,24 +22,32 @@ type IngRow = Awaited<ReturnType<typeof listIngredientsForProducts>>[number]
 type PromoItemRow = Awaited<ReturnType<typeof listPromoItemsForPromos>>[number]
 type PoItemRow = Awaited<ReturnType<typeof listPoItemsForOrders>>[number]
 
-export function mapProductDto(row: ProductRow, ingredients: ProductIngredientDto[]): ProductDto {
+export function mapProductDto(
+  row: ProductRow,
+  ingredients: ProductIngredientDto[],
+  optionGroupIds: string[],
+  canSeeCost: boolean
+): ProductDto {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     sku: row.sku,
     name: row.name,
     category: row.category,
+    imageUrl: row.imageUrl,
     itemType: row.itemType,
     unit: row.unit,
     requiresKitchen: row.requiresKitchen,
     sellPriceIdr: row.sellPriceIdr,
-    costPriceIdr: row.costPriceIdr,
+    costPriceIdr: canSeeCost ? row.costPriceIdr : null,
     stockQty: row.stockQty,
+    availableQty: row.availableQty,
     minStockThreshold: row.minStockThreshold,
     maxStockThreshold: row.maxStockThreshold,
     isActive: row.isActive,
     catalogVersion: row.catalogVersion,
     ingredients,
+    optionGroupIds,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   }
@@ -71,6 +79,7 @@ export function mapSupplierDto(row: SupplierRow): SupplierDto {
     email: row.email,
     leadTimeDays: row.leadTimeDays,
     notes: row.notes,
+    address: row.address,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   }

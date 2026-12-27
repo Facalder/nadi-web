@@ -37,7 +37,7 @@ export const serverEnvSchema = z
     CACHE_DEFAULT_TTL_SECONDS: z.coerce.number().int().min(1).default(300),
     CACHE_VERSION_TTL_SECONDS: z.coerce.number().int().min(1).default(86400),
     HEALTH_CACHE_PROBE_TTL_MS: z.coerce.number().int().min(1000).max(300000).default(15000),
-    RATE_LIMIT_DRIVER: z.enum(['memory']).default('memory'),
+    RATE_LIMIT_DRIVER: z.enum(['memory', 'cloudflare-kv']).default('cloudflare-kv'),
     RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
     RATE_LIMIT_STANDARD_HEADERS: z.enum(['draft-6', 'draft-7']).default('draft-6'),
     TRUST_PROXY_HEADERS: booleanFlagSchema,
@@ -58,9 +58,16 @@ export const serverEnvSchema = z
       })
       .default('Nadi <noreply@nadi.local>'),
     RESEND_API_KEY: z.string().default(''),
-    AI_GATEWAY_API_KEY: z.string().default(''),
-    AI_GATEWAY_BASE_URL: z.string().url().default('https://ai-gateway.vercel.sh/v1/ai'),
-    AI_MODEL_ID: z.string().trim().min(1).default('openai/gpt-4o-mini'),
+    CRON_SECRET: z.string().default(''),
+    OPENROUTER_API_KEY: z.string().default(''),
+    OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
+    AI_MODEL_ID: z.string().trim().min(1).default('z-ai/glm-5.3:free'),
+    AI_FALLBACK_MODEL_IDS: z.string().default(''),
+    AI_WEB_SEARCH_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    TAVILY_API_KEY: z.string().default(''),
     AI_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
     AI_TOP_P: z.coerce.number().min(0).max(1).default(0.95),
     AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
@@ -126,6 +133,7 @@ export const serverEnvSchema = z
 export type ServerEnv = z.infer<typeof serverEnvSchema>
 
 let cachedServerEnv: ServerEnv | null = null
+let bindingServerEnvCache = new WeakMap<object, ServerEnv>()
 
 export function validateServerEnv(raw: Record<string, unknown>): ServerEnv {
   return serverEnvSchema.parse(raw)
@@ -133,18 +141,33 @@ export function validateServerEnv(raw: Record<string, unknown>): ServerEnv {
 
 export function resetServerEnvCache(): void {
   cachedServerEnv = null
+  bindingServerEnvCache = new WeakMap<object, ServerEnv>()
 }
 
 export function getServerEnv(bindingOverrides?: Record<string, unknown>): ServerEnv {
   if (!bindingOverrides && cachedServerEnv) {
     return cachedServerEnv
   }
-  const merged: Record<string, unknown> = {
-    ...process.env,
-    ...(bindingOverrides ?? {})
+  if (bindingOverrides) {
+    const cached = bindingServerEnvCache.get(bindingOverrides)
+    if (cached) {
+      return cached
+    }
+  }
+  const merged: Record<string, unknown> = { ...process.env }
+  if (bindingOverrides) {
+    for (const [key, value] of Object.entries(bindingOverrides)) {
+      if (value === undefined) continue
+      if (value === '' && typeof merged[key] === 'string' && merged[key].trim().length > 0) {
+        continue
+      }
+      merged[key] = value
+    }
   }
   const parsed = validateServerEnv(merged)
-  if (!bindingOverrides) {
+  if (bindingOverrides) {
+    bindingServerEnvCache.set(bindingOverrides, parsed)
+  } else {
     cachedServerEnv = parsed
   }
   return parsed

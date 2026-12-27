@@ -88,32 +88,19 @@ async function setupForecastOwner(app: ReturnType<typeof createApiApp>, bindings
   return ownerCookie
 }
 
+const bindings = getTestBindings()
+
+beforeAll(async () => {
+  process.env.APP_NAME = 'nadi-web'
+  process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
+  resetServerEnvCache()
+  await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
+})
+
 describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permintaan)', () => {
-  const bindings = getTestBindings()
-
-  beforeAll(async () => {
-    process.env.APP_NAME = 'nadi-web'
-    process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
-    resetServerEnvCache()
-    await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
-  })
-
-  it('menjalankan seed kalender, checkout POS -> rollup, generate proyeksi, dan daftar rollup', async () => {
+  it('menambah agenda, checkout POS -> rollup, generate proyeksi, dan daftar rollup', async () => {
     const app = createApiApp()
     const ownerCookie = await setupForecastOwner(app, bindings)
-
-    const seedCalRes = await jsonReq(
-      app,
-      bindings,
-      'POST',
-      '/forecast/calendar/seed-indonesia',
-      undefined,
-      ownerCookie
-    )
-    expect(seedCalRes.status).toBe(201)
-    expect(
-      ((await seedCalRes.json()) as { data: { insertedCount: number } }).data.insertedCount
-    ).toBe(5)
 
     const calRes = await jsonReq(
       app,
@@ -175,17 +162,19 @@ describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permi
     expect(listRes.status).toBe(200)
     expect(((await listRes.json()) as { data: { items: unknown[] } }).data.items).toHaveLength(5)
 
-    const rollupsRes = await jsonReq(
+    const insightsRes = await jsonReq(
       app,
       bindings,
       'GET',
-      '/forecast/rollups?days=7',
+      '/dashboard/insights?days=7',
       undefined,
       ownerCookie
     )
-    expect(rollupsRes.status).toBe(200)
+    expect(insightsRes.status).toBe(200)
     expect(
-      ((await rollupsRes.json()) as { data: Array<{ unitsSold: number }> }).data[0]?.unitsSold
+      ((await insightsRes.json()) as { data: { daily: Array<{ units: number }> } }).data.daily.at(
+        -1
+      )?.units
     ).toBe(4)
 
     expect(
@@ -200,5 +189,67 @@ describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permi
         )
       ).status
     ).toBe(200)
+  })
+})
+
+describe('Kalender toko (rentang tanggal, agenda bulanan, dan paginasi)', () => {
+  it('mengambil agenda per rentang tanggal, memuat agenda bulanan, dan membagi halaman tanpa celah', async () => {
+    const app = createApiApp()
+    const ownerCookie = await setupForecastOwner(app, bindings)
+    const addEvent = (eventDate: string, title: string, isRecurringMonthly = false) =>
+      jsonReq(
+        app,
+        bindings,
+        'POST',
+        '/forecast/calendar',
+        { eventDate, title, eventCategory: 'local_event', isRecurringMonthly },
+        ownerCookie
+      )
+    await addEvent('2031-06-20', 'Agenda C')
+    await addEvent('2031-06-10', 'Agenda A')
+    await addEvent('2031-06-20', 'Agenda D')
+    await addEvent('2031-06-15', 'Agenda B')
+    await addEvent('2031-08-01', 'Agenda Agustus')
+    await addEvent('2031-01-05', 'Arisan Bulanan', true)
+    await addEvent('2031-09-05', 'Arisan Mulai September', true)
+
+    const get = (query: string) =>
+      jsonReq(app, bindings, 'GET', `/forecast/calendar?${query}`, undefined, ownerCookie)
+    const list = async (query: string) => {
+      const res = await get(query)
+      expect(res.status).toBe(200)
+      const { data } = (await res.json()) as {
+        data: {
+          items: Array<{ title: string; workspaceId: string | null }>
+          nextCursor: string | null
+          hasMore: boolean
+        }
+      }
+      return { ...data, items: data.items.filter((item) => item.workspaceId !== null) }
+    }
+
+    const june = await list('fromDate=2031-06-01&toDate=2031-06-30&limit=100')
+    expect(june.items.map((item) => item.title).sort()).toEqual([
+      'Agenda A',
+      'Agenda B',
+      'Agenda C',
+      'Agenda D',
+      'Arisan Bulanan'
+    ])
+
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const page: Awaited<ReturnType<typeof list>> = await list(
+        `limit=2${cursor ? `&cursor=${cursor}` : ''}`
+      )
+      seen.push(...page.items.map((item) => item.title))
+      cursor = page.nextCursor
+    } while (cursor)
+    expect(seen).toHaveLength(7)
+    expect(new Set(seen).size).toBe(7)
+    expect(seen.slice(0, 3)).toEqual(['Arisan Bulanan', 'Agenda A', 'Agenda B'])
+
+    expect((await get('cursor=1766500000000_abc')).status).toBe(400)
   })
 })

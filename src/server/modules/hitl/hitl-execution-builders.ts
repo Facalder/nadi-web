@@ -6,11 +6,10 @@ import { BadRequestError, ForbiddenError } from '@/server/api/errors'
 import {
   aiActionProposals,
   auditLogs,
-  promos,
   purchaseOrderItems,
   purchaseOrders
 } from '@/server/db/schema'
-import { PROMO_TYPES } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
 import {
   buildCustomerBlastStatements,
   buildExpenseCategorizationStatements,
@@ -19,18 +18,12 @@ import {
   type BuildExecutionContext,
   type ExecutionActionDraft
 } from './hitl-execution-ops'
+import { findActiveProductsForExecution, findSupplierForExecution } from './hitl-execution-queries'
+import { buildModuleActionStatements } from './hitl-module-execution'
 import { redactFreeTextPii } from './hitl-pii-redactor'
-import { findPromoForExecution, findSupplierForExecution } from './hitl-scan-queries'
-
-const promoPayloadSchema = z.object({
-  promoId: z.string().min(1).optional(),
-  code: z.string().trim().min(2).max(40).optional(),
-  name: z.string().trim().min(2).max(120).optional(),
-  promoType: z.enum(PROMO_TYPES).default('percentage'),
-  discountValue: z.number().int().min(1).default(10),
-  minPurchaseIdr: z.number().int().min(0).default(0),
-  durationDays: z.number().int().min(1).max(90).default(7)
-})
+import { buildPromoStatements } from './hitl-promo-execution'
+import { buildCatalogBatchStatements } from './hitl-catalog-batch-execution'
+import { buildStarterDataSeedStatements } from './hitl-starter-execution'
 
 const poPayloadSchema = z.object({
   supplierId: z.string().min(1),
@@ -47,106 +40,31 @@ const poPayloadSchema = z.object({
 })
 
 export type ProposalExecutionPlan =
-  | {
-      kind: 'stale_conflict'
-      reason: string
-    }
-  | ({
-      kind: 'ready'
-    } & ExecutionActionDraft)
-
-async function buildPromoStatements(
-  ctx: BuildExecutionContext
-): Promise<ExecutionActionDraft | { conflict: string }> {
-  const parsed = promoPayloadSchema.parse(ctx.payload)
-  if (parsed.promoId) {
-    const existing = await findPromoForExecution(ctx.db, ctx.workspaceId, parsed.promoId)
-    if (!existing) {
-      throw new BadRequestError('Promo target aktivasi tidak ditemukan')
-    }
-    if (
-      ctx.proposal.expectedTargetVersion !== null &&
-      existing.catalogVersion !== ctx.proposal.expectedTargetVersion
-    ) {
-      return {
-        conflict: `Promo catalogVersion berubah (${ctx.proposal.expectedTargetVersion} -> ${existing.catalogVersion})`
-      }
-    }
-    if (
-      existing.promoType === 'percentage' &&
-      existing.discountValue > ctx.limits.maxDiscountPercent
-    ) {
-      throw new ForbiddenError(
-        `Diskon ${existing.discountValue}% melebihi batas delegasi (${ctx.limits.maxDiscountPercent}%)`
-      )
-    }
-    return {
-      statements: [
-        ctx.db
-          .update(promos)
-          .set({
-            isActive: true,
-            sourceProposalId: ctx.proposal.id,
-            catalogVersion: existing.catalogVersion + 1,
-            updatedAt: ctx.now
-          })
-          .where(and(eq(promos.workspaceId, ctx.workspaceId), eq(promos.id, existing.id)))
-      ],
-      executedEntityType: 'promo',
-      executedEntityId: existing.id,
-      bumpCatalog: true,
-      bumpPos: false
-    }
-  }
-
-  if (parsed.promoType === 'percentage' && parsed.discountValue > ctx.limits.maxDiscountPercent) {
-    throw new ForbiddenError(
-      `Diskon ${parsed.discountValue}% melebihi batas delegasi (${ctx.limits.maxDiscountPercent}%)`
-    )
-  }
-  const promoId = crypto.randomUUID()
-  const code = parsed.code ?? `AI-${promoId.slice(0, 6).toUpperCase()}`
-  const name = parsed.name ?? `Promo AI ${code}`
-  const endsAt = new Date(ctx.now.getTime() + parsed.durationDays * 86_400_000)
-
-  return {
-    statements: [
-      ctx.db.insert(promos).values({
-        id: promoId,
-        workspaceId: ctx.workspaceId,
-        code,
-        name,
-        promoType: parsed.promoType,
-        discountValue: parsed.discountValue,
-        minPurchaseIdr: parsed.minPurchaseIdr,
-        startsAt: ctx.now,
-        endsAt,
-        isActive: true,
-        sourceProposalId: ctx.proposal.id,
-        createdAt: ctx.now,
-        updatedAt: ctx.now
-      })
-    ],
-    executedEntityType: 'promo',
-    executedEntityId: promoId,
-    bumpCatalog: true,
-    bumpPos: false
-  }
-}
+  | { kind: 'stale_conflict'; reason: string }
+  | ({ kind: 'ready' } & ExecutionActionDraft)
 
 async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionActionDraft> {
   const parsed = poPayloadSchema.parse(ctx.payload)
   const supplier = await findSupplierForExecution(ctx.db, ctx.workspaceId, parsed.supplierId)
-  if (!supplier) {
-    throw new BadRequestError('Supplier pada proposal PO tidak ditemukan')
+  if (!supplier) throw new BadRequestError('Pemasok pada saran belanja stok tidak ditemukan')
+  const uniqueProductIds = Array.from(new Set(parsed.items.map((item) => item.productId)))
+  if (uniqueProductIds.length !== parsed.items.length) {
+    throw new BadRequestError('Bahan atau menu pada saran belanja stok tidak boleh duplikat')
   }
-  let totalIdr = 0
-  for (const item of parsed.items) {
-    totalIdr += item.qtyOrdered * item.unitCostIdr
+  const foundProducts = await findActiveProductsForExecution(
+    ctx.db,
+    ctx.workspaceId,
+    uniqueProductIds
+  )
+  if (foundProducts.length !== uniqueProductIds.length) {
+    throw new BadRequestError(
+      'Sebagian bahan atau menu pada saran belanja stok tidak ditemukan di toko ini'
+    )
   }
+  const totalIdr = parsed.items.reduce((sum, item) => sum + item.qtyOrdered * item.unitCostIdr, 0)
   if (totalIdr > ctx.limits.maxPoAmountIdr) {
     throw new ForbiddenError(
-      `Total PO Rp ${totalIdr} melebihi batas delegasi peran (Rp ${ctx.limits.maxPoAmountIdr})`
+      `Total belanja stok ${formatIdr(totalIdr)} melebihi batas delegasi jabatan (${formatIdr(ctx.limits.maxPoAmountIdr)})`
     )
   }
   const poId = crypto.randomUUID()
@@ -187,9 +105,7 @@ async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionA
   return {
     statements,
     executedEntityType: 'purchase_order',
-    executedEntityId: poId,
-    bumpCatalog: true,
-    bumpPos: false
+    executedEntityId: poId
   }
 }
 
@@ -221,13 +137,26 @@ export async function buildProposalExecutionPlan(
     case 'expense_categorization':
       result = buildExpenseCategorizationStatements(ctx)
       break
+    case 'starter_data_seed':
+      result = await buildStarterDataSeedStatements(ctx)
+      break
+    case 'catalog_batch_apply':
+      result = await buildCatalogBatchStatements(ctx)
+      break
+    case 'role_create':
+    case 'customer_create':
+    case 'cashflow_create':
+    case 'calendar_event_create':
+      result = (await buildModuleActionStatements(ctx))!
+      break
   }
 
-  if ('conflict' in result) {
-    return { kind: 'stale_conflict', reason: result.conflict }
-  }
+  if ('conflict' in result) return { kind: 'stale_conflict', reason: result.conflict }
 
   const approvedPayloadJson = JSON.stringify(ctx.payload)
+  const approval = ctx.isModified
+    ? 'ai_proposal.modified_approved'
+    : 'ai_proposal.approved_executed'
   const proposalUpdateStmt = ctx.db
     .update(aiActionProposals)
     .set({
@@ -253,7 +182,7 @@ export async function buildProposalExecutionPlan(
     workspaceId: ctx.workspaceId,
     requestId: ctx.requestId ?? null,
     eventCategory: 'hitl',
-    action: ctx.isModified ? 'ai_proposal.modified_approved' : 'ai_proposal.approved_executed',
+    action: ctx.actorId === null ? 'ai_proposal.auto_executed' : approval,
     entityType: 'ai_action_proposal',
     entityId: ctx.proposal.id,
     actorId: ctx.actorId,
@@ -268,8 +197,6 @@ export async function buildProposalExecutionPlan(
     kind: 'ready',
     statements: [...result.statements, proposalUpdateStmt, auditStmt],
     executedEntityType: result.executedEntityType,
-    executedEntityId: result.executedEntityId,
-    bumpCatalog: result.bumpCatalog,
-    bumpPos: result.bumpPos
+    executedEntityId: result.executedEntityId
   }
 }

@@ -34,6 +34,8 @@ describe('serverEnvSchema fail-fast', () => {
     const parsed = validateServerEnv({ APP_NAME: 'nadi-web' })
     expect(parsed.APP_NAME).toBe('nadi-web')
     expect(parsed.CACHE_DRIVER).toBe('memory')
+    expect(parsed.OPENROUTER_BASE_URL).toBe('https://openrouter.ai/api/v1')
+    expect(parsed.AI_MODEL_ID).toBe('z-ai/glm-5.3:free')
   })
 })
 
@@ -59,6 +61,12 @@ describe('toAppError dan normalizeOperationalError', () => {
     const mapped = toAppError(err)
     expect(mapped.statusCode).toBe(503)
     expect(mapped.code).toBe('SERVICE_UNAVAILABLE')
+  })
+
+  it('tidak menyamarkan galat struktur database sebagai database sibuk', () => {
+    expect(toAppError(new Error('D1_ERROR: no such column: item_type')).statusCode).toBe(500)
+    expect(toAppError(new Error('D1_ERROR: no such table: stock_count_tasks')).statusCode).toBe(500)
+    expect(toAppError(new Error('D1_ERROR: database is locked')).statusCode).toBe(503)
   })
 
   it('memetakan ZodError menjadi 422 ValidationError', () => {

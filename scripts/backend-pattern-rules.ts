@@ -3,6 +3,9 @@ import type { RuleViolation } from './complexity-rules'
 
 const ENV_ALLOWLIST = new Set(['src/server/env.ts', 'src/shared/env.ts', 'src/instrumentation.ts'])
 const HARD_DELETE_REPOS = new Set(['trash', 'session', 'auth', 'verification'])
+const HARD_DELETE_REPO_FILES = new Set([
+  'src/server/modules/workspace/workspace-deletion.repository.ts'
+])
 
 function checkGlobalServerRules(facts: FileAstFacts): RuleViolation[] {
   const violations: RuleViolation[] = []
@@ -157,7 +160,7 @@ function checkControllerLayer(facts: FileAstFacts): RuleViolation[] {
   return violations
 }
 
-function checkServiceLayer(facts: FileAstFacts, moduleName: string): RuleViolation[] {
+function checkServiceLayer(facts: FileAstFacts): RuleViolation[] {
   const violations: RuleViolation[] = []
   for (const imp of facts.imports) {
     if (imp.specifier === 'hono' || imp.specifier.startsWith('hono/')) {
@@ -168,7 +171,7 @@ function checkServiceLayer(facts: FileAstFacts, moduleName: string): RuleViolati
         message: 'Service harus framework-agnostic dan dilarang mengimpor hono'
       })
     }
-    const isOwnRepo = imp.specifier === `./${moduleName}.repository`
+    const isOwnRepo = imp.specifier.startsWith('./') && imp.specifier.endsWith('.repository')
     if (imp.specifier.endsWith('.repository') && !isOwnRepo) {
       violations.push({
         file: facts.file,
@@ -198,7 +201,7 @@ function checkRepositoryLayer(facts: FileAstFacts, moduleName: string): RuleViol
       })
     }
   }
-  if (!HARD_DELETE_REPOS.has(moduleName)) {
+  if (!HARD_DELETE_REPOS.has(moduleName) && !HARD_DELETE_REPO_FILES.has(facts.file)) {
     for (const call of facts.calls) {
       if (call.propertyName === 'delete' && (call.callee === 'db' || call.callee.endsWith('.db'))) {
         violations.push({
@@ -216,7 +219,7 @@ function checkRepositoryLayer(facts: FileAstFacts, moduleName: string): RuleViol
 
 function checkBackendModuleLayer(facts: FileAstFacts): RuleViolation[] {
   const match =
-    /^src\/server\/modules\/([^/]+)\/\1\.(controller|service|repository|types)\.ts$/.exec(
+    /^src\/server\/modules\/([^/]+)\/[^/]+\.(controller|service|repository|types)\.ts$/.exec(
       facts.file
     )
   if (!match) {
@@ -258,7 +261,7 @@ function checkBackendModuleLayer(facts: FileAstFacts): RuleViolation[] {
     return [...violations, ...checkControllerLayer(facts)]
   }
   if (role === 'service') {
-    return [...violations, ...checkServiceLayer(facts, moduleName)]
+    return [...violations, ...checkServiceLayer(facts)]
   }
   return [...violations, ...checkRepositoryLayer(facts, moduleName)]
 }

@@ -1,5 +1,6 @@
 import 'server-only'
 import { formatBusinessDate } from '@/server/api/module-helpers'
+import { getDefaultCategory } from '@/shared/constants'
 import {
   CASHFLOW_CATEGORIES,
   POS_PAYMENT_METHODS,
@@ -9,6 +10,7 @@ import {
   type PosPaymentMethod,
   type ProductUnit
 } from '@/shared/enums'
+import { normalizePhoneNumber } from '@/shared/phone'
 import type {
   ImportRowError,
   ParsedCustomerRow,
@@ -98,12 +100,13 @@ export function validateProductMatrix(matrix: string[][]): ValidationResult<Pars
       ? (rawUnit as ProductUnit)
       : 'pcs'
     const skuRaw = cell(r, cols, 'sku').toUpperCase()
+    const itemType =
+      cell(r, cols, 'tipe', 'item_type') === 'raw_material' ? 'raw_material' : 'finished_good'
     validRows.push({
       sku: skuRaw || null,
       name,
-      category: cell(r, cols, 'kategori', 'category') || 'Umum',
-      itemType:
-        cell(r, cols, 'tipe', 'item_type') === 'raw_material' ? 'raw_material' : 'finished_good',
+      category: cell(r, cols, 'kategori', 'category') || getDefaultCategory(itemType),
+      itemType,
       unit,
       requiresKitchen: cell(r, cols, 'dapur', 'requires_kitchen').toLowerCase() === 'true',
       sellPriceIdr: sellPrice,
@@ -137,7 +140,7 @@ export function validateCustomerMatrix(matrix: string[][]): ValidationResult<Par
     }
     validRows.push({
       fullName,
-      phone: cell(r, cols, 'telepon', 'phone', 'hp') || null,
+      phone: normalizePhoneNumber(cell(r, cols, 'telepon', 'phone', 'hp')),
       email: cell(r, cols, 'email').toLowerCase() || null,
       address: cell(r, cols, 'alamat', 'address') || null
     })

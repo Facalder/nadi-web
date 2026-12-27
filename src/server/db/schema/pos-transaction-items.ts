@@ -1,5 +1,6 @@
 import 'server-only'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import type { MenuOptionSnapshot } from '@/shared/menu-options'
 import { nowMsDefault, primaryIdColumn } from '../columns'
 import { posTransactions } from './pos-transactions'
 import { products } from './products'
@@ -24,6 +25,8 @@ export const posTransactionItems = sqliteTable(
     unitCostIdr: integer('unit_cost_idr').notNull(),
     discountIdr: integer('discount_idr').notNull().default(0),
     lineTotalIdr: integer('line_total_idr').notNull(),
+    optionsJson: text('options_json', { mode: 'json' }).$type<MenuOptionSnapshot[]>(),
+    note: text('note'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(nowMsDefault)
   },
   (t) => [

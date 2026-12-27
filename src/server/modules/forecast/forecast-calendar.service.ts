@@ -1,11 +1,7 @@
 import 'server-only'
 import { BadRequestError, NotFoundError } from '@/server/api/errors'
 import {
-  buildCursorPage,
-  bumpModuleCache,
   computeTrashPurgeDate,
-  decodeTimestampCursor,
-  formatBusinessDate,
   requireActiveWorkspace,
   requireDb,
   resolvePageLimit
@@ -17,11 +13,9 @@ import {
   createCalendarEventBatch,
   findCalendarEventById,
   listCalendarEventsCursor,
-  seedCalendarEventsBatch,
   softDeleteCalendarEventBatch,
   updateCalendarEventRow
 } from './forecast-calendar-queries'
-import { INDONESIAN_STARTER_CALENDAR } from './forecast-engine'
 import type {
   CalendarEventDto,
   CreateCalendarEventInput,
@@ -46,6 +40,14 @@ function mapCalendarDto(row: CalendarRow): CalendarEventDto {
   }
 }
 
+function decodeCalendarCursor(cursor: string): { eventDate: string; id: string } {
+  const match = /^(\d{4}-\d{2}-\d{2})_([\w-]+)$/.exec(cursor)
+  if (!match) {
+    throw new BadRequestError('Cursor pagination tidak valid', 'INVALID_CURSOR')
+  }
+  return { eventDate: match[1], id: match[2] }
+}
+
 export async function listWorkspaceCalendarEvents(
   actor: AuthActor,
   query: ListCalendarQuery,
@@ -53,17 +55,21 @@ export async function listWorkspaceCalendarEvents(
 ): Promise<CursorPage<CalendarEventDto>> {
   const workspace = requireActiveWorkspace(actor)
   const limit = resolvePageLimit(query.limit, bindings)
-  const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listCalendarEventsCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
     fromDate: query.fromDate,
     toDate: query.toDate,
-    cursorCreatedAt: cursor?.timestamp,
-    cursorId: cursor?.id,
+    cursor: query.cursor ? decodeCalendarCursor(query.cursor) : undefined,
     limit
   })
-  const page = buildCursorPage(rows, limit, (row) => ({ timestamp: row.createdAt, id: row.id }))
-  return { ...page, items: page.items.map(mapCalendarDto) }
+  const hasMore = rows.length > limit
+  const items = rows.slice(0, limit).map(mapCalendarDto)
+  const last = items.at(-1)
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore && last ? `${last.eventDate}_${last.id}` : null
+  }
 }
 
 export async function createWorkspaceCalendarEvent(
@@ -89,45 +95,11 @@ export async function createWorkspaceCalendarEvent(
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('forecast', bindings)
   const created = await findCalendarEventById(db, workspace.workspaceId, eventId)
   if (!created) {
     throw new NotFoundError('Agenda kalender tidak ditemukan')
   }
   return mapCalendarDto(created)
-}
-
-export async function seedIndonesianCalendar(
-  actor: AuthActor,
-  bindings: RuntimeBindings
-): Promise<{ insertedCount: number }> {
-  const workspace = requireActiveWorkspace(actor)
-  const db = requireDb(bindings)
-  const now = new Date()
-  const year = Number(formatBusinessDate(now, 'Asia/Jakarta').slice(0, 4))
-  const existing = await listCalendarEventsCursor(db, {
-    workspaceId: workspace.workspaceId,
-    limit: 100
-  })
-  const existingTitles = new Set(existing.map((e) => `${e.eventDate}:${e.title}`))
-
-  const toInsert = INDONESIAN_STARTER_CALENDAR.map((tpl) => {
-    const eventDate = tpl.isRecurringMonthly
-      ? `${year}-01-${tpl.monthDay}`
-      : `${year}-${tpl.monthDay}`
-    return {
-      id: crypto.randomUUID(),
-      eventDate,
-      title: tpl.title,
-      eventCategory: tpl.eventCategory,
-      impactWeightBps: tpl.impactWeightBps,
-      isRecurringMonthly: tpl.isRecurringMonthly
-    }
-  }).filter((item) => !existingTitles.has(`${item.eventDate}:${item.title}`))
-
-  await seedCalendarEventsBatch(db, { workspaceId: workspace.workspaceId, events: toInsert, now })
-  await bumpModuleCache('forecast', bindings)
-  return { insertedCount: toInsert.length }
 }
 
 export async function updateWorkspaceCalendarEvent(
@@ -166,7 +138,6 @@ export async function updateWorkspaceCalendarEvent(
     },
     now: new Date()
   })
-  await bumpModuleCache('forecast', bindings)
   const updated = await findCalendarEventById(db, workspace.workspaceId, eventId)
   if (!updated) {
     throw new NotFoundError('Agenda kalender tidak ditemukan')
@@ -202,6 +173,5 @@ export async function deleteWorkspaceCalendarEvent(
     requestId,
     now
   })
-  await bumpModuleCache('forecast', bindings)
   return { deleted: true, eventId }
 }

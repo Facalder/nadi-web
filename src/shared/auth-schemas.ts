@@ -98,21 +98,44 @@ export function isValidIanaTimezone(value: string): boolean {
   }
 }
 
-export const createWorkspaceFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Nama toko minimal 2 karakter.')
-    .max(100, 'Nama toko maksimal 100 karakter.'),
+export const businessTypeFields = {
   businessType: z.enum(BUSINESS_TYPES),
-  timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone, {
-    message: 'Zona waktu tidak valid.'
+  businessTypeLabel: z.string().trim().max(40, 'Jenis usaha maksimal 40 karakter.')
+}
+
+export const BUSINESS_TYPE_LABEL_ISSUE = {
+  path: ['businessTypeLabel'],
+  message: 'Tulis jenis makanan atau minuman yang kamu jual.'
+}
+
+export function hasBusinessTypeLabel(value: {
+  businessType?: string
+  businessTypeLabel?: string | null
+}): boolean {
+  return value.businessType !== 'other_fnb' || (value.businessTypeLabel?.trim().length ?? 0) >= 2
+}
+
+export const createWorkspaceFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Nama toko minimal 2 karakter.')
+      .max(100, 'Nama toko maksimal 100 karakter.'),
+    ...businessTypeFields,
+    timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone, {
+      message: 'Zona waktu tidak valid.'
+    })
   })
-})
+  .refine(hasBusinessTypeLabel, BUSINESS_TYPE_LABEL_ISSUE)
 
 export const onboardingDraftSchema = z.object({
   workspaceName: z.string().max(100),
-  businessType: z.enum(BUSINESS_TYPES),
+  businessType: z.preprocess(
+    (value) => (value === 'retail' || value === 'fashion' ? 'culinary' : value),
+    z.enum(BUSINESS_TYPES)
+  ),
+  businessTypeLabel: z.string().max(40).optional(),
   timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone),
   dataSetup: z.enum(['starter_pack', 'manual_quick', 'import_csv', 'skip']),
   excludedStarterSkus: z.array(z.string().max(40)).max(50),
@@ -144,7 +167,7 @@ export const seedStarterRequestSchema = z
   .strict()
 
 export const quickProductSchema = z.object({
-  name: z.string().trim().min(2, 'Nama barang minimal 2 karakter.').max(120),
+  name: z.string().trim().min(2, 'Nama menu minimal 2 karakter.').max(120),
   price: z
     .string()
     .trim()
@@ -162,6 +185,12 @@ export const quickProductSchema = z.object({
 
 const BLOCKED_NEXT_PREFIXES = [
   '/api',
+  '/masuk',
+  '/daftar',
+  '/verifikasi-email',
+  '/lupa-kata-sandi',
+  '/atur-ulang-kata-sandi',
+  '/ganti-kata-sandi',
   '/login',
   '/register',
   '/verify-email',
@@ -169,6 +198,8 @@ const BLOCKED_NEXT_PREFIXES = [
   '/reset-password',
   '/change-password'
 ] as const
+
+const MAX_NEXT_PATH_LENGTH = 512
 
 function hasControlOrBackslash(raw: string): boolean {
   for (let i = 0; i < raw.length; i += 1) {
@@ -181,7 +212,13 @@ function hasControlOrBackslash(raw: string): boolean {
 }
 
 export function resolveSafeNextPath(raw: string | null | undefined, fallback: string): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || hasControlOrBackslash(raw)) {
+  if (
+    !raw ||
+    raw.length > MAX_NEXT_PATH_LENGTH ||
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    hasControlOrBackslash(raw)
+  ) {
     return fallback
   }
   try {

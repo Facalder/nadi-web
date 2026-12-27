@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, posShifts, posTransactions, workspaceAiPolicies } from '@/server/db/schema'
 import type { PosShiftStatus } from '@/shared/enums'
+import { buildOpenShiftGuard, shiftExpectedCashSql } from './pos-shift-cash'
 
 const SHIFT_FIELDS = {
   id: posShifts.id,
@@ -24,12 +25,16 @@ export async function listShiftsCursor(
   params: {
     workspaceId: string
     status?: PosShiftStatus
+    openedBy?: string
     cursorOpenedAt?: Date
     cursorId?: string
     limit: number
   }
 ) {
   const conditions = [eq(posShifts.workspaceId, params.workspaceId), isNull(posShifts.deletedAt)]
+  if (params.openedBy) {
+    conditions.push(eq(posShifts.openedBy, params.openedBy))
+  }
   if (params.status) {
     conditions.push(eq(posShifts.status, params.status))
   }
@@ -81,26 +86,6 @@ export async function findOpenShiftForActor(db: AppDatabase, workspaceId: string
   return rows[0] ?? null
 }
 
-export async function sumShiftCashSales(
-  db: AppDatabase,
-  workspaceId: string,
-  shiftId: string
-): Promise<number> {
-  const rows = await db
-    .select({ total: sql<number>`COALESCE(SUM(${posTransactions.totalIdr}), 0)` })
-    .from(posTransactions)
-    .where(
-      and(
-        eq(posTransactions.workspaceId, workspaceId),
-        eq(posTransactions.shiftId, shiftId),
-        eq(posTransactions.paymentMethod, 'cash'),
-        eq(posTransactions.status, 'completed'),
-        isNull(posTransactions.deletedAt)
-      )
-    )
-  return Number(rows[0]?.total ?? 0)
-}
-
 export async function openShiftBatch(
   db: AppDatabase,
   params: {
@@ -148,23 +133,23 @@ export async function closeShiftBatch(
     workspaceId: string
     actorId: string
     actorRole: string
-    expectedCashIdr: number
     actualCashIdr: number
-    varianceIdr: number
     notes: string | null
     requestId?: string
     now: Date
   }
 ): Promise<void> {
+  const expected = shiftExpectedCashSql(db, params.workspaceId, params.shiftId)
   await db.batch([
+    buildOpenShiftGuard(db, params.workspaceId, params.shiftId),
     db
       .update(posShifts)
       .set({
         status: 'closed',
         closedBy: params.actorId,
-        expectedCashIdr: params.expectedCashIdr,
+        expectedCashIdr: expected,
         actualCashIdr: params.actualCashIdr,
-        varianceIdr: params.varianceIdr,
+        varianceIdr: sql`${params.actualCashIdr} - ${expected}`,
         ...(params.notes !== null ? { notes: params.notes } : {}),
         closedAt: params.now,
         updatedAt: params.now
@@ -189,50 +174,27 @@ export async function closeShiftBatch(
       entityId: params.shiftId,
       actorId: params.actorId,
       actorRole: params.actorRole,
-      humanDiffJson: JSON.stringify({
-        expectedCashIdr: params.expectedCashIdr,
-        actualCashIdr: params.actualCashIdr,
-        varianceIdr: params.varianceIdr
-      }),
+      humanDiffJson: sql`(SELECT json_object('expectedCashIdr', expected_cash_idr, 'actualCashIdr', actual_cash_idr, 'varianceIdr', variance_idr) FROM pos_shifts WHERE id = ${params.shiftId})`,
       executionStatus: 'success',
       occurredAt: params.now
     })
   ])
 }
 
-export async function listKitchenTransactions(db: AppDatabase, workspaceId: string) {
-  return db
-    .select({
-      id: posTransactions.id,
-      workspaceId: posTransactions.workspaceId,
-      shiftId: posTransactions.shiftId,
-      receiptNo: posTransactions.receiptNo,
-      cashierId: posTransactions.cashierId,
-      customerId: posTransactions.customerId,
-      appliedPromoId: posTransactions.appliedPromoId,
-      orderType: posTransactions.orderType,
-      fulfillmentStatus: posTransactions.fulfillmentStatus,
-      paymentMethod: posTransactions.paymentMethod,
-      subtotalIdr: posTransactions.subtotalIdr,
-      discountIdr: posTransactions.discountIdr,
-      totalIdr: posTransactions.totalIdr,
-      amountPaidIdr: posTransactions.amountPaidIdr,
-      changeIdr: posTransactions.changeIdr,
-      status: posTransactions.status,
-      voidReason: posTransactions.voidReason,
-      voidedAt: posTransactions.voidedAt,
-      entrySource: posTransactions.entrySource,
-      notes: posTransactions.notes,
-      transactedAt: posTransactions.transactedAt
-    })
+export async function findNextQueueNumber(
+  db: AppDatabase,
+  workspaceId: string,
+  businessDate: string
+): Promise<number> {
+  const rows = await db
+    .select({ maxQueue: sql<number>`COALESCE(MAX(${posTransactions.queueNumber}), 0)` })
     .from(posTransactions)
     .where(
       and(
         eq(posTransactions.workspaceId, workspaceId),
-        inArray(posTransactions.fulfillmentStatus, ['queued', 'preparing', 'ready']),
+        eq(posTransactions.businessDate, businessDate),
         isNull(posTransactions.deletedAt)
       )
     )
-    .orderBy(asc(posTransactions.transactedAt), asc(posTransactions.id))
-    .limit(100)
+  return Number(rows[0]?.maxQueue ?? 0) + 1
 }

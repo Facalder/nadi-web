@@ -1,13 +1,7 @@
 import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { and, eq, inArray } from 'drizzle-orm'
-import { APP_CONSTANTS } from '@/shared/constants'
-import type {
-  AiAgentRunStatus,
-  AiAgentTriggerType,
-  AiProposalStatus,
-  AiReportPeriod
-} from '@/shared/enums'
+import { and, eq, ne } from 'drizzle-orm'
+import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
   aiActionProposals,
@@ -16,44 +10,18 @@ import {
   auditLogs,
   workspaceAiPolicies
 } from '@/server/db/schema'
+import { APP_CONSTANTS } from '@/shared/constants'
+import type {
+  AiAgentRunStatus,
+  AiAgentTriggerType,
+  AiProposalStatus,
+  AiReportPeriod,
+  ProposalDecisionReason
+} from '@/shared/enums'
 import type { GeneratedInsightDraft, GeneratedProposalDraft } from './hitl.types'
+import { buildScanRunStatement } from './hitl-scan-skip'
 
-export async function acknowledgeInsightBatch(
-  db: AppDatabase,
-  options: {
-    workspaceId: string
-    insightId: string
-    actorId: string
-    actorRole: string
-    requestId?: string
-    now: Date
-  }
-) {
-  await db.batch([
-    db
-      .update(aiInsights)
-      .set({
-        acknowledgedAt: options.now,
-        acknowledgedBy: options.actorId,
-        updatedAt: options.now
-      })
-      .where(
-        and(eq(aiInsights.workspaceId, options.workspaceId), eq(aiInsights.id, options.insightId))
-      ),
-    db.insert(auditLogs).values({
-      workspaceId: options.workspaceId,
-      requestId: options.requestId ?? null,
-      eventCategory: 'hitl',
-      action: 'ai_insight.acknowledged',
-      entityType: 'ai_insight',
-      entityId: options.insightId,
-      actorId: options.actorId,
-      actorRole: options.actorRole,
-      executionStatus: 'success',
-      occurredAt: options.now
-    })
-  ])
-}
+type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 
 export async function persistSkippedOrHaltedRunBatch(
   db: AppDatabase,
@@ -62,7 +30,7 @@ export async function persistSkippedOrHaltedRunBatch(
     workspaceId: string
     triggerType: AiAgentTriggerType
     triggeredBy: string | null
-    status: Extract<AiAgentRunStatus, 'skipped_no_changes' | 'halted_kill_switch' | 'failed'>
+    status: Extract<AiAgentRunStatus, 'skipped_no_changes' | 'halted_kill_switch'>
     errorCode?: string | null
     nextScheduledScanAt?: Date | null
     now: Date
@@ -87,6 +55,7 @@ export async function persistSkippedOrHaltedRunBatch(
       db
         .update(workspaceAiPolicies)
         .set({
+          lastProactiveScanAt: options.now,
           nextScheduledScanAt: options.nextScheduledScanAt,
           updatedAt: options.now
         })
@@ -94,7 +63,7 @@ export async function persistSkippedOrHaltedRunBatch(
     )
   }
 
-  await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+  await db.batch(statements as Batch)
 }
 
 export async function persistScanResultBatch(
@@ -111,30 +80,20 @@ export async function persistScanResultBatch(
     inputTokens: number
     outputTokens: number
     maskedContextDigest: string
+    errorCode: string | null
     insights: GeneratedInsightDraft[]
-    proposals: GeneratedProposalDraft[]
+    proposals: Array<GeneratedProposalDraft & { id: string }>
     nextScheduledScanAt: Date
+    updateExistingRun?: boolean
     now: Date
   }
 ) {
   const expiresAt = new Date(options.now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
   const validUntil = new Date(options.now.getTime() + 7 * 86_400_000)
+  const stamps = { createdAt: options.now, updatedAt: options.now }
 
   const statements: BatchItem<'sqlite'>[] = [
-    db.insert(aiAgentRuns).values({
-      id: options.runId,
-      workspaceId: options.workspaceId,
-      triggerType: options.triggerType,
-      triggeredBy: options.triggeredBy,
-      status: 'completed',
-      modelId: options.modelId,
-      inputTokens: options.inputTokens,
-      outputTokens: options.outputTokens,
-      maskedContextDigest: options.maskedContextDigest,
-      startedAt: options.now,
-      completedAt: options.now,
-      createdAt: options.now
-    }),
+    buildScanRunStatement(db, options),
     db
       .update(workspaceAiPolicies)
       .set({
@@ -157,52 +116,78 @@ export async function persistScanResultBatch(
     })
   ]
 
-  for (const insight of options.insights) {
+  for (const { id, metrics, productId, ...insight } of options.insights) {
     statements.push(
       db.insert(aiInsights).values({
+        ...(id ? { id } : {}),
+        ...insight,
+        ...stamps,
         workspaceId: options.workspaceId,
         runId: options.runId,
         reportPeriod: options.reportPeriod,
-        insightType: insight.insightType,
-        healthStatus: insight.healthStatus,
-        severity: insight.severity,
-        title: insight.title,
-        summaryText: insight.summaryText,
-        metricsJson: JSON.stringify(insight.metrics),
-        productId: insight.productId ?? null,
-        validUntil,
-        createdAt: options.now,
-        updatedAt: options.now
+        metricsJson: JSON.stringify(metrics),
+        productId: productId ?? null,
+        validUntil
       })
     )
   }
 
   for (const proposal of options.proposals) {
-    const status: AiProposalStatus = proposal.riskTier === 1 ? 'draft' : 'pending_approval'
     statements.push(
-      db.insert(aiActionProposals).values({
-        workspaceId: options.workspaceId,
-        runId: options.runId,
-        riskTier: proposal.riskTier,
-        actionType: proposal.actionType,
-        status,
-        dedupeKey: proposal.dedupeKey,
-        title: proposal.title,
-        rationaleSummary: proposal.rationaleSummary,
-        maskedEvidenceRefsJson: JSON.stringify(proposal.maskedEvidenceRefs),
-        estimatedImpactIdr: proposal.estimatedImpactIdr,
-        proposedPayloadJson: JSON.stringify(proposal.proposedPayload),
-        targetEntityType: proposal.targetEntityType ?? null,
-        targetEntityId: proposal.targetEntityId ?? null,
-        expectedTargetVersion: proposal.expectedTargetVersion ?? null,
-        expiresAt: status === 'pending_approval' ? expiresAt : null,
-        createdAt: options.now,
-        updatedAt: options.now
-      })
+      db
+        .insert(aiActionProposals)
+        .values({
+          ...stamps,
+          id: proposal.id,
+          workspaceId: options.workspaceId,
+          runId: options.runId,
+          riskTier: proposal.riskTier,
+          actionType: proposal.actionType,
+          status: 'pending_approval',
+          dedupeKey: proposal.dedupeKey,
+          title: proposal.title,
+          rationaleSummary: proposal.rationaleSummary,
+          maskedEvidenceRefsJson: JSON.stringify(proposal.maskedEvidenceRefs),
+          estimatedImpactIdr: proposal.estimatedImpactIdr,
+          proposedPayloadJson: JSON.stringify(proposal.proposedPayload),
+          targetEntityType: proposal.targetEntityType ?? null,
+          targetEntityId: proposal.targetEntityId ?? null,
+          expectedTargetVersion: proposal.expectedTargetVersion ?? null,
+          evidenceJson: proposal.evidence ? JSON.stringify(proposal.evidence) : null,
+          expiresAt
+        })
+        .onConflictDoNothing()
     )
   }
 
-  await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+  await db.batch(statements as Batch)
+}
+
+export async function findInsertedProposalIds(
+  db: AppDatabase,
+  workspaceId: string,
+  runId: string
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ id: aiActionProposals.id })
+    .from(aiActionProposals)
+    .where(and(eq(aiActionProposals.workspaceId, workspaceId), eq(aiActionProposals.runId, runId)))
+  return new Set(rows.map((row) => row.id))
+}
+
+export function buildProposalStatusGuard(db: AppDatabase, workspaceId: string, proposalId: string) {
+  return db.insert(aiActionProposals).select(
+    db
+      .select()
+      .from(aiActionProposals)
+      .where(
+        and(
+          eq(aiActionProposals.id, proposalId),
+          eq(aiActionProposals.workspaceId, workspaceId),
+          ne(aiActionProposals.status, 'pending_approval')
+        )
+      )
+  )
 }
 
 export async function updateProposalStatusBatch(
@@ -214,21 +199,22 @@ export async function updateProposalStatusBatch(
     action: string
     actorId: string
     actorRole: string
+    decisionReason?: ProposalDecisionReason | null
     decisionNote?: string | null
-    expiresAt?: Date | null
     requestId?: string
     now: Date
   }
 ) {
   await db.batch([
+    buildProposalStatusGuard(db, options.workspaceId, options.proposalId),
     db
       .update(aiActionProposals)
       .set({
         status: options.nextStatus,
         decidedBy: options.actorId,
         decidedAt: options.now,
+        decisionReason: options.decisionReason ?? null,
         decisionNote: options.decisionNote ?? null,
-        expiresAt: options.expiresAt !== undefined ? options.expiresAt : undefined,
         updatedAt: options.now
       })
       .where(
@@ -256,13 +242,25 @@ export async function expireProposalsBatch(db: AppDatabase, proposalIds: string[
   if (proposalIds.length === 0) {
     return
   }
-  await db.batch([
-    db
-      .update(aiActionProposals)
-      .set({
-        status: 'expired',
-        updatedAt: now
-      })
-      .where(inArray(aiActionProposals.id, proposalIds))
-  ])
+  await db
+    .update(aiActionProposals)
+    .set({ status: 'expired', updatedAt: now })
+    .where(
+      and(
+        inIds(aiActionProposals.id, proposalIds),
+        eq(aiActionProposals.status, 'pending_approval')
+      )
+    )
+}
+
+export async function rescheduleWorkspaceScan(
+  db: AppDatabase,
+  workspaceId: string,
+  nextScheduledScanAt: Date,
+  now: Date
+) {
+  await db
+    .update(workspaceAiPolicies)
+    .set({ lastProactiveScanAt: now, nextScheduledScanAt, updatedAt: now })
+    .where(eq(workspaceAiPolicies.workspaceId, workspaceId))
 }

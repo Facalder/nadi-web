@@ -51,7 +51,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  'group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center rounded-lg px-3.5 py-2 text-sm font-medium transition-[color,background-color,box-shadow] outline-none hover:bg-muted focus:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-muted/70 data-popup-open:hover:bg-muted data-open:bg-muted/70 data-open:hover:bg-muted data-open:focus:bg-muted'
+  'group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center rounded-lg px-3.5 py-2 text-sm font-medium transition-[color,background-color,box-shadow] outline-none hover:bg-muted hover:inset-shadow-btn-surface focus:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-muted/70 data-popup-open:inset-shadow-btn-surface data-popup-open:hover:bg-muted data-open:bg-muted/70 data-open:inset-shadow-btn-surface data-open:hover:bg-muted data-open:focus:bg-muted'
 )
 
 function NavigationMenuTrigger({
@@ -67,7 +67,7 @@ function NavigationMenuTrigger({
     >
       {children}{' '}
       <CaretDownIcon
-        className="relative top-px ml-1 size-3 transition-transform duration-260 ease-[var(--ease-fluid)] group-data-popup-open/navigation-menu-trigger:rotate-180 group-data-open/navigation-menu-trigger:rotate-180"
+        className="relative top-px ml-1 size-3 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-popup-open/navigation-menu-trigger:rotate-180 group-data-open/navigation-menu-trigger:rotate-180"
         aria-hidden="true"
       />
     </NavigationMenuPrimitive.Trigger>
@@ -79,7 +79,7 @@ function NavigationMenuContent({ className, ...props }: NavigationMenuPrimitive.
     <NavigationMenuPrimitive.Content
       data-slot="navigation-menu-content"
       className={cn(
-        'data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] isolate z-50 h-full w-auto p-2 transition-[opacity,transform,translate,scale] duration-300 ease-[var(--ease-fluid)] group-data-[viewport=false]/navigation-menu:rounded-xl group-data-[viewport=false]/navigation-menu:border group-data-[viewport=false]/navigation-menu:border-border group-data-[viewport=false]/navigation-menu:bg-popover group-data-[viewport=false]/navigation-menu:text-popover-foreground group-data-[viewport=false]/navigation-menu:shadow-[var(--shadow-float)] group-data-[viewport=false]/navigation-menu:duration-220 group-data-[viewport=false]/navigation-menu:data-ending-style:scale-[0.97] group-data-[viewport=false]/navigation-menu:data-starting-style:scale-[0.96] dark:group-data-[viewport=false]/navigation-menu:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-ending-style:opacity-0 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none',
+        'data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] isolate z-50 h-full w-auto p-2 transition-[opacity,transform,translate,scale] duration-220 ease-[var(--ease-fluid)] group-data-[viewport=false]/navigation-menu:rounded-xl group-data-[viewport=false]/navigation-menu:border group-data-[viewport=false]/navigation-menu:border-border group-data-[viewport=false]/navigation-menu:bg-popover/85 group-data-[viewport=false]/navigation-menu:text-popover-foreground group-data-[viewport=false]/navigation-menu:inset-shadow-ui-overlay group-data-[viewport=false]/navigation-menu:shadow-[var(--shadow-float)] group-data-[viewport=false]/navigation-menu:backdrop-blur-2xl group-data-[viewport=false]/navigation-menu:backdrop-saturate-150 group-data-[viewport=false]/navigation-menu:data-ending-style:scale-[0.96] group-data-[viewport=false]/navigation-menu:data-ending-style:duration-150 group-data-[viewport=false]/navigation-menu:data-starting-style:scale-[0.96] dark:group-data-[viewport=false]/navigation-menu:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 **:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none',
         className
       )}
       {...props}
@@ -108,7 +108,10 @@ function NavigationMenuPositioner({
         )}
         {...props}
       >
-        <NavigationMenuPrimitive.Popup className="xs:w-(--popup-width) relative h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-xl border border-border bg-popover bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,transform,width,height,scale,translate] duration-300 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-160 data-starting-style:scale-[0.95] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]">
+        <NavigationMenuPrimitive.Popup
+          data-slot="navigation-menu-popup"
+          className="xs:w-(--popup-width) relative isolate h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-float)] transition-[opacity,transform,width,height,scale,translate] duration-220 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150"
+        >
           <NavigationMenuPrimitive.Viewport className="relative size-full overflow-hidden" />
         </NavigationMenuPrimitive.Popup>
       </NavigationMenuPrimitive.Positioner>
@@ -121,7 +124,7 @@ function NavigationMenuLink({ className, ...props }: NavigationMenuPrimitive.Lin
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "flex items-center gap-1.5 rounded-lg p-2.5 text-sm transition-[color,background-color,box-shadow] outline-none hover:bg-muted focus:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 in-data-[slot=navigation-menu-content]:rounded-md data-[active=true]:bg-muted/60 data-[active=true]:hover:bg-muted data-[active=true]:focus:bg-muted [&_svg:not([class*='size-'])]:size-4",
+        "flex items-center gap-1.5 rounded-lg p-2.5 text-sm transition-[color,background-color,box-shadow] outline-none hover:bg-muted hover:inset-shadow-btn-surface focus:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 in-data-[slot=navigation-menu-content]:rounded-md data-[active=true]:bg-muted/60 data-[active=true]:inset-shadow-btn-surface data-[active=true]:hover:bg-muted data-[active=true]:focus:bg-muted [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

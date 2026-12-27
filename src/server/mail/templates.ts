@@ -7,6 +7,38 @@ import { OTP_EMAIL_COPY, OtpCodeEmail, type OtpEmailPurpose } from './templates/
 import { PasswordChangedEmail, type PasswordChangedEmailProps } from './templates/password-changed'
 import { ResetPasswordEmail } from './templates/reset-password'
 import { VerifyEmail } from './templates/verify-email'
+import {
+  WorkspaceDeletedEmail,
+  type WorkspaceDeletedEmailProps
+} from './templates/workspace-deleted'
+import {
+  WorkspaceDeletionCodeEmail,
+  type WorkspaceDeletionCodeEmailProps
+} from './templates/workspace-deletion-code'
+
+export async function buildWorkspaceDeletionCodeEmail(
+  params: { to: string } & Omit<WorkspaceDeletionCodeEmailProps, 'logoUrl'>
+): Promise<EmailMessage> {
+  const { to, appUrl, ...rest } = params
+  const brand = resolveEmailBrandUrls(appUrl)
+  return renderEmailMessage({
+    to,
+    subject: `Kode hapus toko ${rest.workspaceName}`,
+    element: createElement(WorkspaceDeletionCodeEmail, { ...rest, ...brand })
+  })
+}
+
+export async function buildWorkspaceDeletedEmail(
+  params: { to: string } & Omit<WorkspaceDeletedEmailProps, 'logoUrl'>
+): Promise<EmailMessage> {
+  const { to, appUrl, ...rest } = params
+  const brand = resolveEmailBrandUrls(appUrl)
+  return renderEmailMessage({
+    to,
+    subject: `Toko ${rest.workspaceName} dihapus, bisa dipulihkan 30 hari`,
+    element: createElement(WorkspaceDeletedEmail, { ...rest, ...brand })
+  })
+}
 
 export type { OtpEmailPurpose }
 export {

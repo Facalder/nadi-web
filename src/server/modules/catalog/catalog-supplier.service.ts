@@ -2,7 +2,7 @@ import 'server-only'
 import { NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
+  buildLikePattern,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -37,6 +37,8 @@ export async function listWorkspaceSuppliers(
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
   const rows = await listSuppliersCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit
@@ -63,12 +65,12 @@ export async function createWorkspaceSupplier(
     email: input.email?.trim().toLowerCase() || null,
     leadTimeDays: input.leadTimeDays ?? 2,
     notes: input.notes?.trim() || null,
+    address: input.address?.trim() || null,
     actorId: actor.userId,
     actorRole: workspace.roleSlug,
     requestId,
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const created = await findSupplierById(db, workspace.workspaceId, supplierId)
   if (!created) {
     throw new NotFoundError('Pemasok tidak ditemukan')
@@ -98,11 +100,11 @@ export async function updateWorkspaceSupplier(
       ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
       ...(input.email !== undefined ? { email: input.email?.trim().toLowerCase() || null } : {}),
       ...(input.leadTimeDays !== undefined ? { leadTimeDays: input.leadTimeDays } : {}),
-      ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {})
+      ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
+      ...(input.address !== undefined ? { address: input.address?.trim() || null } : {})
     },
     now: new Date()
   })
-  await bumpModuleCache('catalog', bindings)
   const updated = await findSupplierById(db, workspace.workspaceId, supplierId)
   if (!updated) {
     throw new NotFoundError('Pemasok tidak ditemukan')
@@ -134,6 +136,5 @@ export async function deleteWorkspaceSupplier(
     requestId,
     now
   })
-  await bumpModuleCache('catalog', bindings)
   return { deleted: true, supplierId }
 }

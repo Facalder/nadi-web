@@ -51,7 +51,7 @@ async function runVerifySubmit(params: {
     const result = await params.verify({ email: params.email, otp: params.otp })
     safeStorage.remove(PENDING_VERIFY_EMAIL_KEY, 'session')
     safeStorage.remove(`${OTP_COOLDOWN_PREFIX}${params.email}`, 'session')
-    params.router.replace(result.token ? ROUTES.ONBOARDING : `${ROUTES.LOGIN}?verified=1`)
+    params.router.replace(result.token ? ROUTES.ONBOARDING : `${ROUTES.LOGIN}?terverifikasi=1`)
     if (result.token) params.router.refresh()
   } catch (error) {
     params.setNotice(
@@ -247,7 +247,7 @@ export function VerifyEmailForm({
             />
           )}
         </flow.form.Field>
-        <Button type="submit" size="lg" className="w-full" disabled={flow.verifying}>
+        <Button type="submit" className="w-full" disabled={flow.verifying}>
           {flow.verifying ? 'Memverifikasi kode…' : 'Verifikasi & lanjut'}
         </Button>
       </form>

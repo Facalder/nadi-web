@@ -98,7 +98,7 @@ async function setupPosFixture(app: ReturnType<typeof createApiApp>, bindings: T
       itemType: 'raw_material',
       unit: 'ml',
       sellPriceIdr: 0,
-      stockQty: 100,
+      stockQty: 1000,
       minStockThreshold: 50
     },
     ownerCookie
@@ -124,7 +124,7 @@ async function setupPosFixture(app: ReturnType<typeof createApiApp>, bindings: T
   return { ownerCookie, workspaceId, rawId, menuId }
 }
 
-describe('Modul pos (checkout idempoten, resep non-blocking, dapur)', () => {
+describe('Modul pos (checkout idempoten, resep, dapur)', () => {
   const bindings = getTestBindings()
 
   beforeAll(async () => {
@@ -134,7 +134,7 @@ describe('Modul pos (checkout idempoten, resep non-blocking, dapur)', () => {
     await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS)
   })
 
-  it('memotong bahan baku non-blocking tanpa naikkan catalogVersion dan mendukung idempotency', async () => {
+  it('memotong bahan baku tanpa naikkan catalogVersion dan mendukung idempotency', async () => {
     const app = createApiApp()
     const { ownerCookie, rawId, menuId } = await setupPosFixture(app, bindings)
 
@@ -176,7 +176,7 @@ describe('Modul pos (checkout idempoten, resep non-blocking, dapur)', () => {
       .select({ stockQty: products.stockQty, catalogVersion: products.catalogVersion })
       .from(products)
       .where(eq(products.id, rawId))
-    expect(rawAfter[0]?.stockQty).toBe(-200)
+    expect(rawAfter[0]?.stockQty).toBe(700)
     expect(rawAfter[0]?.catalogVersion).toBe(1)
 
     const kitchenRes = await jsonReq(app, bindings, 'GET', '/pos/kitchen', undefined, ownerCookie)
@@ -262,7 +262,7 @@ describe('Modul pos (tutup shift, void transaksi, cashflow)', () => {
       bindings,
       'POST',
       `/pos/transactions/${txId}/void`,
-      { reason: 'Salah input pesanan' },
+      { reason: 'Salah input pesanan', refundOutsideDrawer: true },
       ownerCookie
     )
     expect(voidRes.status).toBe(200)
@@ -272,7 +272,7 @@ describe('Modul pos (tutup shift, void transaksi, cashflow)', () => {
       .select({ stockQty: products.stockQty })
       .from(products)
       .where(eq(products.id, rawId))
-    expect(rawRestored[0]?.stockQty).toBe(100)
+    expect(rawRestored[0]?.stockQty).toBe(1000)
     const rollups = await db
       .select({ unitsSold: dailySalesRollups.unitsSold })
       .from(dailySalesRollups)

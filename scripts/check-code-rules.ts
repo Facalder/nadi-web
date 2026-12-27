@@ -13,6 +13,8 @@ import {
   type RuleViolation
 } from './complexity-rules'
 import { checkFrontendA11yRules } from './frontend-a11y-rules'
+import { checkShadcnUsage } from './frontend-component-rules'
+import { checkUserLanguage } from './frontend-copy-rules'
 import { checkFrontendRules } from './frontend-pattern-rules'
 
 const SCAN_DIRS = ['src', 'tests', 'scripts']
@@ -75,7 +77,9 @@ function analyzeFile(rootDir: string, relFile: string): RuleViolation[] {
     ...checkFunctionLength(relFile, sourceFile),
     ...checkBackendRules(facts),
     ...checkFrontendRules(facts),
-    ...checkFrontendA11yRules(relFile, sourceFile)
+    ...checkFrontendA11yRules(relFile, sourceFile),
+    ...checkShadcnUsage(relFile, sourceFile),
+    ...checkUserLanguage(relFile, sourceFile)
   ]
 }
 

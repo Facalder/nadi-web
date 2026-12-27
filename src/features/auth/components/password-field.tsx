@@ -67,7 +67,7 @@ export function PasswordField({
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {labelTrailing}
       </div>
-      <InputGroup size="lg">
+      <InputGroup>
         <InputGroupInput
           ref={inputRef}
           id={id}

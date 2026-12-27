@@ -1,9 +1,7 @@
-import {
-  formatRupiah,
-  PRODUCTS_CSV_TEMPLATE
-} from '@/features/onboarding/components/onboarding-preview'
+import { PRODUCTS_CSV_TEMPLATE } from '@/features/onboarding/components/onboarding-preview'
 import type { ImportFilePreview, ImportPreviewRow } from '@/features/onboarding/types'
 import { APP_CONSTANTS } from '@/shared/constants'
+import { formatIdr } from '@/shared/format'
 
 function parseCsvLine(line: string): string[] {
   const cells: string[] = []
@@ -41,7 +39,7 @@ function parseCsvPreview(text: string): { rowCount: number; sampleRows: ImportPr
     const rawPrice = priceIdx >= 0 ? Number(cols[priceIdx]) : Number.NaN
     return {
       name: (nameIdx >= 0 ? cols[nameIdx] : (cols[1] ?? cols[0])) || 'Tanpa nama',
-      price: Number.isFinite(rawPrice) ? formatRupiah(rawPrice) : '-',
+      price: Number.isFinite(rawPrice) ? formatIdr(rawPrice) : '-',
       stock: stockIdx >= 0 ? cols[stockIdx] || '0' : '-'
     }
   })
@@ -76,7 +74,7 @@ export async function readImportFile(
   }
   const parsed = parseCsvPreview(await file.text())
   if (parsed.rowCount === 0) {
-    return { error: 'Tidak ditemukan baris barang. Pastikan isi berada di bawah baris judul.' }
+    return { error: 'Tidak ditemukan baris menu. Pastikan isi berada di bawah baris judul.' }
   }
   return {
     preview: { fileName: file.name, sizeBytes: file.size, kind: 'csv', ...parsed }
@@ -88,7 +86,7 @@ export function downloadImportTemplate() {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = 'contoh-daftar-barang-nadi.csv'
+  anchor.download = 'contoh-daftar-menu-nadi.csv'
   anchor.click()
   URL.revokeObjectURL(url)
 }

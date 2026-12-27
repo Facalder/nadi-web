@@ -21,6 +21,7 @@ export const stockMovements = sqliteTable(
     qtyAfter: integer('qty_after').notNull(),
     referenceType: text('reference_type'),
     referenceId: text('reference_id'),
+    note: text('note'),
     actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(nowMsDefault)
   },

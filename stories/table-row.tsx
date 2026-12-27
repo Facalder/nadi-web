@@ -57,7 +57,7 @@ export function MemberTableRow({
   onFeedback: (message: string) => void
 }) {
   return (
-    <TableRow>
+    <TableRow onRowClick={onEdit}>
       <TableCell>
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">

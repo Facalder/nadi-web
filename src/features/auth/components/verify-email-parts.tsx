@@ -1,5 +1,6 @@
 'use client'
 
+import { Item } from '@/components/ui/item'
 import Link from 'next/link'
 import { useEffect, type RefObject } from 'react'
 import { useForm } from '@tanstack/react-form'
@@ -29,14 +30,15 @@ export function VerifyHeader({
           <>
             Masukkan 6 angka yang dikirim ke{' '}
             <span className="font-semibold text-foreground">{email}</span>.{' '}
-            <button
+            <Button
+              variant="link"
               ref={editButtonRef}
               type="button"
               onClick={onEditEmail}
-              className="inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+              className="h-auto px-0.5 text-foreground"
             >
               Ganti email
-            </button>
+            </Button>
           </>
         ) : (
           'Masukkan email kamu lalu ketik kode verifikasi 6 angka.'
@@ -63,7 +65,7 @@ export function EmailChangeDrawer({
 }) {
   const form = useForm({
     defaultValues: { email: value },
-    validators: { onBlur: emailOnlyFormSchema, onSubmit: emailOnlyFormSchema },
+    validators: { onChange: emailOnlyFormSchema, onSubmit: emailOnlyFormSchema },
     onSubmitInvalid: () => {
       inputRef.current?.focus()
     },
@@ -83,18 +85,23 @@ export function EmailChangeDrawer({
       data-open={open ? 'true' : 'false'}
       aria-hidden={!open}
       inert={!open}
-      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-280 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
+      className="group grid transition-[grid-template-rows,opacity,margin-top] duration-300 ease-[var(--ease-fluid)] data-[open=false]:mt-0 data-[open=false]:grid-rows-[0fr] data-[open=false]:opacity-0 data-[open=true]:mt-5 data-[open=true]:grid-rows-[1fr] data-[open=true]:opacity-100"
     >
       <div className="min-h-0 overflow-hidden">
-        <form
-          method="POST"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void form.handleSubmit()
-          }}
-          className="motion-safe-shift flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-transform duration-280 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
+        <Item
+          variant="outline"
+          render={
+            <form
+              method="POST"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                void form.handleSubmit()
+              }}
+            />
+          }
+          className="motion-safe-shift flex-col items-stretch gap-3 p-4 transition-transform duration-300 ease-[var(--ease-fluid)] group-data-[open=false]:-translate-y-1.5 group-data-[open=true]:translate-y-0"
         >
           <form.Field name="email">
             {(field) => {
@@ -110,7 +117,6 @@ export function EmailChangeDrawer({
                     id="verify-email-input"
                     name="email"
                     type="email"
-                    size="lg"
                     autoComplete="username"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -143,14 +149,14 @@ export function EmailChangeDrawer({
             }}
           </form.Field>
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
+            <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
               Batal
             </Button>
-            <Button type="submit" size="sm" disabled={saving}>
+            <Button type="submit" disabled={saving}>
               {saving ? 'Mengirim…' : 'Kirim kode'}
             </Button>
           </div>
-        </form>
+        </Item>
       </div>
     </div>
   )
@@ -173,7 +179,7 @@ export function OtpCodeField({
     <Field data-invalid={error ? 'true' : undefined}>
       <div className="flex items-center justify-between gap-2">
         <FieldLabel htmlFor="verify-otp">Kode 6 angka</FieldLabel>
-        <Button type="button" variant="ghost" size="xs" onClick={onPasteClick}>
+        <Button type="button" variant="ghost" onClick={onPasteClick}>
           Tempel kode
         </Button>
       </div>
@@ -185,6 +191,7 @@ export function OtpCodeField({
         pattern={REGEXP_ONLY_DIGITS}
         inputMode="numeric"
         autoComplete="one-time-code"
+        fullWidth
         containerClassName="justify-center"
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? 'verify-otp-error' : undefined}
@@ -193,21 +200,13 @@ export function OtpCodeField({
       >
         <InputOTPGroup>
           {[0, 1, 2].map((index) => (
-            <InputOTPSlot
-              key={index}
-              index={index}
-              className="size-10 text-base font-semibold sm:size-12 sm:text-lg"
-            />
+            <InputOTPSlot key={index} index={index} />
           ))}
         </InputOTPGroup>
         <InputOTPSeparator />
         <InputOTPGroup>
           {[3, 4, 5].map((index) => (
-            <InputOTPSlot
-              key={index}
-              index={index}
-              className="size-10 text-base font-semibold sm:size-12 sm:text-lg"
-            />
+            <InputOTPSlot key={index} index={index} />
           ))}
         </InputOTPGroup>
       </InputOTP>
@@ -232,13 +231,7 @@ export function VerifyFooter({
   return (
     <div className="flex flex-col items-center gap-2 text-center text-[13px] text-muted-foreground">
       <p>Belum masuk? Cek juga folder Spam atau Promosi.</p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={cooldown > 0 || resending}
-        onClick={onResend}
-      >
+      <Button type="button" variant="ghost" disabled={cooldown > 0 || resending} onClick={onResend}>
         {resending
           ? 'Mengirim ulang…'
           : cooldown > 0

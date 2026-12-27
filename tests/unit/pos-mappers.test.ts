@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildCheckoutPlan, computePromoDiscount } from '@/server/modules/pos/pos-mappers'
+import { buildCheckoutPlan, computePromoDiscount } from '@/server/modules/pos/pos-checkout-plan'
 
 describe('POS checkout calculation & promo discount', () => {
-  it('menghitung diskon persentase dan pemotongan stok bahan baku non-blocking', () => {
+  it('menghitung diskon persentase dan pemotongan stok bahan baku', () => {
     const now = new Date('2026-12-22T12:00:00.000Z')
     const discount = computePromoDiscount({
       subtotalIdr: 50000,
@@ -27,12 +27,15 @@ describe('POS checkout calculation & promo discount', () => {
           {
             id: 'p1',
             name: 'Es Kopi Susu',
+            itemType: 'finished_good',
             requiresKitchen: true,
             sellPriceIdr: 25000,
             costPriceIdr: 9000,
+            unit: 'pcs',
             stockQty: 10,
             minStockThreshold: 5,
-            isActive: true
+            isActive: true,
+            archivedAt: null
           }
         ],
         ingredients: [
@@ -40,15 +43,22 @@ describe('POS checkout calculation & promo discount', () => {
             productId: 'p1',
             ingredientId: 'ing1',
             qtyRequired: 150,
-            ingredientStockQty: 200,
+            ingredientName: 'Susu',
+            ingredientUnit: 'ml',
+            ingredientStockQty: 400,
             ingredientMinStock: 100
           }
         ],
         promo: null,
         promoItems: [],
-        customerExists: false
+        customerExists: false,
+        customerName: null,
+        optionGroups: [],
+        taxRateBps: 0,
+        serviceRateBps: 0
       },
-      cartQtyMap: new Map([['p1', 2]]),
+      lines: [{ productId: 'p1', qty: 2 }],
+      orderType: 'dine_in',
       amountPaidIdr: 60000,
       now
     })
@@ -58,7 +68,7 @@ describe('POS checkout calculation & promo discount', () => {
     expect(plan.stockDeductions[0]).toEqual({
       productId: 'ing1',
       qtyDelta: -300,
-      qtyAfter: -100,
+      qtyAfter: 100,
       movementType: 'pos_recipe_sale',
       isLow: true
     })

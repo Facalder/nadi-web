@@ -56,7 +56,7 @@ export function LowStockAlertEmail({
       </EmailParagraph>
       {outOfStockCount > 0 ? (
         <EmailCallout tone="destructive" title={`${outOfStockCount} produk sudah habis`}>
-          Segera buat pesanan pembelian (PO) atau perbarui stok masuk agar transaksi kasir tidak
+          Segera buat catatan Belanja Stok atau tambah stok masuk agar transaksi kasir tidak
           terganggu.
         </EmailCallout>
       ) : (

@@ -1,5 +1,6 @@
 import type { DataSetupMode } from '@/features/onboarding/types'
-import type { BusinessType, ProductUnit } from '@/shared/enums'
+import type { ProductUnit } from '@/shared/enums'
+import { formatIdr } from '@/shared/format'
 import {
   PRODUCTS_CSV_TEMPLATE,
   STARTER_PRODUCT_TEMPLATES,
@@ -7,14 +8,6 @@ import {
 } from '@/shared/starter-templates'
 
 export { PRODUCTS_CSV_TEMPLATE, STARTER_PRODUCT_TEMPLATES }
-
-export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
-  coffee_shop: 'Kedai kopi',
-  fashion: 'Busana & ritel pakaian',
-  catering: 'Katering',
-  retail: 'Toko ritel',
-  culinary: 'Kuliner & restoran'
-}
 
 export const TIMEZONE_OPTIONS = [
   { value: 'Asia/Jakarta', short: 'WIB', city: 'Jakarta' },
@@ -26,8 +19,8 @@ export const QUICK_UNIT_OPTIONS: readonly ProductUnit[] = ['pcs', 'porsi', 'kg',
 
 export const DATA_SETUP_LABELS: Record<DataSetupMode, string> = {
   starter_pack: 'Pakai contoh menu siap jual (Direkomendasikan)',
-  manual_quick: 'Tambah 1 sampai 5 barang sendiri',
-  import_csv: 'Masukkan daftar barang dari Excel',
+  manual_quick: 'Tambah 1 sampai 5 menu sendiri',
+  import_csv: 'Masukkan daftar menu dari Excel',
   skip: 'Lewati dulu, isi nanti dari dashboard'
 }
 
@@ -38,7 +31,7 @@ export function formatStarterMeta(item: StarterProductTemplate): string {
 
 export function formatStarterValue(item: StarterProductTemplate): string {
   if (item.sellPriceIdr > 0) {
-    return formatRupiah(item.sellPriceIdr)
+    return formatIdr(item.sellPriceIdr)
   }
   return `Stok ${item.stockQty}`
 }
@@ -46,10 +39,6 @@ export function formatStarterValue(item: StarterProductTemplate): string {
 export function formatTimezoneLabel(value: string): string {
   const found = TIMEZONE_OPTIONS.find((item) => item.value === value) ?? TIMEZONE_OPTIONS[0]
   return `${found.short} (${found.city})`
-}
-
-export function formatRupiah(amount: number): string {
-  return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`
 }
 
 export function formatFileSize(bytes: number): string {

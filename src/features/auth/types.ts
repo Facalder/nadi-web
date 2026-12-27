@@ -21,6 +21,7 @@ export type WorkspaceAccessContextDto = {
   workspaceId: string
   workspaceName: string
   workspaceSlug: string
+  workspaceLogoUrl: string | null
   workspaceStatus: WorkspaceStatus
   memberId: string
   roleId: string
@@ -36,7 +37,9 @@ export type WorkspaceSummaryDto = {
   workspaceId: string
   name: string
   slug: string
+  logoUrl: string | null
   businessType: string
+  businessTypeLabel: string | null
   status: WorkspaceStatus
   roleId: string
   roleSlug: string

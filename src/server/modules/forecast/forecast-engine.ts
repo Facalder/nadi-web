@@ -1,5 +1,6 @@
 import 'server-only'
 import { formatBusinessDate } from '@/server/api/module-helpers'
+import { addDaysToDateKey, combineImpactBps, eventsOnDate } from '@/shared/calendar-dates'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
 
 export type ForecastProductInput = {
@@ -17,6 +18,7 @@ export type ForecastRollupInput = {
 }
 
 export type ForecastCalendarInput = {
+  workspaceId?: string | null
   eventDate: string
   title: string
   eventCategory: string
@@ -38,59 +40,68 @@ export type ComputedForecastRow = {
   method: ForecastMethod
 }
 
-export const INDONESIAN_STARTER_CALENDAR: ReadonlyArray<{
-  monthDay: string
-  title: string
-  eventCategory: 'payday' | 'national_holiday'
-  impactWeightBps: number
-  isRecurringMonthly: boolean
-}> = [
-  {
-    monthDay: '01',
-    title: 'Tanggal Gajian Awal Bulan',
-    eventCategory: 'payday',
-    impactWeightBps: 12500,
-    isRecurringMonthly: true
-  },
-  {
-    monthDay: '25',
-    title: 'Tanggal Gajian Akhir Bulan',
-    eventCategory: 'payday',
-    impactWeightBps: 12500,
-    isRecurringMonthly: true
-  },
-  {
-    monthDay: '01-01',
-    title: 'Tahun Baru Masehi',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13000,
-    isRecurringMonthly: false
-  },
-  {
-    monthDay: '08-17',
-    title: 'Hari Kemerdekaan RI',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13500,
-    isRecurringMonthly: false
-  },
-  {
-    monthDay: '12-25',
-    title: 'Hari Raya Natal',
-    eventCategory: 'national_holiday',
-    impactWeightBps: 13000,
-    isRecurringMonthly: false
-  }
-]
+const DEFAULT_DOW_INDEX: readonly number[] = [1.15, 1, 1, 1, 1, 1, 1.15]
+const DOW_PRIOR_STRENGTH = 3
 
-export function addDaysToBusinessDate(baseDateStr: string, daysToAdd: number): string {
-  const base = new Date(`${baseDateStr}T12:00:00Z`)
-  const shifted = new Date(base.getTime() + daysToAdd * 24 * 60 * 60 * 1000)
-  return shifted.toISOString().slice(0, 10)
+export function learnDayOfWeekIndices(rollups: readonly ForecastRollupInput[]): number[] {
+  const dailyTotals = new Map<string, number>()
+  for (const row of rollups) {
+    dailyTotals.set(row.businessDate, (dailyTotals.get(row.businessDate) ?? 0) + row.unitsSold)
+  }
+  const allValues = [...dailyTotals.values()]
+  if (allValues.length < 7) return [...DEFAULT_DOW_INDEX]
+  const overallMean = allValues.reduce((sum, val) => sum + val, 0) / allValues.length
+  if (overallMean <= 0) return [...DEFAULT_DOW_INDEX]
+
+  const sumByDay = [0, 0, 0, 0, 0, 0, 0]
+  const countByDay = [0, 0, 0, 0, 0, 0, 0]
+  for (const [dateKey, total] of dailyTotals) {
+    const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay()
+    sumByDay[day] += total
+    countByDay[day] += 1
+  }
+
+  return sumByDay.map((sum, day) => {
+    const n = countByDay[day]
+    const prior = DEFAULT_DOW_INDEX[day]
+    if (n === 0) return prior
+    const observedRatio = sum / n / overallMean
+    const shrunk = (n * observedRatio + DOW_PRIOR_STRENGTH * prior) / (n + DOW_PRIOR_STRENGTH)
+    return Math.round(Math.max(0.6, Math.min(1.8, shrunk)) * 100) / 100
+  })
 }
 
-function isWeekendDate(dateStr: string): boolean {
-  const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay()
-  return day === 0 || day === 6
+export function dayMultiplier(
+  dateKey: string,
+  events: ReadonlyArray<{ impactWeightBps: number }>,
+  dowIndices?: readonly number[]
+): number {
+  const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay()
+  const dayFactor = dowIndices?.[day] ?? DEFAULT_DOW_INDEX[day]
+  return dayFactor * (combineImpactBps(events) / 10000)
+}
+
+function groupDailySales(
+  rollups: readonly ForecastRollupInput[]
+): Map<string, ForecastRollupInput[]> {
+  const activeDays = [...new Set(rollups.map((row) => row.businessDate))].sort((a, b) =>
+    a.localeCompare(b)
+  )
+  const sales = new Map<string, Map<string, number>>()
+  for (const row of rollups) {
+    const days = sales.get(row.productId) ?? new Map<string, number>()
+    days.set(row.businessDate, (days.get(row.businessDate) ?? 0) + row.unitsSold)
+    sales.set(row.productId, days)
+  }
+  return new Map(
+    [...sales].map(([productId, days]) => {
+      const firstSale = [...days.keys()].sort((a, b) => a.localeCompare(b))[0]
+      const series = activeDays
+        .filter((day) => day >= firstSale)
+        .map((day) => ({ businessDate: day, productId, unitsSold: days.get(day) ?? 0 }))
+      return [productId, series]
+    })
+  )
 }
 
 function computeProductBaseline(
@@ -130,13 +141,9 @@ export function computeDeterministicForecasts(params: {
   now: Date
 }): ComputedForecastRow[] {
   const todayStr = formatBusinessDate(params.now, params.timezone)
-  const recentCutoffDate = addDaysToBusinessDate(todayStr, -7)
-  const rollupsByProduct = new Map<string, ForecastRollupInput[]>()
-  for (const r of params.rollups) {
-    const list = rollupsByProduct.get(r.productId) ?? []
-    list.push(r)
-    rollupsByProduct.set(r.productId, list)
-  }
+  const recentCutoffDate = addDaysToDateKey(todayStr, -7)
+  const rollupsByProduct = groupDailySales(params.rollups)
+  const dowIndices = learnDayOfWeekIndices(params.rollups)
 
   const method: ForecastMethod =
     params.calendarEvents.length > 0 ? 'weighted_calendar_ts' : 'seasonal_baseline'
@@ -150,22 +157,9 @@ export function computeDeterministicForecasts(params: {
     let cumulativeUnits = 0
 
     for (let offset = 1; offset <= params.horizonDays; offset += 1) {
-      const targetDate = addDaysToBusinessDate(todayStr, offset)
-      const targetDayOfMonth = targetDate.slice(8, 10)
-      const matchedEvents = params.calendarEvents.filter(
-        (ev) =>
-          ev.eventDate === targetDate ||
-          (ev.isRecurringMonthly && ev.eventDate.slice(8, 10) === targetDayOfMonth)
-      )
-
-      let multiplier = 1
-      for (const ev of matchedEvents) {
-        multiplier *= ev.impactWeightBps / 10000
-      }
-      if (isWeekendDate(targetDate) && matchedEvents.length === 0) {
-        multiplier *= 1.15
-      }
-      multiplier = Math.max(0.5, Math.min(3, multiplier))
+      const targetDate = addDaysToDateKey(todayStr, offset)
+      const matchedEvents = eventsOnDate(params.calendarEvents, targetDate)
+      const multiplier = dayMultiplier(targetDate, matchedEvents, dowIndices)
 
       const predicted = Math.max(0, Math.round(avg * multiplier))
       const spread = Math.max(1, Math.round(stdDev * multiplier))

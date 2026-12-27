@@ -50,7 +50,7 @@ function LoginFieldsForm({
 }) {
   const form = useForm({
     defaultValues: { email: initialEmail ?? '', password: '' },
-    validators: { onBlur: loginFormSchema, onSubmit: loginFormSchema },
+    validators: { onChange: loginFormSchema, onSubmit: loginFormSchema },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         { id: 'login-email', errors: formApi.getFieldMeta('email')?.errors ?? [] },
@@ -86,7 +86,6 @@ function LoginFieldsForm({
                 id="login-email"
                 name="email"
                 type="email"
-                size="lg"
                 autoComplete="username"
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -139,7 +138,7 @@ function LoginFieldsForm({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+      <Button type="submit" className="mt-1 w-full" disabled={isPending}>
         {isPending ? 'Memeriksa akun…' : 'Masuk'}
       </Button>
     </form>
@@ -196,11 +195,10 @@ export function LoginForm({
       setNotice({
         variant: 'warning',
         title: 'Email belum diaktifkan',
-        message: 'Masukkan kode 6 angka dari email kamu sebelum masuk ke dashboard.',
+        message: 'Masukkan kode 6 angka dari email kamu sebelum masuk ke toko.',
         action: (
           <Button
             type="button"
-            size="sm"
             disabled={sendOtpMutation.isPending}
             onClick={() => void handleVerifyRedirect(values.email)}
           >

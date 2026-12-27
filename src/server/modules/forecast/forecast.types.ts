@@ -1,5 +1,10 @@
 import 'server-only'
-import type { CalendarEventCategory, ForecastHorizonType, ForecastMethod } from '@/shared/enums'
+import type {
+  CalendarEventCategory,
+  ForecastHorizonType,
+  ForecastMethod,
+  ProductUnit
+} from '@/shared/enums'
 
 export type CalendarEventDto = {
   id: string
@@ -70,13 +75,47 @@ export type ListForecastsQuery = {
   minStockoutRisk?: number
 }
 
-export type DailyRollupSummaryDto = {
-  businessDate: string
+export type PurchasePlanItemDto = {
   productId: string
-  productName: string
-  unitsSold: number
-  grossRevenueIdr: number
-  netRevenueIdr: number
-  cogsIdr: number
-  txCount: number
+  name: string
+  unit: ProductUnit
+  stockQty: number
+  runOutDate: string | null
+  orderByDate: string
+  suggestedQty: number
+  openOrderQty: number
+  leadTimeDays: number
+  supplierId: string | null
+  supplierName: string | null
+  unitCostIdr: number | null
+  dailyDemand: number
+  salesDays: number
+}
+
+export type BusyDayDto = { date: string; titles: string[]; upliftPercent: number }
+
+export type MenuOutlookDto = {
+  productId: string
+  name: string
+  tomorrowUnits: number
+  weekUnits: number
+}
+
+export type ForecastBacktestDto = {
+  evaluatedDays: number
+  modelMae: number
+  naiveMae: number
+  modelWmape: number
+  naiveWmape: number
+  beatsNaive: boolean
+  points: Array<{ date: string; actualUnits: number; predictedUnits: number }>
+}
+
+export type PurchasePlanDto = {
+  today: string
+  hasSalesData: boolean
+  items: PurchasePlanItemDto[]
+  busyDays: BusyDayDto[]
+  menus: MenuOutlookDto[]
+  backtest?: ForecastBacktestDto | null
 }

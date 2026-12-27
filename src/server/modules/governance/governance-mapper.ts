@@ -1,14 +1,17 @@
 import 'server-only'
 import { BadRequestError } from '@/server/api/errors'
-import { SCAN_INTERVAL_HOURS, type ScanIntervalHours } from '@/shared/enums'
+import { SCAN_INTERVAL_MAX_HOURS, SCAN_INTERVAL_MIN_HOURS } from '@/shared/enums'
+import { normalizeScanIntervalMinutes } from '@/shared/scan-schedule'
 import type { findWorkspaceAiPolicy, listAuditLogsCursor } from './governance.repository'
 import type { AuditLogDto, GovernancePolicyDto } from './governance.types'
 
 type PolicyRow = NonNullable<Awaited<ReturnType<typeof findWorkspaceAiPolicy>>>
 type AuditLogRow = Awaited<ReturnType<typeof listAuditLogsCursor>>[number]
 
-function normalizeScanInterval(raw: number): ScanIntervalHours {
-  return SCAN_INTERVAL_HOURS.includes(raw as ScanIntervalHours) ? (raw as ScanIntervalHours) : 24
+function normalizeScanInterval(raw: number): number {
+  return Number.isInteger(raw) && raw >= SCAN_INTERVAL_MIN_HOURS && raw <= SCAN_INTERVAL_MAX_HOURS
+    ? raw
+    : 24
 }
 
 export function mapPolicyDto(row: PolicyRow): GovernancePolicyDto {
@@ -16,6 +19,10 @@ export function mapPolicyDto(row: PolicyRow): GovernancePolicyDto {
     workspaceId: row.workspaceId,
     proactiveScanEnabled: row.proactiveScanEnabled,
     scanIntervalHours: normalizeScanInterval(row.scanIntervalHours),
+    scanIntervalMinutes: normalizeScanIntervalMinutes(
+      row.scanIntervalMinutes,
+      row.scanIntervalHours
+    ),
     lastProactiveScanAt: row.lastProactiveScanAt?.toISOString() ?? null,
     nextScheduledScanAt: row.nextScheduledScanAt?.toISOString() ?? null,
     lastDataMutatedAt: row.lastDataMutatedAt?.toISOString() ?? null,
@@ -27,6 +34,9 @@ export function mapPolicyDto(row: PolicyRow): GovernancePolicyDto {
     maxDiscountPercent: row.maxDiscountPercent,
     managerMaxPoAmountIdr: row.managerMaxPoAmountIdr,
     managerMaxDiscountPercent: row.managerMaxDiscountPercent,
+    autoRestockEnabled: row.autoRestockEnabled,
+    autoRestockMaxOrderIdr: row.autoRestockMaxOrderIdr,
+    autoRestockDailyMaxIdr: row.autoRestockDailyMaxIdr,
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt.toISOString()
   }
@@ -53,6 +63,7 @@ export function mapAuditLogDto(row: AuditLogRow): AuditLogDto {
     entityType: row.entityType,
     entityId: row.entityId,
     actorId: row.actorId,
+    actorName: row.actorName ?? null,
     actorRole: row.actorRole,
     maskedDataRefs: parseJsonSafe(row.maskedDataRefsJson),
     initialDraft: parseJsonSafe(row.initialDraftJson),
@@ -62,9 +73,9 @@ export function mapAuditLogDto(row: AuditLogRow): AuditLogDto {
   }
 }
 
-export function computeNextScanAt(
+export function computeNextScanAtMinutes(
   enabled: boolean,
-  intervalHours: number,
+  intervalMinutes: number,
   currentNext: Date | null,
   intervalChanged: boolean,
   now: Date
@@ -73,9 +84,19 @@ export function computeNextScanAt(
     return null
   }
   if (!currentNext || intervalChanged) {
-    return new Date(now.getTime() + intervalHours * 60 * 60 * 1000)
+    return new Date(now.getTime() + intervalMinutes * 60_000)
   }
   return currentNext
+}
+
+export function computeNextScanAt(
+  enabled: boolean,
+  intervalHours: number,
+  currentNext: Date | null,
+  intervalChanged: boolean,
+  now: Date
+): Date | null {
+  return computeNextScanAtMinutes(enabled, intervalHours * 60, currentNext, intervalChanged, now)
 }
 
 export function validatePolicyLimits(params: {
@@ -86,7 +107,7 @@ export function validatePolicyLimits(params: {
 }): void {
   if (params.managerMaxPoAmountIdr > params.maxPoAmountIdr) {
     throw new BadRequestError(
-      'Batas PO delegasi manajer tidak boleh melebihi batas PO maksimum toko',
+      'Batas belanja stok manajer tidak boleh melebihi batas maksimum toko',
       'POLICY_DELEGATION_EXCEEDS_MAX'
     )
   }

@@ -115,7 +115,7 @@ ImportResultEmail.PreviewProps = {
   rowErrors: [
     { row: 14, message: 'Produk "Es Kopi Pandan" belum terdaftar di katalog toko.' },
     { row: 47, message: 'Format tanggal tidak valid (gunakan YYYY-MM-DD).' },
-    { row: 92, message: 'Jumlah barang harus lebih besar dari 0.' }
+    { row: 92, message: 'Jumlah menu harus lebih besar dari 0.' }
   ],
   actionUrl: 'https://nadi.app/dashboard?tab=imports',
   appUrl: 'https://nadi.app'

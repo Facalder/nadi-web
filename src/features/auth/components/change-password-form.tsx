@@ -28,7 +28,10 @@ function ChangePasswordFields({
 }) {
   const form = useForm({
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
-    validators: { onBlur: changeFirstPasswordFormSchema, onSubmit: changeFirstPasswordFormSchema },
+    validators: {
+      onChange: changeFirstPasswordFormSchema,
+      onSubmit: changeFirstPasswordFormSchema
+    },
     onSubmitInvalid: ({ formApi }) => {
       focusFirstInvalidField([
         {
@@ -123,7 +126,7 @@ function ChangePasswordFields({
           />
         )}
       </form.Field>
-      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+      <Button type="submit" className="mt-1 w-full" disabled={isPending}>
         {isPending ? 'Menyimpan kata sandi…' : 'Simpan & masuk'}
       </Button>
     </form>

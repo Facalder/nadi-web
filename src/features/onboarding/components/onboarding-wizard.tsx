@@ -1,10 +1,13 @@
 'use client'
 
+import { useOnlineStatus } from '@/hooks/use-online-status'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
+import { useEffect, useRef } from 'react'
+import { WarningIcon } from '@phosphor-icons/react'
+import { toast } from '@/lib/toast'
 import { OnboardingShell } from '@/components/layout/onboarding-shell'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { LoadingGate, useAuthMeQuery } from '@/features/auth'
 import { DataSetupStep } from '@/features/onboarding/components/onboarding-data-step'
 import { SummaryStep } from '@/features/onboarding/components/onboarding-invites-summary'
 import { IdentityStep } from '@/features/onboarding/components/onboarding-steps'
@@ -12,10 +15,11 @@ import {
   ExitOnboardingDialog,
   WizardFooter
 } from '@/features/onboarding/components/onboarding-wizard-parts'
+import { DeletedWorkspacesCard } from '@/features/settings'
 import { isOnboardingDraftDirty } from '@/features/onboarding/hooks/onboarding-draft-helpers'
 import { useOnboardingState } from '@/features/onboarding/hooks/use-onboarding-state'
 import { safeStorage } from '@/lib/safe-storage'
-import { ROUTES } from '@/shared/routes'
+import { buildDashboardEntryHref, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
 
 const STEPS = [
   {
@@ -23,7 +27,7 @@ const STEPS = [
     description: 'Tenang, nama dan jenis usaha bisa diubah kapan saja.'
   },
   {
-    title: 'Mau mulai isi barang dari mana?',
+    title: 'Mau mulai isi menu dari mana?',
     description: 'Pilih cara paling gampang biar toko bisa langsung dicoba.'
   },
   {
@@ -31,15 +35,6 @@ const STEPS = [
     description: 'Periksa sebentar sebelum masuk ke dashboard.'
   }
 ] as const
-
-function subscribeOnlineStatus(callback: () => void): () => void {
-  window.addEventListener('online', callback)
-  window.addEventListener('offline', callback)
-  return () => {
-    window.removeEventListener('online', callback)
-    window.removeEventListener('offline', callback)
-  }
-}
 
 function useStepScrollFocus(stepIndex: number) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -95,21 +90,26 @@ function WizardStepView({
       uploadedImportId={checkpoint.uploadedImportId}
       importFileName={checkpoint.importFileName}
       onEditStep={state.moveStep}
-      onTryPos={() => void submit.submitOnboarding(draft, checkpoint, ROUTES.POS)}
+      onTryPos={() =>
+        void submit.submitOnboarding(
+          draft,
+          checkpoint,
+          buildDashboardEntryHref(DASHBOARD_SUBPATHS.POS)
+        )
+      }
     />
   )
 }
 
 export function OnboardingWizard() {
   const router = useRouter()
+  const meQuery = useAuthMeQuery(true)
+  const exitDestination =
+    (meQuery.data?.workspaces.length ?? 0) > 0 ? ROUTES.DASHBOARD : ROUTES.HOME
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const isOnline = useSyncExternalStore(
-    subscribeOnlineStatus,
-    () => navigator.onLine,
-    () => true
-  )
+  const isOnline = useOnlineStatus()
   const state = useOnboardingState(STEPS.length)
-  const { checkpoint, draft, submit } = state
+  const { checkpoint, draft, skipOnboarding, submit } = state
   const headingRef = useStepScrollFocus(checkpoint.stepIndex)
   const currentStep = STEPS[checkpoint.stepIndex]
   const hasEnteredData =
@@ -117,10 +117,14 @@ export function OnboardingWizard() {
     (draft.dataSetup === 'import_csv' &&
       (draft.importPreview !== null || Boolean(checkpoint.uploadedImportId)))
 
+  useEffect(() => {
+    if (skipOnboarding) router.replace(ROUTES.DASHBOARD)
+  }, [router, skipOnboarding])
+
   function handleExitRequest() {
     if (checkpoint.createdWorkspaceId) {
       if (state.storageKey) safeStorage.remove(state.storageKey)
-      toast.info('Toko sudah dibuat. Lengkapi barang kapan saja dari dashboard.')
+      toast.info('Toko sudah dibuat. Lengkapi menu kapan saja dari dashboard.')
       router.push(ROUTES.DASHBOARD)
       return
     }
@@ -128,8 +132,10 @@ export function OnboardingWizard() {
       state.setExitOpen(true)
       return
     }
-    router.push(ROUTES.HOME)
+    router.push(exitDestination)
   }
+
+  if (skipOnboarding) return <LoadingGate label="Membuka dashboard…" />
 
   return (
     <>
@@ -158,6 +164,7 @@ export function OnboardingWizard() {
       >
         {!isOnline && (
           <Alert variant="warning" role="status">
+            <WarningIcon aria-hidden="true" />
             <AlertTitle>Koneksi sedang offline</AlertTitle>
             <AlertDescription>
               Perubahan draf tetap tersimpan di perangkat ini. Sambungkan internet sebelum membuat
@@ -170,6 +177,9 @@ export function OnboardingWizard() {
           data-step-direction={state.direction}
           className="onboarding-step-enter flex flex-col gap-8"
         >
+          {checkpoint.stepIndex === 0 && (
+            <DeletedWorkspacesCard onRestored={() => router.replace(ROUTES.DASHBOARD)} />
+          )}
           <div className="flex flex-col gap-2.5 text-center">
             <h1
               ref={headingRef}
@@ -192,7 +202,7 @@ export function OnboardingWizard() {
         onConfirmExit={() => {
           if (state.storageKey) safeStorage.remove(state.storageKey)
           state.setExitOpen(false)
-          router.push(ROUTES.HOME)
+          router.push(exitDestination)
         }}
       />
     </>

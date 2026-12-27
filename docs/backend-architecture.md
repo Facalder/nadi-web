@@ -21,7 +21,7 @@ Setiap fitur berada di `src/server/modules/<fitur>/` dengan kedalaman direktori 
   2. Bentuk key deterministik: `<modul>:v<version>:<scope>:<paramsHash>`.
   3. Untuk data spesifik pengguna atau terotorisasi RBAC, `<scope>` **wajib** menyertakan `userId`/`tenantId`/`role` agar tidak terjadi kebocoran data lintas pengguna.
   4. TTL ke `CloudflareKvCacheStore` otomatis di-clamp minimal `60` detik (`CACHE_MIN_TTL_SECONDS`).
-  5. Setiap operasi tulis (create, update, soft-delete, restore, ubah role) **wajib** memanggil `store.bumpVersion('<modul>')` setelah mutasi D1 sukses.
+  5. Setiap operasi tulis (create, update, soft-delete, restore, ubah role) **wajib** memanggil `store.bumpVersion('<modul>')` setelah mutasi D1 sukses bila namespace itu punya pembaca cache (saat ini `admin`, `governance`, `rbac:<workspaceId>`). Modul tanpa pembacaan cache tidak menulis versi.
 - **Resiliensi & HTTP Cache:** Cache error tidak boleh menjatuhkan read path kritis (fallback ke D1 dan log warning). Respons API default tetap `Cache-Control: no-store, no-cache, must-revalidate, private`.
 
 ## 3. Query Drizzle D1, Partial Index & Soft-Delete ke `trash`
@@ -76,3 +76,13 @@ Seluruh endpoint di `/api/v1/*` bersifat terproteksi secara default kecuali rute
 - **RBAC Granular + Ownership (Anti-IDOR):** Middleware memeriksa permission (`items:update`), sedangkan Service memverifikasi kepemilikan atau cakupan tenant (`resource.ownerId === actor.id` atau izin bypass admin).
 - **Validasi Ketat & DTO:** Gunakan schema Zod ketat (`.strict()`, batas panjang string, validasi ID). Jangan pernah mengembalikan row DB mentah (`passwordHash`, token, internal flags) ke response.
 - **Session & Cache Freshness:** Saat role berubah, akses dicabut, atau user di-soft-delete, segera invalidate session di D1 dan `bumpVersion` cache izin terkait.
+
+## 5. Ketahanan Proses Asinkron, Batch Atomik, dan Guardrail AI/HITL
+
+- **Simpan Sebelum Bekerja & Idempoten:** Proses panjang (balasan chat AI, pemeriksaan toko) wajib menulis baris berstatus `processing`/`running` di D1 sebelum memanggil model atau pekerjaan latar. Terima `clientMessageId`/`conversationId` dari klien, verifikasi kepemilikan `workspaceId` + `userId`, dan kembalikan proses yang sama bila ID berulang agar tidak timbul duplikasi.
+- **Batas `waitUntil` & Anti-Macet:** Pekerjaan latar di `ctx.waitUntil(...)` wajib memiliki batas total waktu di bawah anggaran Cloudflare Workers (~30 detik pasca-koneksi putus). Proses melewati batas stale (`90` detik) ditandai `failed`; pembaruan penyelesaian wajib bersyarat `WHERE status = 'processing'` agar jawaban terlambat tidak menimpa percobaan ulang.
+- **Resiliensi Pasca-Commit D1:** Setelah `db.batch([...])` berhasil commit, kegagalan efek samping non-kritis (invalidasi KV, notifikasi, trace tambahan) dicatat lewat logger dan tidak boleh mengubah respons sukses menjadi `503`.
+- **Migrasi Aditif:** Perubahan skema D1 bersifat aditif; biarkan kolom atau tabel yang sudah tidak dipakai tetap pasif alih-alih `DROP` destruktif agar rollback tetap aman.
+- **Kode Deterministik vs LLM:** Model hanya mengusulkan isi dan penjelasan; kode TypeScript wajib menentukan urutan eksekusi (`kategori -> bahan -> menu -> resep -> ubah -> hapus`), konversi satuan eksplisit (`gram<->kg`, `ml<->liter`; tolak pecahan tak bulat atau satuan tak sejenis), skor keyakinan dari jumlah hari data, serta guardrail finansial (batas diskon efektif untuk tipe `percentage` maupun `fixed`, batas perubahan harga, stok tidak negatif, dan larangan hapus bahan yang masih dipakai resep aktif).
+- **Validasi Parsial, Eksekusi Atomik:** Pada batch AI (`catalog_batch`), validasi tiap baris secara independen agar satu baris cacat tidak membuang baris valid (tampilkan alasan jelas per baris), namun eksekusi persetujuan tetap atomik dalam satu `db.batch([...])` dengan soft-delete ke `trash`.
+- **Privasi & Cakupan AI:** Seluruh teks bebas, sel CSV, dan header lampiran sebelum dikirim ke LLM wajib melalui `redactFreeTextPii`. Saat `inScope === false`, server menimpa balasan dengan penolakan deterministik, memaksa `action: null`, dan mengosongkan `traces`. Web search hanya aktif bila pengguna secara eksplisit meminta pemasok atau harga pasar.

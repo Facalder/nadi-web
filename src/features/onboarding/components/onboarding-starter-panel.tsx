@@ -1,15 +1,16 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import {
-  BUSINESS_TYPE_LABELS,
   formatStarterMeta,
   formatStarterValue,
   STARTER_PRODUCT_TEMPLATES
 } from '@/features/onboarding/components/onboarding-preview'
 import type { OnboardingDraft } from '@/features/onboarding/types'
+import { formatBusinessType } from '@/shared/format'
 
 export function StarterPackPanel({
   draft,
@@ -31,10 +32,10 @@ export function StarterPackPanel({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <Card className="overflow-hidden rounded-2xl block gap-0 py-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-[var(--surface-footer)] px-4 py-2.5 text-[13px]">
         <span className="font-medium text-foreground">
-          Contoh {BUSINESS_TYPE_LABELS[draft.businessType]} ·{' '}
+          Contoh {formatBusinessType(draft.businessType, draft.businessTypeLabel)} ·{' '}
           <span className="type-numeric text-muted-foreground">
             {selectedCount} dari {samples.length} dipilih
           </span>
@@ -42,7 +43,6 @@ export function StarterPackPanel({
         <Button
           type="button"
           variant="ghost"
-          size="xs"
           onClick={() =>
             onChange({
               excludedStarterSkus: allSelected ? samples.map((item) => item.sku) : []
@@ -61,6 +61,7 @@ export function StarterPackPanel({
             <li key={item.sku} className="flex items-center gap-3 py-3 text-sm">
               <Checkbox
                 id={checkboxId}
+                aria-label={item.name}
                 checked={checked}
                 onCheckedChange={(value) => toggleItem(item.sku, Boolean(value))}
               />
@@ -94,6 +95,6 @@ export function StarterPackPanel({
       <div className="border-t border-border bg-[var(--surface-footer)] px-4 py-2 text-[13px] text-muted-foreground">
         Tenang, nama, harga, dan stok contoh bisa diubah atau dihapus kapan saja.
       </div>
-    </div>
+    </Card>
   )
 }

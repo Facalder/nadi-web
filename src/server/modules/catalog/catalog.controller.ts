@@ -14,10 +14,15 @@ import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { PRODUCT_ITEM_TYPES, PRODUCT_UNITS } from '@/shared/enums'
 import { seedStarterRequestSchema } from '@/shared/auth-schemas'
+import { productBatchActionSchema } from '@/shared/batch-schemas'
+import { runProductsBatchAction } from './catalog-batch.service'
+import { getWorkspaceProductImage, uploadWorkspaceProductImage } from './catalog-media.service'
+import { mountCatalogCategoryRoutes } from './catalog-category.controller'
 import { mountCatalogOpsRoutes } from './catalog-ops.controller'
+import { mountCatalogOptionRoutes } from './catalog-option.controller'
+import { mountCatalogStockRoutes } from './catalog-stock.controller'
 import { seedStarterCatalogTemplates } from './catalog-starter.service'
 import {
-  adjustWorkspaceProductStock,
   createWorkspaceProduct,
   deleteWorkspaceProduct,
   getWorkspaceProduct,
@@ -32,9 +37,18 @@ const productIdParam = z.object({
 const listProductsQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.string().trim().max(80).optional(),
   category: z.string().trim().min(1).max(60).optional(),
   itemType: z.enum(PRODUCT_ITEM_TYPES).optional(),
   activeOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  lowStockOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  archived: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional()
@@ -47,11 +61,22 @@ const ingredientSchema = z
   })
   .strict()
 
+const SAFE_IMAGE_URL = /^(https:\/\/.+|\/api\/v1\/catalog\/media\/[0-9a-f-]{36}\.(jpg|png|webp))$/
+
 const createProductSchema = z
   .object({
     sku: z.string().trim().max(40).nullable().optional(),
     name: z.string().trim().min(2, 'Nama produk minimal 2 karakter').max(120),
     category: z.string().trim().min(1).max(60).optional(),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => v === '' || SAFE_IMAGE_URL.test(v), {
+        message: 'URL gambar harus berupa HTTPS atau hasil unggahan toko.'
+      })
+      .nullable()
+      .optional(),
     itemType: z.enum(PRODUCT_ITEM_TYPES).optional(),
     unit: z.enum(PRODUCT_UNITS).optional(),
     requiresKitchen: z.boolean().optional(),
@@ -61,18 +86,12 @@ const createProductSchema = z
     minStockThreshold: z.number().int().min(0).max(1000000).optional(),
     maxStockThreshold: z.number().int().min(0).max(1000000).nullable().optional(),
     isActive: z.boolean().optional(),
-    ingredients: z.array(ingredientSchema).max(30).optional()
+    ingredients: z.array(ingredientSchema).max(30).optional(),
+    optionGroupIds: z.array(z.string().uuid()).max(20).optional()
   })
   .strict()
 
 const updateProductSchema = createProductSchema.omit({ stockQty: true }).partial().strict()
-
-const adjustStockSchema = z
-  .object({
-    qtyDelta: z.number().int().min(-1000000).max(1000000),
-    reason: z.string().trim().max(240).optional()
-  })
-  .strict()
 
 function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
   const trimmed = raw.trim()
@@ -92,6 +111,43 @@ function parseSeedStarterBody(raw: string): { excludeSkus?: string[] } {
   return parsed.data
 }
 
+function mountProductImageRoutes(router: Hono<AppEnv>): void {
+  router.post(
+    '/products/batch',
+    requireWorkspacePermission('products:manage'),
+    zValidator('json', productBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runProductsBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
+      )
+  )
+  router.post('/products/image', requireWorkspacePermission('products:manage'), async (c) => {
+    const form = await c.req.formData()
+    const file = form.get('file')
+    if (!(file instanceof File)) {
+      throw new BadRequestError('Berkas gambar wajib dipilih')
+    }
+    return jsonCreated(
+      c,
+      await uploadWorkspaceProductImage(getActorOrThrow(c), file, getBindings(c))
+    )
+  })
+
+  router.get('/media/:filename', requireWorkspacePermission('products:read'), async (c) => {
+    const filename = c.req.param('filename')
+    const media = await getWorkspaceProductImage(getActorOrThrow(c), filename, getBindings(c))
+    return new Response(media.body, {
+      status: 200,
+      headers: {
+        'content-type': media.contentType,
+        'cache-control': 'private, max-age=86400',
+        'x-content-type-options': 'nosniff'
+      }
+    })
+  })
+}
+
 export function createCatalogController() {
   const router = new Hono<AppEnv>()
 
@@ -105,6 +161,8 @@ export function createCatalogController() {
         await listWorkspaceProducts(getActorOrThrow(c), c.req.valid('query'), getBindings(c))
       )
   )
+
+  mountProductImageRoutes(router)
 
   router.post(
     '/products/seed-starter',
@@ -165,26 +223,6 @@ export function createCatalogController() {
     }
   )
 
-  router.post(
-    '/products/:productId/stock-adjust',
-    requireWorkspacePermission('products:manage'),
-    zValidator('param', productIdParam, zodValidationHook),
-    zValidator('json', adjustStockSchema, zodValidationHook),
-    async (c) => {
-      const { productId } = c.req.valid('param')
-      return jsonOk(
-        c,
-        await adjustWorkspaceProductStock(
-          getActorOrThrow(c),
-          productId,
-          c.req.valid('json'),
-          getBindings(c),
-          c.get('requestId')
-        )
-      )
-    }
-  )
-
   router.delete(
     '/products/:productId',
     requireWorkspacePermission('products:manage'),
@@ -203,6 +241,9 @@ export function createCatalogController() {
     }
   )
 
+  mountCatalogStockRoutes(router)
+  mountCatalogOptionRoutes(router)
+  mountCatalogCategoryRoutes(router)
   mountCatalogOpsRoutes(router)
   return router
 }

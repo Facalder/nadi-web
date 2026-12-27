@@ -1,7 +1,18 @@
 'use client'
 
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { DownloadSimpleIcon, FileCsvIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { toast } from '@/lib/toast'
+import {
+  CheckCircleIcon,
+  DownloadSimpleIcon,
+  FileCsvIcon,
+  InfoIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  WarningIcon
+} from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -11,7 +22,6 @@ import {
 } from '@/features/onboarding/components/onboarding-import-helpers'
 import { formatFileSize } from '@/features/onboarding/components/onboarding-preview'
 import type { ImportFilePreview, OnboardingDraft } from '@/features/onboarding/types'
-import { cn } from 'cn'
 
 function ImportPreviewCard({
   preview,
@@ -21,7 +31,7 @@ function ImportPreviewCard({
   onClear: () => void
 }) {
   return (
-    <div className="ui-reveal-enter overflow-hidden rounded-xl border border-border bg-popover">
+    <Card className="ui-reveal-enter block gap-0 overflow-hidden p-0">
       <div className="flex items-center justify-between gap-3 border-b border-border bg-[var(--surface-footer)] px-3.5 py-2.5 text-sm">
         <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
           <FileCsvIcon
@@ -40,7 +50,7 @@ function ImportPreviewCard({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon"
             aria-label="Hapus berkas pilihan"
             onClick={onClear}
           >
@@ -64,7 +74,7 @@ function ImportPreviewCard({
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -101,7 +111,7 @@ function ImportDropzone({
   }
 
   return (
-    <div
+    <Card
       onDragEnter={(event) => {
         event.preventDefault()
         dragDepthRef.current += 1
@@ -110,40 +120,34 @@ function ImportDropzone({
       onDragOver={(event) => event.preventDefault()}
       onDragLeave={handleDragLeave}
       onDrop={(event) => void handleDrop(event)}
-      className={cn(
-        'flex flex-col gap-2 rounded-xl border p-3.5 transition-[border-color,background-color] duration-150',
-        dragging
-          ? 'border-dashed border-primary bg-primary/[0.06] dark:bg-primary/15'
-          : 'border-border bg-popover'
-      )}
+      className="flex flex-col gap-2 p-3.5"
     >
-      <span className="text-[13px] font-semibold text-foreground">2. Pilih atau tarik berkas</span>
+      <span className="text-[13px] font-semibold text-foreground">Pilih atau tarik berkas</span>
       <p className="text-[13px] text-muted-foreground">
         {dragging
           ? 'Lepaskan berkas di sini untuk memproses.'
           : 'Terima format Excel (.xlsx) atau CSV hingga 5 MB.'}
       </p>
-      <input
+      <Input
         ref={fileInputRef}
         name="importFile"
         type="file"
         autoComplete="off"
         placeholder="Pilih berkas…"
         accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        className="sr-only"
+        className="hidden"
         onChange={(event) => void handleFileChange(event)}
       />
       <Button
         type="button"
         variant="outline"
-        size="lg"
         className="mt-auto w-full"
         onClick={() => fileInputRef.current?.click()}
       >
         <UploadSimpleIcon data-icon="inline-start" aria-hidden="true" />
         {hasPreview ? 'Ganti berkas' : 'Pilih berkas'}
       </Button>
-    </div>
+    </Card>
   )
 }
 
@@ -174,28 +178,29 @@ export function ImportPanel({
       return
     }
     onChange({ importPreview: result.preview, importFile: file })
-    setStatusMessage(`Berkas ${result.preview.fileName} berhasil dimuat.`)
+    const message = `Berkas ${result.preview.fileName} berhasil dimuat.`
+    setStatusMessage(message)
+    toast.success(message)
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-popover p-3.5">
-          <span className="text-[13px] font-semibold text-foreground">1. Unduh contoh berkas</span>
+    <Card className="flex flex-col gap-3 rounded-2xl p-4">
+      <div className="grid grid-cols-1 gap-3">
+        <Card className="flex flex-col gap-2 p-3.5">
+          <span className="text-[13px] font-semibold text-foreground">Unduh contoh berkas</span>
           <p className="text-[13px] text-muted-foreground">
-            Kolomnya sudah sesuai format sistem (sku, nama, kategori, harga_jual, stok).
+            Kolomnya sudah sesuai format (kode, nama, kategori, harga_jual, stok).
           </p>
           <Button
             type="button"
             variant="outline"
-            size="lg"
             className="mt-auto w-full"
             onClick={downloadImportTemplate}
           >
             <DownloadSimpleIcon data-icon="inline-start" aria-hidden="true" />
             Unduh contoh CSV
           </Button>
-        </div>
+        </Card>
         <ImportDropzone
           fileInputRef={fileInputRef}
           hasPreview={Boolean(preview)}
@@ -208,17 +213,19 @@ export function ImportPanel({
       {error && <FieldError className="ui-reveal-enter">{error}</FieldError>}
       {!preview && uploadedImportId && (
         <Alert variant="success" role="status">
-          <AlertTitle>Berkas sudah tersimpan di server</AlertTitle>
+          <CheckCircleIcon aria-hidden="true" />
+          <AlertTitle>Berkas sudah tersimpan</AlertTitle>
           <AlertDescription>
             {reuploadFileName
               ? `Berkas ${reuploadFileName} sudah berhasil diunggah dan siap dimasukkan ke katalog.`
-              : 'Berkas daftar barang sudah diunggah dan siap dimasukkan ke katalog.'}
+              : 'Berkas daftar menu sudah diunggah dan siap dimasukkan ke katalog.'}
           </AlertDescription>
         </Alert>
       )}
       {!preview && !uploadedImportId && needsReupload && (
         <Alert variant="warning" role="status">
-          <AlertTitle>Pilih ulang berkas daftar barang</AlertTitle>
+          <WarningIcon aria-hidden="true" />
+          <AlertTitle>Pilih ulang berkas daftar menu</AlertTitle>
           <AlertDescription>
             {reuploadFileName
               ? `Halaman dimuat ulang sehingga ${reuploadFileName} perlu dipilih lagi sebelum dikirim.`
@@ -232,11 +239,13 @@ export function ImportPanel({
           onClear={() => {
             onChange({ importPreview: null, importFile: null })
             setStatusMessage('Berkas dihapus.')
+            toast.info('Berkas dihapus.')
           }}
         />
       )}
       {preview && (
         <Alert variant="info" role="status">
+          <InfoIcon aria-hidden="true" />
           <AlertTitle>Siap diunggah saat selesai</AlertTitle>
           <AlertDescription>
             Berkas akan divalidasi dan dimasukkan ke katalog otomatis saat kamu menekan Buat toko di
@@ -244,6 +253,6 @@ export function ImportPanel({
           </AlertDescription>
         </Alert>
       )}
-    </div>
+    </Card>
   )
 }

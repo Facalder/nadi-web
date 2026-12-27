@@ -25,3 +25,10 @@ export function softDeleteColumns() {
     deletedBy: text('deleted_by')
   }
 }
+
+export function archiveColumns() {
+  return {
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+    archivedBy: text('archived_by')
+  }
+}

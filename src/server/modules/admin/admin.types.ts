@@ -41,6 +41,7 @@ export type AdminWorkspaceListItemDto = {
   ownerId: string
   ownerEmail: string
   businessType: BusinessType
+  businessTypeLabel: string | null
   status: WorkspaceStatus
   suspendedReason: string | null
   productsCount: number
@@ -87,10 +88,35 @@ export type AdminWorkspaceDetailDto = AdminWorkspaceListItemDto & {
 }
 
 export type ListAdminWorkspacesQuery = {
+  q?: string
   status?: WorkspaceStatus
   businessType?: BusinessType
   cursor?: string
   limit?: number
+}
+
+export type AdminSearchWorkspaceHitDto = {
+  id: string
+  name: string
+  slug: string
+  ownerEmail: string
+  status: WorkspaceStatus
+  businessType: BusinessType
+  score: number
+}
+
+export type AdminSearchUserHitDto = {
+  id: string
+  name: string
+  email: string
+  role: string
+  score: number
+}
+
+export type AdminSearchResultDto = {
+  query: string
+  workspaces: AdminSearchWorkspaceHitDto[]
+  users: AdminSearchUserHitDto[]
 }
 
 export type UpdateWorkspaceStatusInput = {

@@ -14,15 +14,22 @@ import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAdminController } from '@/server/modules/admin/admin.controller'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
+import { createChatController } from '@/server/modules/chat/chat.controller'
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
+import { createDashboardController } from '@/server/modules/dashboard/dashboard.controller'
 import { createForecastController } from '@/server/modules/forecast/forecast.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
+import { createCronController } from '@/server/modules/hitl/hitl-cron.controller'
 import { createHitlController } from '@/server/modules/hitl/hitl.controller'
 import { createImportsController } from '@/server/modules/imports/imports.controller'
+import { createMediaController } from '@/server/modules/media/media.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
+import { createNotificationsController } from '@/server/modules/notifications/notifications.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
+import { createPulseController } from '@/server/modules/pulse/pulse.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
+import { createSearchController } from '@/server/modules/search/search.controller'
 import { createTrashController } from '@/server/modules/trash/trash.controller'
 import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
 import { APP_CONSTANTS } from '@/shared/constants'
@@ -46,11 +53,20 @@ export function createApiApp() {
   const jsonBodyLimit = bodyLimit({
     maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
     onError: () => {
-      throw new BadRequestError('Ukuran payload melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
+      throw new BadRequestError('Ukuran data melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
     }
   })
   app.use('*', async (c, next) => {
-    if (c.req.path === `/api/v1${API_ROUTES.IMPORTS}/upload`) {
+    const isBodilessDelete =
+      c.req.method === 'DELETE' &&
+      !c.req.header('content-length') &&
+      !c.req.header('transfer-encoding')
+    if (
+      isBodilessDelete ||
+      c.req.path === `/api/v1${API_ROUTES.IMPORTS}/upload` ||
+      c.req.path === `/api/v1${API_ROUTES.CATALOG}/products/image` ||
+      c.req.path === `/api/v1${API_ROUTES.MEDIA}/upload`
+    ) {
       await next()
       return
     }
@@ -70,19 +86,26 @@ export function createApiApp() {
 
   return app
     .route(API_ROUTES.HEALTH, createHealthController())
+    .route(API_ROUTES.PULSE, createPulseController())
     .route(API_ROUTES.AUTH, createAuthController())
+    .route(API_ROUTES.DASHBOARD, createDashboardController())
     .route(API_ROUTES.WORKSPACES, createWorkspaceController())
     .route(API_ROUTES.ROLES, createRolesController())
     .route(API_ROUTES.MEMBERS, createMembersController())
     .route(API_ROUTES.GOVERNANCE, createGovernanceController())
     .route(API_ROUTES.TRASH, createTrashController())
+    .route(API_ROUTES.MEDIA, createMediaController())
+    .route(API_ROUTES.NOTIFICATIONS, createNotificationsController())
     .route(API_ROUTES.CATALOG, createCatalogController())
     .route(API_ROUTES.CUSTOMERS, createCustomersController())
     .route(API_ROUTES.POS, createPosController())
     .route(API_ROUTES.IMPORTS, createImportsController())
     .route(API_ROUTES.FORECAST, createForecastController())
     .route(API_ROUTES.HITL, createHitlController())
+    .route(API_ROUTES.CHAT, createChatController())
+    .route(API_ROUTES.SEARCH, createSearchController())
     .route(API_ROUTES.ADMIN, createAdminController())
+    .route(API_ROUTES.INTERNAL, createCronController())
 }
 
 const app = createApiApp()

@@ -1,6 +1,9 @@
 import 'server-only'
 import { and, asc, desc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
+import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   businessCalendarEvents,
   dailySalesRollups,
@@ -9,6 +12,11 @@ import {
   workspaces
 } from '@/server/db/schema'
 import type { ForecastHorizonType, ForecastMethod } from '@/shared/enums'
+import { visibleToWorkspace } from './forecast-calendar-queries'
+
+const D1_MAX_BOUND_PARAMS = 100
+const FORECAST_COLUMNS = 14
+const FORECAST_ROWS_PER_INSERT = Math.floor(D1_MAX_BOUND_PARAMS / FORECAST_COLUMNS)
 
 export async function loadForecastInputs(
   db: AppDatabase,
@@ -25,7 +33,7 @@ export async function loadForecastInputs(
       .select({
         id: products.id,
         name: products.name,
-        stockQty: products.stockQty,
+        stockQty: availableQtySql,
         minStockThreshold: products.minStockThreshold,
         maxStockThreshold: products.maxStockThreshold
       })
@@ -34,8 +42,7 @@ export async function loadForecastInputs(
         and(
           eq(products.workspaceId, workspaceId),
           eq(products.itemType, 'finished_good'),
-          eq(products.isActive, true),
-          isNull(products.deletedAt)
+          activeProductFilter()
         )
       ),
     db
@@ -53,6 +60,7 @@ export async function loadForecastInputs(
       ),
     db
       .select({
+        workspaceId: businessCalendarEvents.workspaceId,
         eventDate: businessCalendarEvents.eventDate,
         title: businessCalendarEvents.title,
         eventCategory: businessCalendarEvents.eventCategory,
@@ -60,12 +68,7 @@ export async function loadForecastInputs(
         isRecurringMonthly: businessCalendarEvents.isRecurringMonthly
       })
       .from(businessCalendarEvents)
-      .where(
-        and(
-          eq(businessCalendarEvents.workspaceId, workspaceId),
-          isNull(businessCalendarEvents.deletedAt)
-        )
-      )
+      .where(and(visibleToWorkspace(workspaceId), isNull(businessCalendarEvents.deletedAt)))
   ])
 
   return {
@@ -100,14 +103,20 @@ export async function insertForecastsBatch(
   if (params.rows.length === 0) {
     return
   }
-  await db.insert(demandForecasts).values(
-    params.rows.map((row) => ({
-      ...row,
-      workspaceId: params.workspaceId,
-      forecastBatchId: params.forecastBatchId,
-      createdAt: params.now
-    }))
-  )
+  const statements: BatchItem<'sqlite'>[] = []
+  for (let start = 0; start < params.rows.length; start += FORECAST_ROWS_PER_INSERT) {
+    statements.push(
+      db.insert(demandForecasts).values(
+        params.rows.slice(start, start + FORECAST_ROWS_PER_INSERT).map((row) => ({
+          ...row,
+          workspaceId: params.workspaceId,
+          forecastBatchId: params.forecastBatchId,
+          createdAt: params.now
+        }))
+      )
+    )
+  }
+  await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 }
 
 export async function listForecastsCursor(
@@ -171,33 +180,4 @@ export async function listForecastsCursor(
       asc(demandForecasts.targetDate)
     )
     .limit(params.limit + 1)
-}
-
-export async function listDailyRollupsSummary(
-  db: AppDatabase,
-  workspaceId: string,
-  fromDate: string,
-  limit: number
-) {
-  return db
-    .select({
-      businessDate: dailySalesRollups.businessDate,
-      productId: dailySalesRollups.productId,
-      productName: products.name,
-      unitsSold: dailySalesRollups.unitsSold,
-      grossRevenueIdr: dailySalesRollups.grossRevenueIdr,
-      netRevenueIdr: dailySalesRollups.netRevenueIdr,
-      cogsIdr: dailySalesRollups.cogsIdr,
-      txCount: dailySalesRollups.txCount
-    })
-    .from(dailySalesRollups)
-    .innerJoin(products, eq(dailySalesRollups.productId, products.id))
-    .where(
-      and(
-        eq(dailySalesRollups.workspaceId, workspaceId),
-        gte(dailySalesRollups.businessDate, fromDate)
-      )
-    )
-    .orderBy(desc(dailySalesRollups.businessDate))
-    .limit(limit)
 }

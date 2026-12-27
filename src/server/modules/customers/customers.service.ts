@@ -2,7 +2,7 @@ import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/server/api/errors'
 import {
   buildCursorPage,
-  bumpModuleCache,
+  buildLikePattern,
   computeTrashPurgeDate,
   decodeTimestampCursor,
   requireActiveWorkspace,
@@ -13,6 +13,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
+import { normalizePhoneNumber } from '@/shared/phone'
 import {
   createCustomerBatch,
   findCustomerById,
@@ -46,6 +47,7 @@ function mapCustomerDto(row: CustomerRow): CustomerDto {
     totalOrdersCount: row.totalOrdersCount,
     totalSpentIdr: row.totalSpentIdr,
     lastTransactionAt: row.lastTransactionAt?.toISOString() ?? null,
+    doNotContact: row.doNotContact,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   }
@@ -77,9 +79,13 @@ export async function listWorkspaceCustomers(
   const workspace = requireActiveWorkspace(actor)
   const limit = resolvePageLimit(query.limit, bindings)
   const cursor = query.cursor ? decodeTimestampCursor(query.cursor) : null
+  const normalizedPhoneQuery = query.q ? normalizePhoneNumber(query.q) : null
   const rows = await listCustomersCursor(requireDb(bindings), {
     workspaceId: workspace.workspaceId,
+    likePattern: buildLikePattern(query.q),
+    phoneLikePattern: buildLikePattern(normalizedPhoneQuery ?? undefined),
     segmentTag: query.segmentTag,
+    archived: query.archived,
     cursorCreatedAt: cursor?.timestamp,
     cursorId: cursor?.id,
     limit
@@ -138,9 +144,12 @@ export async function createWorkspaceCustomer(
 ): Promise<CustomerDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
-  const phone = normalizeOptionalText(input.phone) ?? null
-  if (phone && (await findCustomerByPhone(db, workspace.workspaceId, phone))) {
-    throw new ConflictError('Nomor telepon pelanggan sudah terdaftar', 'CUSTOMER_PHONE_CONFLICT')
+  const phone = normalizePhoneNumber(input.phone)
+  if (!phone) {
+    throw new BadRequestError('Nomor WA/HP pelanggan wajib diisi', 'CUSTOMER_PHONE_REQUIRED')
+  }
+  if (await findCustomerByPhone(db, workspace.workspaceId, phone)) {
+    throw new ConflictError('Nomor WA/HP pelanggan sudah terdaftar', 'CUSTOMER_PHONE_CONFLICT')
   }
 
   const customerId = crypto.randomUUID()
@@ -161,7 +170,6 @@ export async function createWorkspaceCustomer(
     requestId,
     now
   })
-  await bumpModuleCache('customers', bindings)
   return getWorkspaceCustomer(actor, customerId, bindings)
 }
 
@@ -177,7 +185,8 @@ export async function updateWorkspaceCustomer(
     input.phone === undefined &&
     input.email === undefined &&
     input.address === undefined &&
-    input.segmentTag === undefined
+    input.segmentTag === undefined &&
+    input.doNotContact === undefined
   ) {
     throw new BadRequestError('Tidak ada perubahan pelanggan yang dikirimkan')
   }
@@ -188,9 +197,9 @@ export async function updateWorkspaceCustomer(
     throw new NotFoundError('Pelanggan tidak ditemukan')
   }
 
-  const nextPhone = normalizeOptionalText(input.phone)
+  const nextPhone = input.phone === undefined ? undefined : normalizePhoneNumber(input.phone)
   if (nextPhone && (await findCustomerByPhone(db, workspace.workspaceId, nextPhone, customerId))) {
-    throw new ConflictError('Nomor telepon pelanggan sudah terdaftar', 'CUSTOMER_PHONE_CONFLICT')
+    throw new ConflictError('Nomor WA/HP pelanggan sudah terdaftar', 'CUSTOMER_PHONE_CONFLICT')
   }
 
   await updateCustomerBatch(db, {
@@ -203,11 +212,11 @@ export async function updateWorkspaceCustomer(
         ? { email: normalizeOptionalText(input.email)?.toLowerCase() ?? null }
         : {}),
       ...(input.address !== undefined ? { address: normalizeOptionalText(input.address) } : {}),
-      ...(input.segmentTag !== undefined ? { segmentTag: input.segmentTag } : {})
+      ...(input.segmentTag !== undefined ? { segmentTag: input.segmentTag } : {}),
+      ...(input.doNotContact !== undefined ? { doNotContact: input.doNotContact } : {})
     },
     now: new Date()
   })
-  await bumpModuleCache('customers', bindings)
   return getWorkspaceCustomer(actor, customerId, bindings)
 }
 
@@ -240,6 +249,5 @@ export async function deleteWorkspaceCustomer(
     requestId,
     now
   })
-  await bumpModuleCache('customers', bindings)
   return { deleted: true, customerId }
 }

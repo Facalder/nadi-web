@@ -10,7 +10,10 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import { customerBatchActionSchema } from '@/shared/batch-schemas'
 import { CUSTOMER_SEGMENTS } from '@/shared/enums'
+import { isValidPhoneNumber } from '@/shared/phone'
+import { runCustomersBatchAction } from './customers-batch.service'
 import {
   createWorkspaceCustomer,
   deleteWorkspaceCustomer,
@@ -27,20 +30,45 @@ const customerIdParamSchema = z.object({
 const listCustomersQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  segmentTag: z.enum(CUSTOMER_SEGMENTS).optional()
+  q: z.string().trim().max(80).optional(),
+  segmentTag: z.enum(CUSTOMER_SEGMENTS).optional(),
+  archived: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional()
 })
+
+const requiredPhoneSchema = z
+  .string()
+  .trim()
+  .min(1, 'Nomor WA/HP pelanggan wajib diisi')
+  .max(30, 'Nomor WA/HP maksimal 30 karakter')
+  .refine((val) => isValidPhoneNumber(val), { message: 'Nomor WA/HP minimal 8 digit angka' })
+
+const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(30, 'Nomor WA/HP maksimal 30 karakter')
+  .refine((val) => val === '' || isValidPhoneNumber(val), {
+    message: 'Nomor WA/HP minimal 8 digit angka'
+  })
+  .nullable()
+  .optional()
 
 const createCustomerSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Nama pelanggan minimal 2 karakter').max(120),
-    phone: z.string().trim().max(30).nullable().optional(),
+    phone: requiredPhoneSchema,
     email: z.string().trim().email('Format email tidak valid').max(120).nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
     segmentTag: z.enum(CUSTOMER_SEGMENTS).optional()
   })
   .strict()
 
-const updateCustomerSchema = createCustomerSchema.partial().strict()
+const updateCustomerSchema = createCustomerSchema
+  .partial()
+  .extend({ phone: optionalPhoneSchema, doNotContact: z.boolean().optional() })
+  .strict()
 
 export function createCustomersController() {
   const router = new Hono<AppEnv>()
@@ -57,6 +85,17 @@ export function createCustomersController() {
       )
       return jsonOk(c, data)
     }
+  )
+
+  router.post(
+    '/batch',
+    requireWorkspacePermission('customers:manage'),
+    zValidator('json', customerBatchActionSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await runCustomersBatchAction(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
+      )
   )
 
   router.get(
