@@ -77,10 +77,19 @@ export function ApprovalsView() {
         emptyDescription="Belanja stok, perubahan harga, promo, dan pesan pelanggan dari asisten muncul di sini."
         cardProps={{
           canDecide: hasPermission(permissions, 'ai:approve_critical'),
+          canEscalate:
+            hasPermission(permissions, 'ai:approve_critical') &&
+            !hasPermission(permissions, 'ai:governance'),
           pending: decideMutation.isPending,
           onApprove: setApproveTarget,
           onEdit: setEditTarget,
-          onReject: setRejectTarget
+          onReject: setRejectTarget,
+          onEscalate: (item) =>
+            decideMutation.mutate({
+              proposalId: item.id,
+              decision: 'escalate',
+              decisionNote: 'Diajukan oleh manajer untuk persetujuan pemilik'
+            })
         }}
       />
       <ConfirmActionDialog
@@ -110,11 +119,12 @@ export function ApprovalsView() {
         onOpenChange={(open) => {
           if (!open) setRejectTarget(null)
         }}
-        onSubmitReason={async (decisionNote) => {
+        onSubmitReason={async (decisionReason, decisionNote) => {
           if (!rejectTarget) return
           await decideMutation.mutateAsync({
             proposalId: rejectTarget.id,
             decision: 'reject',
+            decisionReason,
             decisionNote
           })
         }}

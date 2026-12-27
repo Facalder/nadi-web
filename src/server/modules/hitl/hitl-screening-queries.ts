@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, max, sum } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   aiActionProposals,
@@ -31,18 +32,13 @@ export async function loadProductFacts(db: AppDatabase, workspaceId: string, sin
         costPriceIdr: products.costPriceIdr,
         stockQty: availableQtySql,
         minStockThreshold: products.minStockThreshold,
+        maxStockThreshold: products.maxStockThreshold,
         catalogVersion: products.catalogVersion,
         itemType: products.itemType,
         createdAt: products.createdAt
       })
       .from(products)
-      .where(
-        and(
-          eq(products.workspaceId, workspaceId),
-          eq(products.isActive, true),
-          isNull(products.deletedAt)
-        )
-      )
+      .where(and(eq(products.workspaceId, workspaceId), activeProductFilter()))
       .limit(500),
     db
       .select({

@@ -8,8 +8,17 @@ import type {
   AiReportPeriod,
   BusinessHealthStatus,
   MessageSimulationChannel,
-  MessageSimulationStatus
+  MessageSimulationStatus,
+  ProposalDecisionReason
 } from '@/shared/enums'
+
+export type ProposalEvidence = {
+  source: 'rule' | 'model'
+  confidence: 'high' | 'medium' | 'low'
+  dataDays: number
+  metrics: Array<{ label: string; value: string }>
+  adjustedFromEdits?: number
+}
 
 export type InsightItem = {
   id: string
@@ -35,11 +44,17 @@ export type ProposalItem = {
   estimatedImpactIdr: number
   proposedPayload: Record<string, unknown>
   customerName: string | null
+  decisionReason?: ProposalDecisionReason | null
   decisionNote: string | null
   decidedBy: string | null
   decidedAt: string | null
+  escalatedBy?: string | null
+  escalatedAt?: string | null
+  escalatedNote?: string | null
+  evidence?: ProposalEvidence | null
   expiresAt: string | null
   executedAt: string | null
+  executedEntityType?: string | null
   createdAt: string
 }
 
@@ -65,9 +80,36 @@ export type MessageSimulationItem = {
 
 export type DecideProposalPayload = {
   proposalId: string
-  decision: 'approve' | 'reject'
+  decision: 'approve' | 'reject' | 'escalate'
+  decisionReason?: ProposalDecisionReason
   decisionNote?: string
   modifiedPayload?: Record<string, unknown>
+}
+
+export type ProposalOutcomeItem = {
+  proposalId: string
+  title: string
+  actionType: AiActionType
+  executedAt: string
+  status: 'measured' | 'waiting'
+  summary: string
+  beforeValue: number | null
+  afterValue: number | null
+  unitLabel: string
+  calendarNote: string | null
+}
+
+export type CollaborationReport = {
+  totalDecided: number
+  approvedPercent: number
+  modifiedPercent: number
+  rejectedPercent: number
+  medianDecisionMinutes: number | null
+  topRejectReasons: Array<{ reason: ProposalDecisionReason; label: string; count: number }>
+  learnedAdjustmentsCount: number
+  autoRestockStreak: number
+  autoRestockOfferEligible: boolean
+  outcomes: ProposalOutcomeItem[]
 }
 
 export type ScanSummaryResult = {

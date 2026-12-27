@@ -101,16 +101,21 @@ export type MenuOutlookDto = {
   weekUnits: number
 }
 
+export type ForecastBacktestDto = {
+  evaluatedDays: number
+  modelMae: number
+  naiveMae: number
+  modelWmape: number
+  naiveWmape: number
+  beatsNaive: boolean
+  points: Array<{ date: string; actualUnits: number; predictedUnits: number }>
+}
+
 export type PurchasePlanDto = {
   today: string
   hasSalesData: boolean
   items: PurchasePlanItemDto[]
   busyDays: BusyDayDto[]
   menus: MenuOutlookDto[]
-}
-
-export type DailyRollupSummaryDto = {
-  businessDate: string
-  unitsSold: number
-  netRevenueIdr: number
+  backtest?: ForecastBacktestDto | null
 }

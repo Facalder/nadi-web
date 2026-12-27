@@ -19,8 +19,9 @@ import {
   SheetTitle
 } from '@/components/ui/sheet'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { PROPOSAL_DECISION_REASON_LABELS } from '@/shared/enums'
 import { formatDateTimeId, formatIdr } from '@/shared/format'
-import { useProposalsQuery } from '../hooks/use-approvals'
+import { useProposalsQuery, useRollbackProposalMutation } from '../hooks/use-approvals'
 import type { ProposalItem } from '../types'
 
 type OutcomeMeta = {
@@ -88,8 +89,21 @@ const matchesDecidedSearch = (row: ProposalItem, q: string) =>
   row.rationaleSummary.toLowerCase().includes(q) ||
   (row.decisionNote ?? '').toLowerCase().includes(q)
 
-function DecidedDetailSheet({ item, onClose }: { item: ProposalItem | null; onClose: () => void }) {
+function DecidedDetailSheet({
+  item,
+  rollbackPending,
+  onRollback,
+  onClose
+}: {
+  item: ProposalItem | null
+  rollbackPending: boolean
+  onRollback: (proposalId: string) => void
+  onClose: () => void
+}) {
   const outcome = item ? resolveOutcome(item) : null
+  const canRollback =
+    item?.status === 'executed' &&
+    (item.executedEntityType === 'promo' || item.executedEntityType === 'purchase_order')
 
   return (
     <Sheet
@@ -109,6 +123,11 @@ function DecidedDetailSheet({ item, onClose }: { item: ProposalItem | null; onCl
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
             <div className="flex flex-wrap items-center gap-2">
               {outcome && <TableStatusBadge tone={outcome.tone} label={outcome.label} />}
+              {item.decisionReason && (
+                <Badge variant="outline">
+                  Alasan: {PROPOSAL_DECISION_REASON_LABELS[item.decisionReason]}
+                </Badge>
+              )}
               {item.estimatedImpactIdr > 0 && (
                 <Badge variant="secondary" className="type-numeric">
                   Perkiraan nilai: {formatIdr(item.estimatedImpactIdr)}
@@ -128,6 +147,16 @@ function DecidedDetailSheet({ item, onClose }: { item: ProposalItem | null; onCl
           </div>
         )}
         <SheetFooter>
+          {item && canRollback && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={rollbackPending}
+              onClick={() => onRollback(item.id)}
+            >
+              {rollbackPending ? 'Menarik kembali…' : 'Tarik Kembali'}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onClose}>
             Tutup
           </Button>
@@ -143,6 +172,7 @@ export function isDecidedProposal(item: ProposalItem): boolean {
 
 export function DecidedList() {
   const query = useProposalsQuery({ limit: 50 })
+  const rollbackMutation = useRollbackProposalMutation()
   const [selected, setSelected] = useState<ProposalItem | null>(null)
   const items = (query.data?.items ?? []).filter(isDecidedProposal)
 
@@ -214,7 +244,14 @@ export function DecidedList() {
           )
         }}
       />
-      <DecidedDetailSheet item={selected} onClose={() => setSelected(null)} />
+      <DecidedDetailSheet
+        item={selected}
+        rollbackPending={rollbackMutation.isPending}
+        onRollback={(proposalId) =>
+          rollbackMutation.mutate(proposalId, { onSuccess: () => setSelected(null) })
+        }
+        onClose={() => setSelected(null)}
+      />
     </>
   )
 }

@@ -6,7 +6,7 @@ import { zodValidationHook } from '@/server/api/async-handler'
 import {
   getActorOrThrow,
   getBindings,
-  requireWorkspacePermission
+  requireAnyWorkspacePermission
 } from '@/server/api/middleware/auth'
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
@@ -29,7 +29,7 @@ const adjustStockSchema = z
 export function mountCatalogStockRoutes(router: Hono<AppEnv>): void {
   router.get(
     '/products/:productId/stock-movements',
-    requireWorkspacePermission('products:manage'),
+    requireAnyWorkspacePermission(['products:manage', 'stock:operate']),
     zValidator('param', productIdParam, zodValidationHook),
     zValidator('query', listMovementsQuery, zodValidationHook),
     async (c) =>
@@ -45,7 +45,7 @@ export function mountCatalogStockRoutes(router: Hono<AppEnv>): void {
   )
   router.post(
     '/products/:productId/stock-adjust',
-    requireWorkspacePermission('products:manage'),
+    requireAnyWorkspacePermission(['products:manage', 'stock:operate']),
     zValidator('param', productIdParam, zodValidationHook),
     zValidator('json', adjustStockSchema, zodValidationHook),
     async (c) =>

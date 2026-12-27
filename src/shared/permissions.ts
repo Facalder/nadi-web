@@ -14,6 +14,7 @@ export const APP_PERMISSIONS = [
   'pos:kitchen',
   'products:read',
   'products:manage',
+  'stock:operate',
   'suppliers:read',
   'suppliers:manage',
   'promos:read',
@@ -109,6 +110,7 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
       'pos:kitchen',
       'products:read',
       'products:manage',
+      'stock:operate',
       'suppliers:read',
       'suppliers:manage',
       'promos:read',
@@ -142,7 +144,6 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
       'promos:read',
       'customers:read',
       'customers:manage',
-      'cashflow:read',
       'media:read'
     ]
   },
@@ -155,6 +156,7 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly SystemRoleDefinition[] = [
       'workspace:read',
       'pos:kitchen',
       'products:read',
+      'stock:operate',
       'suppliers:read',
       'promos:read',
       'media:read'

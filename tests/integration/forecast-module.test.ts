@@ -162,17 +162,19 @@ describe('Modul forecast (kalender bisnis Indonesia, rollups, dan proyeksi permi
     expect(listRes.status).toBe(200)
     expect(((await listRes.json()) as { data: { items: unknown[] } }).data.items).toHaveLength(5)
 
-    const rollupsRes = await jsonReq(
+    const insightsRes = await jsonReq(
       app,
       bindings,
       'GET',
-      '/forecast/rollups?days=7',
+      '/dashboard/insights?days=7',
       undefined,
       ownerCookie
     )
-    expect(rollupsRes.status).toBe(200)
+    expect(insightsRes.status).toBe(200)
     expect(
-      ((await rollupsRes.json()) as { data: Array<{ unitsSold: number }> }).data[0]?.unitsSold
+      ((await insightsRes.json()) as { data: { daily: Array<{ units: number }> } }).data.daily.at(
+        -1
+      )?.units
     ).toBe(4)
 
     expect(

@@ -1,7 +1,8 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, isNull, lt, lte, or, sum } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql } from '@/server/db/recipe-stock'
 import {
   businessCalendarEvents,
@@ -41,8 +42,7 @@ export async function loadForecastInputs(
         and(
           eq(products.workspaceId, workspaceId),
           eq(products.itemType, 'finished_good'),
-          eq(products.isActive, true),
-          isNull(products.deletedAt)
+          activeProductFilter()
         )
       ),
     db
@@ -180,26 +180,4 @@ export async function listForecastsCursor(
       asc(demandForecasts.targetDate)
     )
     .limit(params.limit + 1)
-}
-
-export async function listDailyRollupsSummary(
-  db: AppDatabase,
-  workspaceId: string,
-  fromDate: string
-) {
-  return db
-    .select({
-      businessDate: dailySalesRollups.businessDate,
-      unitsSold: sum(dailySalesRollups.unitsSold).mapWith(Number),
-      netRevenueIdr: sum(dailySalesRollups.netRevenueIdr).mapWith(Number)
-    })
-    .from(dailySalesRollups)
-    .where(
-      and(
-        eq(dailySalesRollups.workspaceId, workspaceId),
-        gte(dailySalesRollups.businessDate, fromDate)
-      )
-    )
-    .groupBy(dailySalesRollups.businessDate)
-    .orderBy(desc(dailySalesRollups.businessDate))
 }

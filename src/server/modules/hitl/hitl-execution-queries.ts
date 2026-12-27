@@ -41,7 +41,11 @@ export async function findActiveProductsForExecution(
     return []
   }
   return db
-    .select({ id: products.id })
+    .select({
+      id: products.id,
+      sellPriceIdr: products.sellPriceIdr,
+      costPriceIdr: products.costPriceIdr
+    })
     .from(products)
     .where(
       and(

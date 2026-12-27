@@ -110,3 +110,41 @@ export function buildStockFindings(
   }
   return findings
 }
+
+export function buildOverstockFindings(
+  products: readonly ScreeningProduct[],
+  plan: PurchasePlanDto | undefined
+): Finding[] {
+  const demandByProduct = new Map(
+    (plan?.items ?? []).map((item) => [item.productId, item.dailyDemand])
+  )
+  const findings: Finding[] = []
+  for (const product of products) {
+    if (findings.length >= 5) break
+    if (product.stockQty <= 0) continue
+    const exceedsMax =
+      product.maxStockThreshold !== null &&
+      product.maxStockThreshold !== undefined &&
+      product.maxStockThreshold > 0 &&
+      product.stockQty > product.maxStockThreshold
+    const dailyDemand = demandByProduct.get(product.id) ?? product.unitsSold30d / 30
+    const demand30d = dailyDemand * 30
+    const exceeds30d =
+      demand30d > 0 &&
+      product.stockQty > demand30d &&
+      product.stockQty > Math.max(product.minStockThreshold * 2, 10)
+    if (!exceedsMax && !exceeds30d) continue
+    const detail = exceedsMax
+      ? `Stok ${formatNumberId(product.stockQty)} melebihi batas maksimum ${formatNumberId(product.maxStockThreshold ?? 0)}.`
+      : `Stok ${formatNumberId(product.stockQty)} melebihi perkiraan kebutuhan 30 hari (${formatNumberId(Math.ceil(demand30d))}).`
+    findings.push({
+      id: `overstock:${product.id}`,
+      severity: 'info',
+      title: `${product.name} berpotensi overstock`,
+      detail,
+      actionLabel: 'Tinjau stok',
+      href: DASHBOARD_SUBPATHS.PRODUCTS
+    })
+  }
+  return findings
+}

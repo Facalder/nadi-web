@@ -24,6 +24,7 @@ import {
 import type { AgentRunItem } from '../types'
 import { ApprovalsPageHeader } from './approvals-page-header'
 import { CheckHistoryInsights } from './check-history-insights'
+import { CollaborationReportPanel } from './collaboration-report-panel'
 import { DecidedList, isDecidedProposal } from './decided-list'
 
 const RUN_STATUS_META: Record<string, { label: string; tone: TableStatusTone }> = {
@@ -208,6 +209,7 @@ export function CheckHistoryView() {
             )}
           </TabsTrigger>
           <TabsTrigger value="decisions">Keputusan ({decidedCount})</TabsTrigger>
+          <TabsTrigger value="report">Rapor & Hasil</TabsTrigger>
           <TabsTrigger value="runs">Log Pemeriksaan</TabsTrigger>
         </TabsList>
         <TabsContent value="insights" className="mt-0">
@@ -227,6 +229,9 @@ export function CheckHistoryView() {
         </TabsContent>
         <TabsContent value="decisions" className="mt-0">
           <DecidedList />
+        </TabsContent>
+        <TabsContent value="report" className="mt-0">
+          <CollaborationReportPanel canGovern={hasPermission(permissions, 'ai:governance')} />
         </TabsContent>
         <TabsContent value="runs" className="mt-0">
           <AgentRunsTable runsQuery={runsQuery} />

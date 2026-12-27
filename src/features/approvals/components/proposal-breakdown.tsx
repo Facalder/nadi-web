@@ -8,14 +8,28 @@ import {
 } from '@/components/ui/table'
 import { cn } from 'cn'
 import type { ProposalItem } from '../types'
+import { CatalogBatchPreview } from './catalog-batch-preview'
 import { ProposalDetails } from './proposal-details'
 import { buildProposalTables } from './proposal-tables'
 
 export function ProposalBreakdown({
-  item
+  item,
+  excludedIds,
+  onToggleExclude
 }: {
   item: Pick<ProposalItem, 'actionType' | 'proposedPayload' | 'customerName'>
+  excludedIds?: readonly string[]
+  onToggleExclude?: (id: string) => void
 }) {
+  if (item.actionType === 'catalog_batch_apply') {
+    return (
+      <CatalogBatchPreview
+        payload={item.proposedPayload}
+        excludedIds={excludedIds}
+        onToggleExclude={onToggleExclude}
+      />
+    )
+  }
   const tables = buildProposalTables(item)
   if (tables.length === 0) return <ProposalDetails item={item} />
   return (

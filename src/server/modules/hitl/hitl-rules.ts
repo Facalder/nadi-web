@@ -1,5 +1,6 @@
 import 'server-only'
 import type { PurchasePlanDto, PurchasePlanItemDto } from '@/server/modules/forecast/forecast.types'
+import type { CashflowCategory } from '@/shared/enums'
 import { formatDateId, formatIdr, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { buildFollowUpTemplate } from '@/shared/whatsapp'
 import type { GeneratedInsightDraft, GeneratedProposalDraft } from './hitl.types'
@@ -104,7 +105,7 @@ export function buildFollowUpDrafts(
   promoName: string | null
 ): GeneratedProposalDraft[] {
   return quietCustomers.map((customer) => ({
-    riskTier: 2,
+    riskTier: 1,
     actionType: 'customer_followup_draft',
     dedupeKey: `followup:${customer.maskCode}`,
     title: 'Sapa pelanggan yang lama tidak datang',
@@ -119,6 +120,57 @@ export function buildFollowUpDrafts(
     targetEntityId: null,
     expectedTargetVersion: null
   }))
+}
+
+const EXPENSE_CATEGORY_HINTS: ReadonlyArray<{ category: CashflowCategory; pattern: RegExp }> = [
+  {
+    category: 'bahan_baku',
+    pattern:
+      /(?:kopi|susu|gula|tepung|telur|ayam|daging|sayur|buah|bahan|beras|minyak|bumbu|sirup|es batu)/i
+  },
+  { category: 'gaji', pattern: /(?:gaji|upah|lembur|bonus|thr|kasbon|karyawan|barista|kasir)/i },
+  {
+    category: 'marketing',
+    pattern: /(?:iklan|ads|promo|brosur|spanduk|banner|endorse|instagram|tiktok|meta)/i
+  },
+  {
+    category: 'operasional',
+    pattern:
+      /(?:listrik|air|pdam|wifi|internet|sewa|gas|lpg|plastik|cup|sedotan|kemasan|sabun|servis|ongkir)/i
+  }
+]
+
+export function inferExpenseCategory(description: string): CashflowCategory {
+  for (const rule of EXPENSE_CATEGORY_HINTS) {
+    if (rule.pattern.test(description)) return rule.category
+  }
+  return 'lainnya'
+}
+
+export function buildExpenseCategorizationDrafts(
+  entries: ReadonlyArray<{ id: string; description: string; amountIdr: number }>
+): GeneratedProposalDraft[] {
+  return entries.slice(0, 5).map((entry) => {
+    const category = inferExpenseCategory(entry.description)
+    return {
+      riskTier: 1,
+      actionType: 'expense_categorization',
+      dedupeKey: `expense_cat:${entry.id}`,
+      title: `Kategorikan pengeluaran "${entry.description.slice(0, 40)}"`,
+      rationaleSummary: `Catatan pengeluaran ${formatIdr(entry.amountIdr)} belum memiliki kategori. Disarankan masuk ke kategori "${category}".`,
+      maskedEvidenceRefs: [`cashflow:${entry.id}`],
+      estimatedImpactIdr: entry.amountIdr,
+      proposedPayload: {
+        cashflowEntryId: entry.id,
+        description: entry.description,
+        amountIdr: entry.amountIdr,
+        category
+      },
+      targetEntityType: 'cashflow_entry',
+      targetEntityId: entry.id,
+      expectedTargetVersion: null
+    }
+  })
 }
 
 const listNames = (names: readonly string[]) =>

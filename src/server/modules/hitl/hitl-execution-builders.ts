@@ -6,11 +6,9 @@ import { BadRequestError, ForbiddenError } from '@/server/api/errors'
 import {
   aiActionProposals,
   auditLogs,
-  promos,
   purchaseOrderItems,
   purchaseOrders
 } from '@/server/db/schema'
-import { PROMO_TYPES } from '@/shared/enums'
 import { formatIdr } from '@/shared/format'
 import {
   buildCustomerBlastStatements,
@@ -20,24 +18,12 @@ import {
   type BuildExecutionContext,
   type ExecutionActionDraft
 } from './hitl-execution-ops'
-import {
-  findActiveProductsForExecution,
-  findPromoForExecution,
-  findSupplierForExecution
-} from './hitl-execution-queries'
+import { findActiveProductsForExecution, findSupplierForExecution } from './hitl-execution-queries'
 import { buildModuleActionStatements } from './hitl-module-execution'
 import { redactFreeTextPii } from './hitl-pii-redactor'
+import { buildPromoStatements } from './hitl-promo-execution'
+import { buildCatalogBatchStatements } from './hitl-catalog-batch-execution'
 import { buildStarterDataSeedStatements } from './hitl-starter-execution'
-
-const promoPayloadSchema = z.object({
-  promoId: z.string().min(1).optional(),
-  code: z.string().trim().min(2).max(40).optional(),
-  name: z.string().trim().min(2).max(120).optional(),
-  promoType: z.enum(PROMO_TYPES).default('percentage'),
-  discountValue: z.number().int().min(1).default(10),
-  minPurchaseIdr: z.number().int().min(0).default(0),
-  durationDays: z.number().int().min(1).max(90).default(7)
-})
 
 const poPayloadSchema = z.object({
   supplierId: z.string().min(1),
@@ -56,81 +42,6 @@ const poPayloadSchema = z.object({
 export type ProposalExecutionPlan =
   | { kind: 'stale_conflict'; reason: string }
   | ({ kind: 'ready' } & ExecutionActionDraft)
-
-async function buildPromoStatements(
-  ctx: BuildExecutionContext
-): Promise<ExecutionActionDraft | { conflict: string }> {
-  const parsed = promoPayloadSchema.parse(ctx.payload)
-  if (parsed.promoId) {
-    const existing = await findPromoForExecution(ctx.db, ctx.workspaceId, parsed.promoId)
-    if (!existing) {
-      throw new BadRequestError('Promo target aktivasi tidak ditemukan')
-    }
-    if (
-      ctx.proposal.expectedTargetVersion !== null &&
-      existing.catalogVersion !== ctx.proposal.expectedTargetVersion
-    ) {
-      return {
-        conflict: `Promo catalogVersion berubah (${ctx.proposal.expectedTargetVersion} -> ${existing.catalogVersion})`
-      }
-    }
-    if (
-      existing.promoType === 'percentage' &&
-      existing.discountValue > ctx.limits.maxDiscountPercent
-    ) {
-      throw new ForbiddenError(
-        `Diskon ${existing.discountValue}% melebihi batas delegasi (${ctx.limits.maxDiscountPercent}%)`
-      )
-    }
-    return {
-      statements: [
-        ctx.db
-          .update(promos)
-          .set({
-            isActive: true,
-            sourceProposalId: ctx.proposal.id,
-            catalogVersion: existing.catalogVersion + 1,
-            updatedAt: ctx.now
-          })
-          .where(and(eq(promos.workspaceId, ctx.workspaceId), eq(promos.id, existing.id)))
-      ],
-      executedEntityType: 'promo',
-      executedEntityId: existing.id
-    }
-  }
-
-  if (parsed.promoType === 'percentage' && parsed.discountValue > ctx.limits.maxDiscountPercent) {
-    throw new ForbiddenError(
-      `Diskon ${parsed.discountValue}% melebihi batas delegasi (${ctx.limits.maxDiscountPercent}%)`
-    )
-  }
-  const promoId = crypto.randomUUID()
-  const code = parsed.code ?? `AI-${promoId.slice(0, 6).toUpperCase()}`
-  const name = parsed.name ?? `Promo AI ${code}`
-  const endsAt = new Date(ctx.now.getTime() + parsed.durationDays * 86_400_000)
-
-  return {
-    statements: [
-      ctx.db.insert(promos).values({
-        id: promoId,
-        workspaceId: ctx.workspaceId,
-        code,
-        name,
-        promoType: parsed.promoType,
-        discountValue: parsed.discountValue,
-        minPurchaseIdr: parsed.minPurchaseIdr,
-        startsAt: ctx.now,
-        endsAt,
-        isActive: true,
-        sourceProposalId: ctx.proposal.id,
-        createdAt: ctx.now,
-        updatedAt: ctx.now
-      })
-    ],
-    executedEntityType: 'promo',
-    executedEntityId: promoId
-  }
-}
 
 async function buildPoStatements(ctx: BuildExecutionContext): Promise<ExecutionActionDraft> {
   const parsed = poPayloadSchema.parse(ctx.payload)
@@ -228,6 +139,9 @@ export async function buildProposalExecutionPlan(
       break
     case 'starter_data_seed':
       result = await buildStarterDataSeedStatements(ctx)
+      break
+    case 'catalog_batch_apply':
+      result = await buildCatalogBatchStatements(ctx)
       break
     case 'role_create':
     case 'customer_create':

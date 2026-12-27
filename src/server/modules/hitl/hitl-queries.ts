@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, getTableColumns, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gt, isNull, lt, lte, notInArray, or } from 'drizzle-orm'
 import { inIds } from '@/server/db/bulk-statements'
 import type { AppDatabase } from '@/server/db/client'
 import {
@@ -46,6 +46,8 @@ export async function listInsightsCursor(
   }
   if (query.unacknowledgedOnly) {
     conditions.push(isNull(aiInsights.acknowledgedAt))
+    const stillValid = or(isNull(aiInsights.validUntil), gt(aiInsights.validUntil, new Date()))
+    if (stillValid) conditions.push(stillValid)
   }
   if (cursor) {
     const cond = buildCursorCondition(aiInsights.id, aiInsights.createdAt, cursor)
@@ -250,4 +252,18 @@ export async function findCustomerNamesByMaskCodes(
       )
     )
   return new Map(rows.map((row) => [row.maskCode, row.fullName]))
+}
+
+export async function findExpiredPendingProposals(db: AppDatabase, now: Date, limit: number) {
+  return db
+    .select({ id: aiActionProposals.id })
+    .from(aiActionProposals)
+    .where(
+      and(
+        eq(aiActionProposals.status, 'pending_approval'),
+        isNull(aiActionProposals.deletedAt),
+        lte(aiActionProposals.expiresAt, now)
+      )
+    )
+    .limit(limit)
 }

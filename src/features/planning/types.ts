@@ -14,12 +14,23 @@ export type PurchasePlanItem = {
   supplierName: string | null
 }
 
+export type ForecastBacktest = {
+  evaluatedDays: number
+  modelMae: number
+  naiveMae: number
+  modelWmape: number
+  naiveWmape: number
+  beatsNaive: boolean
+  points: Array<{ date: string; actualUnits: number; predictedUnits: number }>
+}
+
 export type PurchasePlan = {
   today: string
   hasSalesData: boolean
   items: PurchasePlanItem[]
   busyDays: Array<{ date: string; titles: string[]; upliftPercent: number }>
   menus: Array<{ productId: string; name: string; tomorrowUnits: number; weekUnits: number }>
+  backtest?: ForecastBacktest | null
 }
 
 export type CalendarEventItem = {

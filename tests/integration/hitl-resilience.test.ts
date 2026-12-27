@@ -1,7 +1,7 @@
 import { applyD1Migrations, type D1Migration } from 'cloudflare:test'
 import { env as cfEnv } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '@/server/api/app'
 import { ServiceUnavailableError } from '@/server/api/errors'
 import { createDbClient } from '@/server/db/client'
@@ -256,5 +256,30 @@ describe('Modul HITL resiliensi, stale conflict, dan cron', () => {
 
   it('menegakkan stale_conflict, isolasi error LLM dari POS, kill-switch, dan cron expiry', async () => {
     await verifyStaleConflictAndCron(bindings)
+  })
+
+  it('mengembalikan status running segera saat background: true dan menyelesaikan scan di latar', async () => {
+    const app = createApiApp()
+    const { ownerCookie } = await setupWorkspaceForResilience(app, bindings)
+    const scanRes = await jsonReq(
+      app,
+      bindings,
+      'POST',
+      '/hitl/scan',
+      { force: true, background: true },
+      ownerCookie
+    )
+    expect(scanRes.status).toBe(201)
+    const scanBody = (await scanRes.json()) as { data: { run: { id: string; status: string } } }
+    expect(scanBody.data.run.status).toBe('running')
+
+    await vi.waitFor(async () => {
+      const runsRes = await jsonReq(app, bindings, 'GET', '/hitl/runs', undefined, ownerCookie)
+      const runsBody = (await runsRes.json()) as {
+        data: { items: Array<{ id: string; status: string }> }
+      }
+      const match = runsBody.data.items.find((item) => item.id === scanBody.data.run.id)
+      expect(match?.status).toBe('completed')
+    })
   })
 })

@@ -253,10 +253,11 @@ export async function triggerWorkspaceScan(
   input: TriggerScanInput,
   bindings: RuntimeBindings,
   requestId?: string,
-  deps?: HitlServiceDeps
+  deps?: HitlServiceDeps,
+  waitUntil?: (promise: Promise<unknown>) => void
 ): Promise<ScanResultDto> {
   const workspace = requireActiveWorkspace(actor)
-  const result = await runWorkspaceScanCore(
+  return runWorkspaceScanCore(
     requireDb(bindings),
     bindings,
     {
@@ -266,12 +267,13 @@ export async function triggerWorkspaceScan(
       triggeredBy: actor.userId,
       actorRole: workspace.roleSlug,
       force: input.force ?? true,
+      background: input.background,
       throwOnBlocked: true,
       requestId
     },
-    deps
+    deps,
+    waitUntil
   )
-  return result
 }
 
 export async function openWorkspaceMessage(

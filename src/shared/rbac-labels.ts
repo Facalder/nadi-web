@@ -18,6 +18,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroupDef[] = [
     permissions: [
       'products:read',
       'products:manage',
+      'stock:operate',
       'suppliers:read',
       'suppliers:manage',
       'promos:read',

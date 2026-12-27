@@ -10,12 +10,14 @@ import {
   AI_INSIGHT_TYPES,
   AI_PROPOSAL_STATUSES,
   AI_REPORT_PERIODS,
-  MESSAGE_SIMULATION_STATUSES
+  MESSAGE_SIMULATION_STATUSES,
+  PROPOSAL_DECISION_REASONS
 } from '@/shared/enums'
 import { zodValidationHook } from '@/server/api/async-handler'
 import {
   getActorOrThrow,
   getBindings,
+  requireAnyWorkspacePermission,
   requireAuth,
   requireWorkspacePermission
 } from '@/server/api/middleware/auth'
@@ -32,6 +34,9 @@ import {
   openWorkspaceMessage,
   triggerWorkspaceScan
 } from './hitl.service'
+import { listStockCountTasks, submitStockCountTask } from './hitl-field-check.service'
+import { getCollaborationReport, resetWorkspaceLearning } from './hitl-report.service'
+import { rollbackExecutedProposal } from './hitl-rollback.service'
 import { getStoreScreening, proposeFromScreening } from './hitl-screening.service'
 
 const listInsightsQuerySchema = z.object({
@@ -67,17 +72,24 @@ const listSimulationsQuerySchema = z.object({
 const triggerScanSchema = z.object({
   triggerType: z.enum(AI_AGENT_TRIGGER_TYPES).optional(),
   reportPeriod: z.enum(AI_REPORT_PERIODS).optional(),
-  force: z.boolean().optional()
+  force: z.boolean().optional(),
+  background: z.boolean().optional()
 })
 
 const decideProposalSchema = z.object({
-  decision: z.enum(['approve', 'reject']),
+  decision: z.enum(['approve', 'reject', 'escalate']),
   modifiedPayload: z.record(z.string(), z.unknown()).optional(),
+  decisionReason: z.enum(PROPOSAL_DECISION_REASONS).optional(),
   decisionNote: z.string().trim().max(400).optional(),
   idempotencyKey: z.string().trim().min(1).max(120).optional()
 })
 
 const screeningProposalSchema = z.object({ findingId: z.string().trim().min(1).max(120) })
+
+const submitFieldCheckSchema = z.object({
+  countedQty: z.number().int().min(0).max(1_000_000),
+  note: z.string().trim().max(240).optional()
+})
 
 function registerReadRoutes(app: Hono<AppEnv>) {
   app.get(
@@ -155,11 +167,20 @@ function registerMutationRoutes(app: Hono<AppEnv>) {
     aiRateLimitMiddleware(),
     zValidator('json', triggerScanSchema, zodValidationHook),
     async (c) => {
+      const waitUntil = (promise: Promise<unknown>) => {
+        try {
+          c.executionCtx.waitUntil(promise)
+        } catch {
+          void promise
+        }
+      }
       const result = await triggerWorkspaceScan(
         getActorOrThrow(c),
         c.req.valid('json'),
         getBindings(c),
-        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER),
+        undefined,
+        waitUntil
       )
       return jsonCreated(c, result)
     }
@@ -215,10 +236,64 @@ function registerMutationRoutes(app: Hono<AppEnv>) {
   )
 }
 
+function registerLearningAndFieldRoutes(app: Hono<AppEnv>) {
+  app.get('/field-checks', requireAnyWorkspacePermission(['ai:read', 'stock:operate']), async (c) =>
+    jsonOk(c, await listStockCountTasks(getActorOrThrow(c), getBindings(c)))
+  )
+
+  app.post(
+    '/field-checks/:taskId/submit',
+    requireAnyWorkspacePermission(['stock:operate', 'products:manage']),
+    zValidator('json', submitFieldCheckSchema, zodValidationHook),
+    async (c) =>
+      jsonOk(
+        c,
+        await submitStockCountTask(
+          getActorOrThrow(c),
+          c.req.param('taskId'),
+          c.req.valid('json'),
+          getBindings(c),
+          c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+        )
+      )
+  )
+
+  app.get('/report', requireWorkspacePermission('ai:read'), async (c) =>
+    jsonOk(c, await getCollaborationReport(getActorOrThrow(c), getBindings(c)))
+  )
+
+  app.post('/learning/reset', requireWorkspacePermission('ai:governance'), async (c) =>
+    jsonOk(
+      c,
+      await resetWorkspaceLearning(
+        getActorOrThrow(c),
+        getBindings(c),
+        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+      )
+    )
+  )
+
+  app.post(
+    '/proposals/:proposalId/rollback',
+    requireWorkspacePermission('ai:approve_critical'),
+    async (c) =>
+      jsonOk(
+        c,
+        await rollbackExecutedProposal(
+          getActorOrThrow(c),
+          c.req.param('proposalId'),
+          getBindings(c),
+          c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+        )
+      )
+  )
+}
+
 export function createHitlController() {
   const app = new Hono<AppEnv>()
   app.use('*', requireAuth())
   registerReadRoutes(app)
   registerMutationRoutes(app)
+  registerLearningAndFieldRoutes(app)
   return app
 }

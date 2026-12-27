@@ -11,7 +11,9 @@ import {
 } from '@/components/layout/state-views'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuthMeQuery } from '@/features/auth'
+import { ChatWorkflowsTab } from '@/features/chat'
 import { hasPermission } from '@/shared/permissions'
 import { useGovernancePolicyQuery, useSettingsMutations } from '../hooks/use-settings'
 import { HaltAssistantDialog } from './halt-assistant-dialog'
@@ -86,6 +88,21 @@ export function AssistantSettingsView() {
               await mutations.savePolicy.mutateAsync(p)
             }}
           />
+          <Card>
+            <CardHeader>
+              <CardTitle>Aturan Otomatis Toko</CardTitle>
+              <CardDescription>
+                Pantau stok menipis, tutup shift, lonjakan pengeluaran, atau target omzet otomatis
+                tanpa perlu membuka obrolan.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ChatWorkflowsTab
+                workspaceId={meQuery.data?.activeWorkspace?.workspaceId}
+                permissions={permissions}
+              />
+            </CardContent>
+          </Card>
           <HaltAssistantDialog
             open={haltOpen}
             pending={mutations.haltAssistant.isPending}

@@ -218,6 +218,7 @@ export const AI_ACTION_TYPE_LABELS: Record<AiActionType, string> = {
   customer_blast_simulate: 'Pesan ke Pelanggan',
   stock_adjustment_apply: 'Sesuaikan Stok',
   starter_data_seed: 'Isi Data Awal Toko',
+  catalog_batch_apply: 'Ubah Katalog Massal',
   role_create: 'Buat Jabatan Baru',
   customer_create: 'Catat Pelanggan',
   cashflow_create: 'Catat Arus Kas',

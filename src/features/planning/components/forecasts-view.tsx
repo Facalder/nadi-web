@@ -24,8 +24,40 @@ import {
 import { formatDateId, formatNumberId } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import { usePurchasePlanQuery } from '../hooks/use-planning'
-import type { PurchasePlan, PurchasePlanItem } from '../types'
+import type { ForecastBacktest, PurchasePlan, PurchasePlanItem } from '../types'
+import { BacktestChart } from './backtest-chart'
 import { PurchasePlanCard } from './purchase-plan-card'
+
+function BacktestCard({ backtest }: { backtest: ForecastBacktest }) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>Uji akurasi perkiraan ({backtest.evaluatedDays} hari terakhir)</CardTitle>
+        <Badge variant={backtest.beatsNaive ? 'secondary' : 'outline'}>
+          {backtest.beatsNaive
+            ? 'Lebih akurat dari tebakan minggu lalu'
+            : 'Masih kalah dari tebakan minggu lalu'}
+        </Badge>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+        <div className="flex flex-col gap-0.5 rounded-md border border-border p-3">
+          <span className="text-xs text-muted-foreground">Rata-rata selisih perkiraan NADI</span>
+          <span className="type-numeric text-base font-semibold text-foreground">
+            {backtest.modelMae.toLocaleString('id-ID')} porsi/hari ({backtest.modelWmape}%)
+          </span>
+        </div>
+        <div className="flex flex-col gap-0.5 rounded-md border border-border p-3">
+          <span className="text-xs text-muted-foreground">
+            Pembanding: &ldquo;sama seperti minggu lalu&rdquo;
+          </span>
+          <span className="type-numeric text-base font-semibold text-foreground">
+            {backtest.naiveMae.toLocaleString('id-ID')} porsi/hari ({backtest.naiveWmape}%)
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 function upliftLabel(percent: number): string {
   if (percent > 0) return `Ramai +${percent}%`
@@ -137,6 +169,15 @@ export function ForecastsView() {
       {query.data && (
         <>
           <PurchasePlanCard plan={query.data} onOrder={canOrder ? setSelectedItem : null} />
+          {query.data.backtest && (
+            <>
+              <BacktestCard backtest={query.data.backtest} />
+              <BacktestChart
+                points={query.data.backtest.points}
+                onRetry={() => void query.refetch()}
+              />
+            </>
+          )}
           <div className="grid items-start gap-5 lg:grid-cols-2">
             <BusyDaysCard days={query.data.busyDays} />
             {query.data.menus.length > 0 && <MenuOutlookCard menus={query.data.menus} />}

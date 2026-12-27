@@ -78,7 +78,7 @@ function prepareStarterSeedData(
       id,
       name,
       sku: claimSku(payloadSku, takenSkus),
-      category: resolveCategory(redactFreeTextPii(item.category).slice(0, 60)),
+      category: resolveCategory(redactFreeTextPii(item.category).slice(0, 60), item.itemType),
       sellPriceIdr: item.itemType === 'raw_material' ? 0 : item.sellPriceIdr
     })
   }
@@ -138,7 +138,7 @@ function buildSeedBatchStatements(
       ...buildEnsureCategoryStatements(
         ctx.db,
         ctx.workspaceId,
-        newProducts.map((item) => item.category),
+        newProducts.map((item) => ({ name: item.category, itemType: item.itemType })),
         ctx.now
       ),
       ...buildInsertStatements(

@@ -54,6 +54,13 @@ export type MaskedScanContext = {
   shiftVariances: Array<{ varianceIdr: number; openedAt: string }>
   maskedCustomers: MaskedScanCustomer[]
   expenseSummaryIdr: number
+  ownerPreferences?: {
+    totalDecided: number
+    approvedCount: number
+    rejectedCount: number
+    topRejectionReasons: string[]
+    adjustedProductCount: number
+  }
 }
 
 export function redactFreeTextPii(text: string): string {

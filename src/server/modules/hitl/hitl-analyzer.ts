@@ -13,7 +13,12 @@ import {
 } from '@/shared/enums'
 import { redactFreeTextPii } from './hitl-pii-redactor'
 import type { aiActionProposals } from '@/server/db/schema'
-import type { GeneratedInsightDraft, GeneratedProposalDraft, ProposalDto } from './hitl.types'
+import type {
+  GeneratedInsightDraft,
+  GeneratedProposalDraft,
+  ProposalDto,
+  ProposalEvidence
+} from './hitl.types'
 
 type ProposalRow = typeof aiActionProposals.$inferSelect
 
@@ -42,6 +47,36 @@ export function parseJsonArraySafe(raw: string): string[] {
   }
 }
 
+function parseEvidenceSafe(raw: string | null): ProposalEvidence | null {
+  const obj = parseJsonObjectSafe(raw)
+  if (!obj) return null
+  if (
+    (obj.source !== 'rule' && obj.source !== 'model') ||
+    (obj.confidence !== 'high' && obj.confidence !== 'medium' && obj.confidence !== 'low') ||
+    typeof obj.dataDays !== 'number'
+  ) {
+    return null
+  }
+  const metrics = Array.isArray(obj.metrics)
+    ? obj.metrics.filter(
+        (m): m is { label: string; value: string } =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          typeof (m as { label?: unknown }).label === 'string' &&
+          typeof (m as { value?: unknown }).value === 'string'
+      )
+    : []
+  return {
+    source: obj.source,
+    confidence: obj.confidence,
+    dataDays: obj.dataDays,
+    metrics,
+    ...(typeof obj.adjustedFromEdits === 'number'
+      ? { adjustedFromEdits: obj.adjustedFromEdits }
+      : {})
+  }
+}
+
 export function mapProposalDto(row: ProposalRow): ProposalDto {
   return {
     id: row.id,
@@ -63,7 +98,12 @@ export function mapProposalDto(row: ProposalRow): ProposalDto {
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     decidedBy: row.decidedBy,
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
+    decisionReason: row.decisionReason ?? null,
     decisionNote: row.decisionNote,
+    escalatedBy: row.escalatedBy ?? null,
+    escalatedAt: row.escalatedAt ? row.escalatedAt.toISOString() : null,
+    escalatedNote: row.escalatedNote ?? null,
+    evidence: parseEvidenceSafe(row.evidenceJson ?? null),
     executedAt: row.executedAt ? row.executedAt.toISOString() : null,
     executedEntityType: row.executedEntityType,
     executedEntityId: row.executedEntityId,

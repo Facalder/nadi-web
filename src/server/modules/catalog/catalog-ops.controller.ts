@@ -63,7 +63,7 @@ const promoItemSchema = z
 
 const createPromoSchema = z
   .object({
-    code: z.string().trim().min(2).max(40),
+    code: z.string().trim().min(2).max(40).optional(),
     name: z.string().trim().min(2).max(120),
     promoType: z.enum(PROMO_TYPES),
     discountValue: z.number().int().min(1).max(100000000),

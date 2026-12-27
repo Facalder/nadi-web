@@ -109,6 +109,8 @@ function describeProposal(item: DetailSource): Row[] {
       ]
     case 'starter_data_seed':
       return describeStarterSeed(payload)
+    case 'catalog_batch_apply':
+      return [{ label: 'Ringkasan', value: readText(payload.title) || 'Perubahan katalog massal' }]
     case 'role_create': {
       const perms = Array.isArray(payload.permissions) ? payload.permissions : []
       return [

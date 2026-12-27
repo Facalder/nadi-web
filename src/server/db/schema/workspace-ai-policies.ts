@@ -33,6 +33,7 @@ export const workspaceAiPolicies = sqliteTable(
       .default(false),
     autoRestockMaxOrderIdr: integer('auto_restock_max_order_idr').notNull().default(500000),
     autoRestockDailyMaxIdr: integer('auto_restock_daily_max_idr').notNull().default(1500000),
+    learningResetAt: integer('learning_reset_at', { mode: 'timestamp_ms' }),
     updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(nowMsDefault)
   },

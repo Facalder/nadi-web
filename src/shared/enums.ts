@@ -176,6 +176,7 @@ export const AI_ACTION_TYPES = [
   'customer_blast_simulate',
   'stock_adjustment_apply',
   'starter_data_seed',
+  'catalog_batch_apply',
   'role_create',
   'customer_create',
   'cashflow_create',
@@ -202,6 +203,17 @@ export const AI_PROPOSAL_STATUSES = [
   'halted_by_kill_switch'
 ] as const
 export type AiProposalStatus = (typeof AI_PROPOSAL_STATUSES)[number]
+
+export const PROPOSAL_DECISION_REASONS = [
+  'too_expensive',
+  'bad_timing',
+  'wrong_quantity',
+  'already_handled',
+  'not_suitable',
+  'other'
+] as const
+export type ProposalDecisionReason = (typeof PROPOSAL_DECISION_REASONS)[number]
+export { PROPOSAL_DECISION_REASON_LABELS } from './hitl-labels'
 
 export const AI_TARGET_ENTITY_TYPES = [
   'product',

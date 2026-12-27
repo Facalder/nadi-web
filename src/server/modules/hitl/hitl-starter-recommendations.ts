@@ -217,7 +217,7 @@ export function buildStarterSeedProposalDraft(options: {
 
   const summary = describeStarterCounts(payload)
   return {
-    riskTier: 2,
+    riskTier: 1,
     actionType: 'starter_data_seed',
     dedupeKey: `starter_seed:${options.gaps.gapKey}`,
     title: `Tambahkan data awal ${payload.businessLabel}`,

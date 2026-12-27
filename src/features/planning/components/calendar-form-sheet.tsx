@@ -1,17 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { CalendarBlankIcon } from '@phosphor-icons/react'
 import { Label } from '@/components/ui/label'
 import { useForm } from '@tanstack/react-form'
+import { DatePickerField } from '@/components/layout/date-picker-field'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { NumberStepperField } from '@/components/layout/number-stepper-field'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -22,56 +18,9 @@ import {
 } from '@/components/ui/select'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import { CALENDAR_EVENT_CATEGORIES } from '@/shared/enums'
-import { CALENDAR_CATEGORY_LABELS, formatDateId } from '@/shared/format'
+import { CALENDAR_CATEGORY_LABELS } from '@/shared/format'
 import { calendarEventFormSchema } from '@/shared/ops-schemas'
 import type { CalendarEventPayload } from '../types'
-
-function parseIsoDate(value: string): Date | undefined {
-  const parts = value.split('-').map(Number)
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return undefined
-  return new Date(parts[0], parts[1] - 1, parts[2])
-}
-
-function toIsoDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function EventDatePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const selected = parseIsoDate(value)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            id="cal-date"
-            className="w-full justify-between font-normal"
-          />
-        }
-      >
-        <span>{value ? formatDateId(value) : 'Pilih tanggal…'}</span>
-        <CalendarBlankIcon aria-hidden="true" className="text-muted-foreground" />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="single"
-          selected={selected}
-          defaultMonth={selected}
-          onSelect={(date) => {
-            if (!date) return
-            onChange(toIsoDate(date))
-            setOpen(false)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 function useCalendarForm(
   initialDate: string,
@@ -171,13 +120,13 @@ export function CalendarFormSheet({
       </form.Field>
       <form.Field name="eventDate">
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="cal-date">Tanggal</FieldLabel>
-            <EventDatePicker
-              value={field.state.value}
-              onChange={(next) => field.handleChange(next)}
-            />
-          </Field>
+          <DatePickerField
+            id="cal-date"
+            label="Tanggal"
+            value={field.state.value}
+            error={getFirstFieldError(field.state.meta.errors, form.state.submissionAttempts > 0)}
+            onChange={field.handleChange}
+          />
         )}
       </form.Field>
       <form.Field name="eventCategory">

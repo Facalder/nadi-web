@@ -97,7 +97,8 @@ export function sumExpenses(cashflows: ScanInputs['cashflows']): number {
 
 export function buildMaskedContext(
   inputs: ScanInputs,
-  sales: ReturnType<typeof summarizeSales>
+  sales: ReturnType<typeof summarizeSales>,
+  ownerPreferences?: MaskedScanContext['ownerPreferences']
 ): MaskedScanContext {
   const sold = (productId: string) => sales.soldByProduct.get(productId) ?? 0
   const finishedGoodCount = inputs.products.filter((p) => p.itemType === 'finished_good').length
@@ -126,7 +127,8 @@ export function buildMaskedContext(
       openedAt: shift.openedAt.toISOString()
     })),
     maskedCustomers: inputs.customers,
-    expenseSummaryIdr: sumExpenses(inputs.cashflows)
+    expenseSummaryIdr: sumExpenses(inputs.cashflows),
+    ...(ownerPreferences && ownerPreferences.totalDecided > 0 ? { ownerPreferences } : {})
   }
 }
 

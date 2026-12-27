@@ -17,11 +17,7 @@ import {
   listWorkspaceCalendarEvents,
   updateWorkspaceCalendarEvent
 } from './forecast-calendar.service'
-import {
-  generateWorkspaceForecasts,
-  listWorkspaceForecasts,
-  listWorkspaceRollups
-} from './forecast.service'
+import { generateWorkspaceForecasts, listWorkspaceForecasts } from './forecast.service'
 import { getWorkspacePurchasePlan } from './purchase-plan.service'
 
 const DATE_YMD_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -61,10 +57,6 @@ const generateForecastSchema = z
     horizonType: z.enum(FORECAST_HORIZON_TYPES).optional()
   })
   .strict()
-
-const rollupsQuery = z.object({
-  days: z.coerce.number().int().min(1).max(90).optional().default(30)
-})
 
 function mountCalendarRoutes(router: Hono<AppEnv>): void {
   router.get(
@@ -155,15 +147,6 @@ export function createForecastController() {
         c,
         await generateWorkspaceForecasts(getActorOrThrow(c), c.req.valid('json'), getBindings(c))
       )
-  )
-  router.get(
-    '/rollups',
-    requireWorkspacePermission('forecast:read'),
-    zValidator('query', rollupsQuery, zodValidationHook),
-    async (c) => {
-      const { days } = c.req.valid('query')
-      return jsonOk(c, await listWorkspaceRollups(getActorOrThrow(c), days, getBindings(c)))
-    }
   )
 
   return router

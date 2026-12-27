@@ -6,6 +6,7 @@ import { zodValidationHook } from '@/server/api/async-handler'
 import {
   getActorOrThrow,
   getBindings,
+  requireAnyWorkspacePermission,
   requireWorkspacePermission
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
@@ -106,7 +107,7 @@ export function mountCatalogPoRoutes(router: Hono<AppEnv>): void {
   )
   router.post(
     '/purchase-orders/:poId/receive',
-    requireWorkspacePermission('suppliers:manage'),
+    requireAnyWorkspacePermission(['suppliers:manage', 'stock:operate']),
     zValidator('param', poIdParam, zodValidationHook),
     zValidator('query', receivePoQuerySchema, zodValidationHook),
     async (c) => {

@@ -89,7 +89,7 @@ function toPromoDraft(
   if (!parsed.success || parsed.data.discountValue > maxDiscountPercent) return null
   return {
     ...draft,
-    riskTier: 2,
+    riskTier: 1,
     actionType: 'promo_draft',
     dedupeKey: `promo:${parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     title: `Promo ${parsed.data.name} diskon ${parsed.data.discountValue}%`,

@@ -1,7 +1,8 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { formatBusinessDate } from '@/server/api/module-helpers'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql, hasRecipeSql } from '@/server/db/recipe-stock'
 import {
   aiActionProposals,
@@ -22,13 +23,23 @@ import {
 import { addDaysToDateKey } from '@/shared/calendar-dates'
 import { loadCatalogGapStats } from './hitl-execution-queries'
 
-export async function findSuppressedDedupeKeys(
+export async function loadDecisionHistoryForLearning(
   db: AppDatabase,
   workspaceId: string,
   since: Date
-): Promise<Set<string>> {
-  const rows = await db
-    .select({ dedupeKey: aiActionProposals.dedupeKey })
+) {
+  return db
+    .select({
+      dedupeKey: aiActionProposals.dedupeKey,
+      actionType: aiActionProposals.actionType,
+      status: aiActionProposals.status,
+      decisionReason: aiActionProposals.decisionReason,
+      decidedAt: aiActionProposals.decidedAt,
+      proposedPayloadJson: aiActionProposals.proposedPayloadJson,
+      approvedPayloadJson: aiActionProposals.approvedPayloadJson,
+      poStatus: purchaseOrders.status,
+      poUpdatedAt: purchaseOrders.updatedAt
+    })
     .from(aiActionProposals)
     .leftJoin(purchaseOrders, eq(purchaseOrders.id, aiActionProposals.executedEntityId))
     .where(
@@ -37,20 +48,12 @@ export async function findSuppressedDedupeKeys(
         isNull(aiActionProposals.deletedAt),
         or(
           eq(aiActionProposals.status, 'pending_approval'),
-          and(
-            inArray(aiActionProposals.status, ['rejected', 'dismissed']),
-            gte(aiActionProposals.decidedAt, since)
-          ),
-          and(
-            eq(aiActionProposals.status, 'executed'),
-            eq(aiActionProposals.actionType, 'price_change_apply'),
-            gte(aiActionProposals.decidedAt, since)
-          ),
-          and(eq(purchaseOrders.status, 'cancelled'), gte(purchaseOrders.updatedAt, since))
+          gte(aiActionProposals.decidedAt, since),
+          gte(purchaseOrders.updatedAt, since)
         )
       )
     )
-  return new Set(rows.map((row) => row.dedupeKey))
+    .limit(200)
 }
 
 async function loadCoreScanEntities(db: AppDatabase, workspaceId: string) {
@@ -94,13 +97,7 @@ async function loadCoreScanEntities(db: AppDatabase, workspaceId: string) {
         catalogVersion: products.catalogVersion
       })
       .from(products)
-      .where(
-        and(
-          eq(products.workspaceId, workspaceId),
-          eq(products.isActive, true),
-          isNull(products.deletedAt)
-        )
-      ),
+      .where(and(eq(products.workspaceId, workspaceId), activeProductFilter())),
     loadCatalogGapStats(db, workspaceId)
   ])
   return {
@@ -151,7 +148,13 @@ async function loadActivityScanData(db: AppDatabase, workspaceId: string, now: D
       .orderBy(desc(customers.totalSpentIdr))
       .limit(30),
     db
-      .select({ entryType: cashflowEntries.entryType, amountIdr: cashflowEntries.amountIdr })
+      .select({
+        id: cashflowEntries.id,
+        entryType: cashflowEntries.entryType,
+        category: cashflowEntries.category,
+        description: cashflowEntries.description,
+        amountIdr: cashflowEntries.amountIdr
+      })
       .from(cashflowEntries)
       .where(and(eq(cashflowEntries.workspaceId, workspaceId), isNull(cashflowEntries.deletedAt)))
       .orderBy(desc(cashflowEntries.occurredAt))
@@ -169,21 +172,24 @@ export async function loadWorkspaceScanInputs(db: AppDatabase, workspaceId: stri
 }
 
 export async function findFollowUpPromo(db: AppDatabase, workspaceId: string, now: Date) {
-  const rows = await db
-    .select({ name: promos.name })
-    .from(promos)
-    .where(
-      and(
-        eq(promos.workspaceId, workspaceId),
-        eq(promos.isActive, true),
-        isNull(promos.deletedAt),
-        or(isNull(promos.startsAt), lte(promos.startsAt, now)),
-        or(isNull(promos.endsAt), gte(promos.endsAt, now))
-      )
-    )
-    .orderBy(desc(promos.createdAt))
-    .limit(1)
-  return rows[0]?.name ?? null
+  return (
+    (
+      await db
+        .select({ name: promos.name })
+        .from(promos)
+        .where(
+          and(
+            eq(promos.workspaceId, workspaceId),
+            eq(promos.isActive, true),
+            isNull(promos.deletedAt),
+            or(isNull(promos.startsAt), lte(promos.startsAt, now)),
+            or(isNull(promos.endsAt), gte(promos.endsAt, now))
+          )
+        )
+        .orderBy(desc(promos.createdAt))
+        .limit(1)
+    )[0]?.name ?? null
+  )
 }
 
 export async function findQuietCustomers(
@@ -210,22 +216,24 @@ export async function findQuietCustomers(
     .limit(options.limit)
 }
 
-export async function countModelRunsSince(db: AppDatabase, workspaceId: string, since: Date) {
-  const rows = await db
-    .select({ total: sql<number>`count(*)` })
-    .from(aiAgentRuns)
-    .where(
-      and(
-        eq(aiAgentRuns.workspaceId, workspaceId),
-        gte(aiAgentRuns.createdAt, since),
-        sql`${aiAgentRuns.modelId} <> 'deterministic-fallback'`
-      )
-    )
-  return Number(rows[0]?.total ?? 0)
-}
+export const countModelRunsSince = async (db: AppDatabase, workspaceId: string, since: Date) =>
+  Number(
+    (
+      await db
+        .select({ total: sql<number>`count(*)` })
+        .from(aiAgentRuns)
+        .where(
+          and(
+            eq(aiAgentRuns.workspaceId, workspaceId),
+            gte(aiAgentRuns.createdAt, since),
+            sql`${aiAgentRuns.modelId} <> 'deterministic-fallback'`
+          )
+        )
+    )[0]?.total ?? 0
+  )
 
 export async function findOwnerContact(db: AppDatabase, workspaceId: string) {
-  const rows = await db
+  const [row] = await db
     .select({
       email: user.email,
       name: user.name,
@@ -243,7 +251,7 @@ export async function findOwnerContact(db: AppDatabase, workspaceId: string) {
     )
     .where(eq(workspaces.id, workspaceId))
     .limit(1)
-  return rows[0] ?? null
+  return row ?? null
 }
 
 export async function findDueCronWorkspaces(db: AppDatabase, now: Date, limit: number) {
@@ -278,16 +286,4 @@ export async function findDueCronWorkspaces(db: AppDatabase, now: Date, limit: n
     .limit(limit)
 }
 
-export async function findExpiredPendingProposals(db: AppDatabase, now: Date, limit: number) {
-  return db
-    .select({ id: aiActionProposals.id })
-    .from(aiActionProposals)
-    .where(
-      and(
-        eq(aiActionProposals.status, 'pending_approval'),
-        isNull(aiActionProposals.deletedAt),
-        lte(aiActionProposals.expiresAt, now)
-      )
-    )
-    .limit(limit)
-}
+export { findExpiredPendingProposals } from './hitl-queries'

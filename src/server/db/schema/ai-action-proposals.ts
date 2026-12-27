@@ -6,6 +6,7 @@ import {
   AI_PROPOSAL_STATUSES,
   AI_RISK_TIERS,
   AI_TARGET_ENTITY_TYPES,
+  PROPOSAL_DECISION_REASONS,
   type AiProposalStatus
 } from '@/shared/enums'
 import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
@@ -41,7 +42,12 @@ export const aiActionProposals = sqliteTable(
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
     decidedAt: integer('decided_at', { mode: 'timestamp_ms' }),
+    decisionReason: text('decision_reason', { enum: PROPOSAL_DECISION_REASONS }),
     decisionNote: text('decision_note'),
+    escalatedBy: text('escalated_by').references(() => user.id, { onDelete: 'set null' }),
+    escalatedAt: integer('escalated_at', { mode: 'timestamp_ms' }),
+    escalatedNote: text('escalated_note'),
+    evidenceJson: text('evidence_json'),
     executedAt: integer('executed_at', { mode: 'timestamp_ms' }),
     executedEntityType: text('executed_entity_type'),
     executedEntityId: text('executed_entity_id'),

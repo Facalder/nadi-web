@@ -181,7 +181,7 @@ export function HeaderApprovalsPeek({ count }: { count: number }) {
   const routes = useDashboardRoutes()
   const { openQuickAction } = useQuickActions()
   const [open, setOpen] = useState(false)
-  const proposalsQuery = useProposalsQuery({ status: 'pending', limit: 3 }, open)
+  const proposalsQuery = useProposalsQuery({ status: 'pending_approval', limit: 3 }, open)
   const decideMutation = useDecideProposalMutation()
   const items = proposalsQuery.data?.items ?? []
 

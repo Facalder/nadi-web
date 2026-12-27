@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { CheckCircleIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, CheckIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import {
   Item,
@@ -24,14 +25,18 @@ import {
   SheetHeader,
   SheetTitle
 } from '@/components/ui/sheet'
-import { useDecideProposalMutation, useProposalsQuery } from '@/features/approvals'
+import {
+  ProposalBreakdown,
+  useDecideProposalMutation,
+  useProposalsQuery
+} from '@/features/approvals'
 import {
   StockAdjustSheet,
   useCatalogMutations,
   useProductsQuery,
   type ProductItem
 } from '@/features/catalog'
-import { formatIdr } from '@/shared/format'
+import { AI_ACTION_TYPE_LABELS, formatIdr } from '@/shared/format'
 import { cn } from 'cn'
 
 export function QuickStockAdjustHost({
@@ -131,6 +136,57 @@ export function QuickStockAdjustHost({
   )
 }
 
+function QuickProposalCard({
+  item,
+  pending,
+  onDecide
+}: {
+  item: NonNullable<ReturnType<typeof useProposalsQuery>['data']>['items'][number]
+  pending: boolean
+  onDecide: (id: string, decision: 'approve' | 'reject') => void
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline">{AI_ACTION_TYPE_LABELS[item.actionType]}</Badge>
+            <Badge variant="secondary">Tier {item.riskTier}</Badge>
+          </div>
+          <CardTitle className="text-base">{item.title}</CardTitle>
+        </div>
+        {item.estimatedImpactIdr > 0 && (
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Total</p>
+            <p className="type-numeric font-heading text-sm font-bold text-foreground">
+              {formatIdr(item.estimatedImpactIdr)}
+            </p>
+          </div>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm leading-relaxed text-muted-foreground">{item.rationaleSummary}</p>
+        <ProposalBreakdown item={item} />
+      </CardContent>
+      <CardFooter className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => onDecide(item.id, 'reject')}
+        >
+          <XIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <span>Tolak</span>
+        </Button>
+        <Button type="button" disabled={pending} onClick={() => onDecide(item.id, 'approve')}>
+          <CheckIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <span>{pending ? 'Memproses…' : 'Setujui'}</span>
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}
+
 export function QuickApprovalReviewHost({
   proposalId,
   onClose
@@ -139,11 +195,25 @@ export function QuickApprovalReviewHost({
   onClose: () => void
 }) {
   const routes = useDashboardRoutes()
-  const proposalsQuery = useProposalsQuery({ status: 'pending', limit: 10 }, true)
+  const proposalsQuery = useProposalsQuery({ status: 'pending_approval', limit: 10 }, true)
   const decideMutation = useDecideProposalMutation()
+  const [pendingId, setPendingId] = useState<string | null>(null)
   const items = proposalsQuery.data?.items ?? []
   const focused = proposalId ? items.filter((item) => item.id === proposalId) : items.slice(0, 5)
   const displayItems = focused.length > 0 ? focused : items.slice(0, 5)
+
+  function handleDecide(id: string, decision: 'approve' | 'reject') {
+    setPendingId(id)
+    decideMutation.mutate(
+      { proposalId: id, decision },
+      {
+        onSuccess: () => {
+          if (displayItems.length === 1) onClose()
+        },
+        onSettled: () => setPendingId(null)
+      }
+    )
+  }
 
   return (
     <Sheet
@@ -152,7 +222,7 @@ export function QuickApprovalReviewHost({
         if (!next) onClose()
       }}
     >
-      <SheetContent side="right">
+      <SheetContent side="right" size="lg">
         <SheetHeader>
           <SheetTitle>Tinjau saran asisten</SheetTitle>
           <SheetDescription>
@@ -170,68 +240,28 @@ export function QuickApprovalReviewHost({
               description="Semua saran asisten sudah kamu putuskan."
             />
           ) : (
-            <ItemGroup>
+            <div className="flex flex-col gap-3">
               {displayItems.map((item) => (
-                <Item key={item.id} variant="outline" className="flex-col items-stretch gap-3">
-                  <ItemContent>
-                    <ItemTitle className="flex flex-wrap items-center gap-2">
-                      <CheckCircleIcon
-                        weight="duotone"
-                        className="size-4 shrink-0 text-primary"
-                        aria-hidden="true"
-                      />
-                      <span>{item.title}</span>
-                    </ItemTitle>
-                    <ItemDescription className="line-clamp-none">
-                      {item.rationaleSummary}
-                    </ItemDescription>
-                    {item.estimatedImpactIdr > 0 && (
-                      <Badge variant="secondary" className="mt-1 w-fit type-numeric">
-                        Perkiraan nilai: {formatIdr(item.estimatedImpactIdr)}
-                      </Badge>
-                    )}
-                  </ItemContent>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={decideMutation.isPending}
-                      onClick={() =>
-                        decideMutation.mutate(
-                          { proposalId: item.id, decision: 'reject' },
-                          { onSuccess: () => displayItems.length === 1 && onClose() }
-                        )
-                      }
-                    >
-                      Tolak
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={decideMutation.isPending}
-                      onClick={() =>
-                        decideMutation.mutate(
-                          { proposalId: item.id, decision: 'approve' },
-                          { onSuccess: () => displayItems.length === 1 && onClose() }
-                        )
-                      }
-                    >
-                      {decideMutation.isPending ? 'Memproses…' : 'Setujui'}
-                    </Button>
-                  </div>
-                </Item>
+                <QuickProposalCard
+                  key={item.id}
+                  item={item}
+                  pending={pendingId === item.id}
+                  onDecide={handleDecide}
+                />
               ))}
-            </ItemGroup>
+            </div>
           )}
         </div>
         <SheetFooter className="flex-row justify-between gap-2">
           <Link
             href={routes.APPROVALS}
             onClick={onClose}
-            className={cn(buttonVariants({ variant: 'outline' }))}
+            className={cn(buttonVariants({ variant: 'outline' }), 'gap-1.5')}
           >
-            Buka Perlu Keputusan
+            <span>Buka Perlu Keputusan</span>
+            <ArrowRightIcon weight="duotone" data-icon="inline-end" aria-hidden="true" />
           </Link>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Tutup
           </Button>
         </SheetFooter>

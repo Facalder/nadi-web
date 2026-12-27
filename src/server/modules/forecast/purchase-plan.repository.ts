@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, ne, sum } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
+import { activeProductFilter } from '@/server/db/product-filters'
 import {
   productIngredients,
   products,
@@ -27,13 +28,7 @@ export async function loadPurchaseInputs(db: AppDatabase, workspaceId: string) {
         maxStockThreshold: products.maxStockThreshold
       })
       .from(products)
-      .where(
-        and(
-          eq(products.workspaceId, workspaceId),
-          eq(products.isActive, true),
-          isNull(products.deletedAt)
-        )
-      ),
+      .where(and(eq(products.workspaceId, workspaceId), activeProductFilter())),
     db
       .select({
         productId: productIngredients.productId,

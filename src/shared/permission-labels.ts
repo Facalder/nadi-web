@@ -13,6 +13,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'pos:kitchen': 'Kelola antrean dapur',
   'products:read': 'Lihat menu & stok',
   'products:manage': 'Tambah, ubah & atur stok',
+  'stock:operate': 'Terima barang & hitung stok',
   'suppliers:read': 'Lihat pemasok & belanja stok',
   'suppliers:manage': 'Kelola pemasok & belanja stok',
   'promos:read': 'Lihat promo',

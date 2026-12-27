@@ -9,7 +9,7 @@ import type {
   SupplierScoreDto
 } from '@/shared/screening'
 import { isSafePriceChange } from './hitl-model-output'
-import { buildStockFindings } from './hitl-screening-stock'
+import { buildOverstockFindings, buildStockFindings } from './hitl-screening-stock'
 import type { GeneratedProposalDraft } from './hitl.types'
 
 const THIN_MARGIN = 1.1
@@ -24,6 +24,7 @@ export type ScreeningProduct = {
   costPriceIdr: number
   stockQty: number
   minStockThreshold: number
+  maxStockThreshold?: number | null
   catalogVersion: number
   unitsSold30d: number
   isIngredient: boolean
@@ -143,7 +144,8 @@ export function buildStoreFindings(facts: ScreeningFacts): Finding[] {
   const findings: Finding[] = [
     ...facts.products.flatMap(marginFinding),
     ...facts.products.flatMap(slowFinding).slice(0, 5),
-    ...buildStockFindings(low, facts.purchasePlan, facts.restockPolicy)
+    ...buildStockFindings(low, facts.purchasePlan, facts.restockPolicy),
+    ...buildOverstockFindings(facts.products, facts.purchasePlan)
   ]
   if (facts.priorWeeklyExpenseIdr > 0 && facts.expense7dIdr > facts.priorWeeklyExpenseIdr * 1.5) {
     findings.push(

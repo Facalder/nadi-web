@@ -4,6 +4,7 @@ import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type {
   AgentRunItem,
+  CollaborationReport,
   DecideProposalPayload,
   InsightItem,
   MessageSimulationItem,
@@ -70,10 +71,35 @@ export async function decideProposal(payload: DecideProposalPayload): Promise<Pr
     `${BASE}/proposals/${payload.proposalId}/decide`,
     {
       decision: payload.decision,
+      ...(payload.decisionReason ? { decisionReason: payload.decisionReason } : {}),
       ...(payload.decisionNote ? { decisionNote: payload.decisionNote } : {}),
       ...(payload.modifiedPayload ? { modifiedPayload: payload.modifiedPayload } : {})
     }
   )
+  return unwrapApiResponse(response)
+}
+
+export async function fetchCollaborationReport(signal?: AbortSignal): Promise<CollaborationReport> {
+  const response = await apiClient.get<ApiResponse<CollaborationReport>>(`${BASE}/report`, {
+    signal
+  })
+  return unwrapApiResponse(response)
+}
+
+export async function resetLearningPreferences(): Promise<{ resetAt: string }> {
+  const response = await apiClient.post<ApiResponse<{ resetAt: string }>>(
+    `${BASE}/learning/reset`,
+    {}
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function rollbackExecutedProposal(
+  proposalId: string
+): Promise<{ rolledBack: true; downgradedAutoRestock: boolean }> {
+  const response = await apiClient.post<
+    ApiResponse<{ rolledBack: true; downgradedAutoRestock: boolean }>
+  >(`${BASE}/proposals/${proposalId}/rollback`, {})
   return unwrapApiResponse(response)
 }
 
@@ -87,7 +113,8 @@ export async function acknowledgeInsight(insightId: string): Promise<InsightItem
 
 export async function triggerManualScan(): Promise<ScanSummaryResult> {
   const response = await apiClient.post<ApiResponse<ScanSummaryResult>>(`${BASE}/scan`, {
-    triggerType: 'manual'
+    triggerType: 'manual',
+    background: true
   })
   return unwrapApiResponse(response)
 }
@@ -95,7 +122,8 @@ export async function triggerManualScan(): Promise<ScanSummaryResult> {
 export async function triggerInitialScan(): Promise<ScanSummaryResult> {
   const response = await apiClient.post<ApiResponse<ScanSummaryResult>>(`${BASE}/scan`, {
     triggerType: 'scheduled_daily',
-    force: false
+    force: false,
+    background: true
   })
   return unwrapApiResponse(response)
 }

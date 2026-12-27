@@ -4,6 +4,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { addDaysToDateKey } from '@/shared/calendar-dates'
+import { runForecastBacktest } from './forecast-backtest'
 import { loadForecastInputs } from './forecast.repository'
 import type { PurchasePlanDto } from './forecast.types'
 import { computePurchasePlan, type PlanSupply } from './purchase-plan'
@@ -14,7 +15,7 @@ export async function loadWorkspacePurchasePlan(
   workspaceId: string,
   now: Date
 ): Promise<PurchasePlanDto> {
-  const fromRollupDate = addDaysToDateKey(formatBusinessDate(now, 'Asia/Jakarta'), -28)
+  const fromRollupDate = addDaysToDateKey(formatBusinessDate(now, 'Asia/Jakarta'), -56)
   const [sales, purchasing] = await Promise.all([
     loadForecastInputs(db, workspaceId, fromRollupDate),
     loadPurchaseInputs(db, workspaceId)
@@ -26,7 +27,7 @@ export async function loadWorkspacePurchasePlan(
   }
   const known = new Set(purchasing.products.map((product) => product.id))
 
-  return computePurchasePlan({
+  const plan = computePurchasePlan({
     now,
     timezone: sales.timezone,
     products: purchasing.products,
@@ -36,6 +37,12 @@ export async function loadWorkspacePurchasePlan(
     supply,
     openOrders: new Map(purchasing.openOrders.map((row) => [row.productId, row.qty]))
   })
+  const backtest = runForecastBacktest({
+    rollups: sales.rollups,
+    calendarEvents: sales.calendarEvents,
+    todayStr: plan.today
+  })
+  return { ...plan, backtest }
 }
 
 export function getWorkspacePurchasePlan(

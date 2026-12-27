@@ -15,9 +15,11 @@ import type {
   AiAgentRunStatus,
   AiAgentTriggerType,
   AiProposalStatus,
-  AiReportPeriod
+  AiReportPeriod,
+  ProposalDecisionReason
 } from '@/shared/enums'
 import type { GeneratedInsightDraft, GeneratedProposalDraft } from './hitl.types'
+import { buildScanRunStatement } from './hitl-scan-skip'
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 
@@ -82,6 +84,7 @@ export async function persistScanResultBatch(
     insights: GeneratedInsightDraft[]
     proposals: Array<GeneratedProposalDraft & { id: string }>
     nextScheduledScanAt: Date
+    updateExistingRun?: boolean
     now: Date
   }
 ) {
@@ -90,21 +93,7 @@ export async function persistScanResultBatch(
   const stamps = { createdAt: options.now, updatedAt: options.now }
 
   const statements: BatchItem<'sqlite'>[] = [
-    db.insert(aiAgentRuns).values({
-      id: options.runId,
-      workspaceId: options.workspaceId,
-      triggerType: options.triggerType,
-      triggeredBy: options.triggeredBy,
-      status: 'completed',
-      modelId: options.modelId,
-      inputTokens: options.inputTokens,
-      outputTokens: options.outputTokens,
-      maskedContextDigest: options.maskedContextDigest,
-      errorCode: options.errorCode,
-      startedAt: options.now,
-      completedAt: options.now,
-      createdAt: options.now
-    }),
+    buildScanRunStatement(db, options),
     db
       .update(workspaceAiPolicies)
       .set({
@@ -164,6 +153,7 @@ export async function persistScanResultBatch(
           targetEntityType: proposal.targetEntityType ?? null,
           targetEntityId: proposal.targetEntityId ?? null,
           expectedTargetVersion: proposal.expectedTargetVersion ?? null,
+          evidenceJson: proposal.evidence ? JSON.stringify(proposal.evidence) : null,
           expiresAt
         })
         .onConflictDoNothing()
@@ -209,6 +199,7 @@ export async function updateProposalStatusBatch(
     action: string
     actorId: string
     actorRole: string
+    decisionReason?: ProposalDecisionReason | null
     decisionNote?: string | null
     requestId?: string
     now: Date
@@ -222,6 +213,7 @@ export async function updateProposalStatusBatch(
         status: options.nextStatus,
         decidedBy: options.actorId,
         decidedAt: options.now,
+        decisionReason: options.decisionReason ?? null,
         decisionNote: options.decisionNote ?? null,
         updatedAt: options.now
       })

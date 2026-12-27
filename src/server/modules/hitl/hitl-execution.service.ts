@@ -17,6 +17,7 @@ import { buildProposalExecutionPlan } from './hitl-execution-builders'
 import { buildProposalStatusGuard, updateProposalStatusBatch } from './hitl-mutations'
 import { resolveActorApprovalLimits } from './hitl-pii-redactor'
 import { findProposalById, findProposalByIdempotency } from './hitl-queries'
+import { escalateProposalBatch } from './hitl-rollback.service'
 import type { DecideProposalInput, ProposalDto } from './hitl.types'
 
 type ProposalRow = NonNullable<Awaited<ReturnType<typeof findProposalById>>>
@@ -45,16 +46,13 @@ async function runOnPendingProposal(
 
 async function expireIfPastDeadline(
   db: AppDatabase,
-  bindings: RuntimeBindings,
   existing: ProposalRow,
   actorId: string,
   actorRole: string,
   requestId: string | undefined,
   now: Date
 ) {
-  if (!existing.expiresAt || existing.expiresAt.getTime() > now.getTime()) {
-    return
-  }
+  if (!existing.expiresAt || existing.expiresAt.getTime() > now.getTime()) return
   await runOnPendingProposal(db, existing, () =>
     updateProposalStatusBatch(db, {
       workspaceId: existing.workspaceId,
@@ -73,7 +71,6 @@ async function expireIfPastDeadline(
 
 async function executeApprovedProposalPlan(
   db: AppDatabase,
-  bindings: RuntimeBindings,
   workspace: WorkspaceAccessContext,
   existing: ProposalRow,
   policy: PolicyRow,
@@ -83,9 +80,7 @@ async function executeApprovedProposalPlan(
   now: Date
 ): Promise<void> {
   const proposedPayload = parseJsonObjectSafe(existing.proposedPayloadJson)
-  if (!proposedPayload) {
-    throw new BadRequestError('Isi saran tidak valid')
-  }
+  if (!proposedPayload) throw new BadRequestError('Isi saran tidak valid')
   const effectivePayload = input.modifiedPayload
     ? { ...proposedPayload, ...input.modifiedPayload }
     : proposedPayload
@@ -159,6 +154,76 @@ async function settleDecision(
   }
 }
 
+async function handleRejectOrEscalate(params: {
+  db: AppDatabase
+  bindings: RuntimeBindings
+  actor: AuthActor
+  workspace: WorkspaceAccessContext
+  existing: ProposalRow
+  policy: PolicyRow
+  input: DecideProposalInput
+  requestId: string | undefined
+  now: Date
+}): Promise<ProposalDto | null> {
+  const { db, bindings, actor, workspace, existing, policy, input, requestId, now } = params
+  if (input.decision === 'escalate') {
+    const base = parseJsonObjectSafe(existing.proposedPayloadJson) ?? {}
+    const nextPayloadJson = input.modifiedPayload
+      ? JSON.stringify({ ...base, ...input.modifiedPayload })
+      : existing.proposedPayloadJson
+    await runOnPendingProposal(
+      db,
+      existing,
+      () =>
+        escalateProposalBatch(db, {
+          workspaceId: workspace.workspaceId,
+          proposalId: existing.id,
+          title: existing.title,
+          nextPayloadJson,
+          isModified: Boolean(input.modifiedPayload),
+          actorId: actor.userId,
+          actorRole: workspace.roleSlug,
+          note: input.decisionNote,
+          requestId,
+          now
+        }),
+      now
+    )
+    return mapProposalDto(
+      (await findProposalById(db, workspace.workspaceId, existing.id)) ?? existing
+    )
+  }
+  if (input.decision !== 'reject') return null
+  await runOnPendingProposal(
+    db,
+    existing,
+    () =>
+      updateProposalStatusBatch(db, {
+        workspaceId: workspace.workspaceId,
+        proposalId: existing.id,
+        nextStatus: 'rejected',
+        action: 'ai_proposal.rejected',
+        actorId: actor.userId,
+        actorRole: workspace.roleSlug,
+        decisionReason: input.decisionReason ?? null,
+        decisionNote: input.decisionNote,
+        requestId,
+        now
+      }),
+    now
+  )
+  if (
+    policy.autoRestockEnabled &&
+    (existing.actionType === 'po_issue' || existing.actionType === 'po_draft')
+  ) {
+    await db
+      .update(workspaceAiPolicies)
+      .set({ autoRestockEnabled: false, updatedBy: actor.userId, updatedAt: now })
+      .where(eq(workspaceAiPolicies.workspaceId, workspace.workspaceId))
+  }
+  return settleDecision(db, bindings, actor, existing, 'rejected', now)
+}
+
 export async function decidePendingProposal(
   actor: AuthActor,
   proposalId: string,
@@ -168,35 +233,26 @@ export async function decidePendingProposal(
 ): Promise<ProposalDto> {
   const workspace = requireActiveWorkspace(actor)
   const db = requireDb(bindings)
-
   if (input.idempotencyKey) {
     const idempotent = await findProposalByIdempotency(
       db,
       workspace.workspaceId,
       input.idempotencyKey
     )
-    if (idempotent) {
-      return mapProposalDto(idempotent)
-    }
+    if (idempotent) return mapProposalDto(idempotent)
   }
-
   const existing = await findProposalById(db, workspace.workspaceId, proposalId)
-  if (!existing) {
-    throw new NotFoundError('Saran tidak ditemukan')
-  }
-  if (existing.status === 'executed') {
-    return mapProposalDto(existing)
-  }
+  if (!existing) throw new NotFoundError('Saran tidak ditemukan')
+  if (existing.status === 'executed') return mapProposalDto(existing)
 
-  const policyRows = await db
-    .select()
-    .from(workspaceAiPolicies)
-    .where(eq(workspaceAiPolicies.workspaceId, workspace.workspaceId))
-    .limit(1)
-  const policy = policyRows[0]
-  if (!policy) {
-    throw new NotFoundError('Aturan asisten toko tidak ditemukan')
-  }
+  const policy = (
+    await db
+      .select()
+      .from(workspaceAiPolicies)
+      .where(eq(workspaceAiPolicies.workspaceId, workspace.workspaceId))
+      .limit(1)
+  )[0]
+  if (!policy) throw new NotFoundError('Aturan asisten toko tidak ditemukan')
   if (policy.killSwitchActive && input.decision === 'approve') {
     throw new ConflictError(
       'Asisten sedang dihentikan sementara; saran belum bisa dijalankan',
@@ -206,42 +262,23 @@ export async function decidePendingProposal(
   if (existing.status !== 'pending_approval') {
     throw new ConflictError(`Saran tidak berada pada antrean persetujuan (${existing.status})`)
   }
-
   const now = new Date()
-  await expireIfPastDeadline(
+  await expireIfPastDeadline(db, existing, actor.userId, workspace.roleSlug, requestId, now)
+  const handled = await handleRejectOrEscalate({
     db,
     bindings,
+    actor,
+    workspace,
     existing,
-    actor.userId,
-    workspace.roleSlug,
+    policy,
+    input,
     requestId,
     now
-  )
-
-  if (input.decision === 'reject') {
-    await runOnPendingProposal(
-      db,
-      existing,
-      () =>
-        updateProposalStatusBatch(db, {
-          workspaceId: workspace.workspaceId,
-          proposalId,
-          nextStatus: 'rejected',
-          action: 'ai_proposal.rejected',
-          actorId: actor.userId,
-          actorRole: workspace.roleSlug,
-          decisionNote: input.decisionNote,
-          requestId,
-          now
-        }),
-      now
-    )
-    return settleDecision(db, bindings, actor, existing, 'rejected', now)
-  }
+  })
+  if (handled) return handled
 
   await executeApprovedProposalPlan(
     db,
-    bindings,
     workspace,
     existing,
     policy,

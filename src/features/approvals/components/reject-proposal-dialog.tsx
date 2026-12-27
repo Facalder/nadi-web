@@ -1,6 +1,7 @@
 'use client'
 
 import { useForm } from '@tanstack/react-form'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,8 +12,21 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { getFirstFieldError } from '@/lib/form-helpers'
+import {
+  PROPOSAL_DECISION_REASON_LABELS,
+  PROPOSAL_DECISION_REASONS,
+  type ProposalDecisionReason
+} from '@/shared/enums'
 import { proposalDecisionNoteSchema } from '@/shared/ops-schemas'
 
 export function RejectProposalDialog({
@@ -24,13 +38,19 @@ export function RejectProposalDialog({
   open: boolean
   pending: boolean
   onOpenChange: (open: boolean) => void
-  onSubmitReason: (note?: string) => Promise<void>
+  onSubmitReason: (reason: ProposalDecisionReason, note?: string) => Promise<void>
 }) {
+  const rejectFormSchema = proposalDecisionNoteSchema.extend({
+    decisionReason: z.enum(PROPOSAL_DECISION_REASONS)
+  })
   const form = useForm({
-    defaultValues: { decisionNote: '' },
-    validators: { onSubmit: proposalDecisionNoteSchema },
+    defaultValues: {
+      decisionReason: 'bad_timing' as ProposalDecisionReason,
+      decisionNote: ''
+    },
+    validators: { onSubmit: rejectFormSchema },
     onSubmit: async ({ value }) => {
-      await onSubmitReason(value.decisionNote.trim() || undefined)
+      await onSubmitReason(value.decisionReason, value.decisionNote.trim() || undefined)
       form.reset()
       onOpenChange(false)
     }
@@ -42,7 +62,7 @@ export function RejectProposalDialog({
         <DialogHeader>
           <DialogTitle>Tolak saran ini</DialogTitle>
           <DialogDescription>
-            Saran tidak akan dijalankan. Kamu boleh menambahkan alasan singkat sebagai catatan.
+            Pilih alasan utama agar asisten menyesuaikan waktu dan saran berikutnya.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -55,6 +75,34 @@ export function RejectProposalDialog({
           }}
         >
           <div className="flex flex-col gap-4 px-5 pb-5">
+            <form.Field name="decisionReason">
+              {(field) => (
+                <Field>
+                  <FieldLabel>Alasan penolakan</FieldLabel>
+                  <Select
+                    value={field.state.value}
+                    onValueChange={(next) => {
+                      if (next) field.handleChange(next as ProposalDecisionReason)
+                    }}
+                  >
+                    <SelectTrigger aria-label="Alasan penolakan" className="w-full">
+                      <SelectValue>
+                        {PROPOSAL_DECISION_REASON_LABELS[field.state.value]}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {PROPOSAL_DECISION_REASONS.map((reason) => (
+                          <SelectItem key={reason} value={reason}>
+                            {PROPOSAL_DECISION_REASON_LABELS[reason]}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
             <form.Field name="decisionNote">
               {(field) => {
                 const err = getFirstFieldError(
@@ -63,7 +111,7 @@ export function RejectProposalDialog({
                 )
                 return (
                   <Field data-invalid={Boolean(err)}>
-                    <FieldLabel htmlFor="reject-note">Alasan (opsional)</FieldLabel>
+                    <FieldLabel htmlFor="reject-note">Catatan tambahan (opsional)</FieldLabel>
                     <Textarea
                       id="reject-note"
                       name="decisionNote"
