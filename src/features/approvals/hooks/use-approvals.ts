@@ -36,6 +36,7 @@ function invalidateApprovalViews(queryClient: ReturnType<typeof useQueryClient>)
     queryClient.invalidateQueries({ queryKey: ['overview'] }),
     queryClient.invalidateQueries({ queryKey: ['catalog'] }),
     queryClient.invalidateQueries({ queryKey: ['pos'] }),
+    queryClient.invalidateQueries({ queryKey: ['planning'] }),
     queryClient.invalidateQueries({ queryKey: ['notifications'] })
   ])
 }
@@ -108,9 +109,9 @@ export function useDecideProposalMutation() {
         toast.success('Ditolak. Preferensi penolakan dicatat untuk pemeriksaan berikutnya.')
       }
     },
-    onSettled: (data) => {
+    onSettled: () => {
       broadcastNotificationSync()
-      return invalidateAfterDecision(queryClient, data?.actionType)
+      return invalidateAfterDecision(queryClient)
     }
   })
 }
@@ -145,7 +146,8 @@ export function useRollbackProposalMutation() {
           ? 'Tindakan ditarik kembali dan belanja otomatis dinonaktifkan.'
           : 'Tindakan berhasil ditarik kembali.'
       )
-      await invalidateApprovalViews(queryClient)
+      broadcastNotificationSync()
+      await invalidateAfterDecision(queryClient)
     }
   })
 }
