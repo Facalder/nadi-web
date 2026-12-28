@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { dateKeyToLocalDate, localDateToDateKey } from '@/shared/calendar-dates'
 import { formatPeriodRange } from '@/shared/chart-insights'
 
-export type FilterChip = { key: string; label: string; onRemove: () => void }
+export type FilterChip = { key: string; label: string; color?: string; onRemove: () => void }
 type KeyRange = { from: string; to: string }
 
 function DateRangeField({
@@ -130,6 +130,13 @@ export function ChartFilterBar({
               aria-label={`Hapus filter ${chip.label}`}
               onClick={chip.onRemove}
             >
+              {chip.color ? (
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-[3px]"
+                  style={{ background: chip.color }}
+                />
+              ) : null}
               <span>{chip.label}</span>
               <XIcon aria-hidden="true" />
             </Button>

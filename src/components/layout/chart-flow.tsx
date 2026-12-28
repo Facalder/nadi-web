@@ -3,6 +3,7 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { FLOW_SERIES } from '@/components/layout/chart-series'
 import { ChartTooltipRow } from '@/components/layout/chart-tooltip-row'
+import { usePrefersReducedMotion } from '@/components/layout/use-reduced-motion'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { axisScale } from '@/shared/chart-insights'
 import { formatIdr, formatNumberId } from '@/shared/format'
@@ -18,14 +19,21 @@ export type FlowDatum = {
 export default function ChartFlow({
   data,
   visible,
-  ariaLabel
+  ariaLabel,
+  colorOverride
 }: {
   data: FlowDatum[]
   visible: readonly string[]
   ariaLabel: string
+  colorOverride?: string
 }) {
+  const reducedMotion = usePrefersReducedMotion()
+  const singleColor = visible.length === 1 ? colorOverride : undefined
   const config = Object.fromEntries(
-    FLOW_SERIES.map((series) => [series.key, { label: series.label, color: series.color }])
+    FLOW_SERIES.map((series) => [
+      series.key,
+      { label: series.label, color: singleColor ?? series.color }
+    ])
   )
   const points = data.map((point) => ({
     ...point,
@@ -69,6 +77,7 @@ export default function ChartFlow({
                   <ChartTooltipRow
                     label={String(config[String(name)]?.label)}
                     value={formatIdr(Math.abs(Number(value)))}
+                    color={config[String(name)]?.color}
                   />
                 )}
               />
@@ -82,7 +91,9 @@ export default function ChartFlow({
               fill={`var(--color-${series.key})`}
               radius={[4, 4, 0, 0]}
               maxBarSize={28}
-              isAnimationActive={false}
+              isAnimationActive={!reducedMotion}
+              animationDuration={380}
+              animationEasing="ease-out"
             />
           ))}
         </BarChart>

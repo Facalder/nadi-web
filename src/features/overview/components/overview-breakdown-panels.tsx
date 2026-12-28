@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ColumnPlot } from '@/components/layout/chart-lazy'
+import { ChartBarHorizontalIcon, ChartPieSliceIcon } from '@phosphor-icons/react'
+import { ColumnPlot, PiePlot } from '@/components/layout/chart-lazy'
 import { ChartPanel, type ChartEmpty, type ChartQueryState } from '@/components/layout/chart-panel'
 import { ChartRanked } from '@/components/layout/chart-ranked'
+import { chartBarClassAt, chartColorAt } from '@/components/layout/chart-series'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   busiestHoursSentence,
@@ -11,13 +13,15 @@ import {
   hourSeries,
   type HourFilter
 } from '@/shared/chart-insights'
-import { formatIdr, formatNumberId } from '@/shared/format'
+import { formatIdr, formatIdrCompact, formatNumberId } from '@/shared/format'
 import type { SalesInsight } from '../types'
 
-const HOUR_FILTERS: ReadonlyArray<{ value: HourFilter; label: string }> = [
-  { value: 'all', label: 'Semua' },
-  { value: 'weekday', label: 'Hari kerja' },
-  { value: 'weekend', label: 'Akhir pekan' }
+type BreakdownView = 'donut' | 'bar'
+
+const HOUR_FILTERS: ReadonlyArray<{ value: HourFilter; label: string; color: string }> = [
+  { value: 'all', label: 'Semua', color: 'var(--chart-2)' },
+  { value: 'weekday', label: 'Hari kerja', color: 'var(--chart-1)' },
+  { value: 'weekend', label: 'Akhir pekan', color: 'var(--chart-5)' }
 ]
 
 function marginText(menu: SalesInsight['topMenus'][number]): string {
@@ -38,16 +42,50 @@ export function OverviewMenuPanel({
   selectedId: string | null
   onSelect: (productId: string | null) => void
 }) {
+  const [viewMode, setViewMode] = useState<BreakdownView>('donut')
   const menus = data?.topMenus ?? []
+  const totalRevenue = menus.reduce((sum, menu) => sum + menu.revenueIdr, 0)
+  const items = menus.map((menu, index) => ({
+    id: menu.productId,
+    label: menu.name,
+    value: menu.revenueIdr,
+    valueText: formatIdr(menu.revenueIdr),
+    detail: `${formatNumberId(menu.units)} terjual · ${marginText(menu)}`,
+    color: chartColorAt(index),
+    barClassName: chartBarClassAt(index)
+  }))
+  const insight =
+    menus.length > 1
+      ? `${menus[0].name} paling banyak menghasilkan`
+      : menus.length === 1
+        ? `${menus[0].name}: 100% dari penjualan periode ini`
+        : null
   return (
     <ChartPanel
       title="Menu terlaris"
-      insight={menus.length > 1 ? `${menus[0].name} paling banyak menghasilkan` : null}
+      insight={insight}
       controls={
-        <p className="text-sm text-muted-foreground">Ketuk menu untuk menyaring grafik lain</p>
+        <ToggleGroup
+          variant="outline"
+          spacing={0}
+          aria-label="Bentuk grafik menu terlaris"
+          value={[viewMode]}
+          onValueChange={(values) => {
+            const next = values[0] as BreakdownView | undefined
+            if (next) setViewMode(next)
+          }}
+        >
+          <ToggleGroupItem value="donut" aria-label="Tampilan donat">
+            <ChartPieSliceIcon aria-hidden="true" weight="duotone" />
+          </ToggleGroupItem>
+          <ToggleGroupItem value="bar" aria-label="Tampilan peringkat">
+            <ChartBarHorizontalIcon aria-hidden="true" weight="duotone" />
+          </ToggleGroupItem>
+        </ToggleGroup>
       }
       state={state}
       empty={menus.length === 0 ? empty : null}
+      transitionKey={viewMode}
       table={{
         columns: ['Menu', 'Omzet', 'Terjual', 'Untung kotor'],
         rows: menus.map((menu) => [
@@ -58,20 +96,44 @@ export function OverviewMenuPanel({
         ])
       }}
     >
-      <ChartRanked
-        ariaLabel="Menu terlaris menurut omzet"
-        selectedId={selectedId}
-        onSelect={onSelect}
-        items={menus.map((menu) => ({
-          id: menu.productId,
-          label: menu.name,
-          value: menu.revenueIdr,
-          valueText: formatIdr(menu.revenueIdr),
-          detail: `${formatNumberId(menu.units)} terjual, ${marginText(menu)}`
-        }))}
-      />
+      {viewMode === 'donut' ? (
+        <PiePlot
+          ariaLabel="Proporsi menu terlaris menurut omzet"
+          items={items}
+          totalLabel="Total"
+          totalValue={
+            totalRevenue >= 10_000_000 ? formatIdrCompact(totalRevenue) : formatIdr(totalRevenue)
+          }
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
+      ) : (
+        <ChartRanked
+          ariaLabel="Menu terlaris menurut omzet"
+          selectedId={selectedId}
+          onSelect={onSelect}
+          items={items}
+        />
+      )}
     </ChartPanel>
   )
+}
+
+function padHourRows(rows: ReadonlyArray<{ hour: number; transactions: number }>) {
+  if (rows.length === 0 || rows.length >= 6) return rows
+  const byHour = new Map(rows.map((row) => [row.hour, row.transactions]))
+  const minHour = rows[0].hour
+  const maxHour = rows[rows.length - 1].hour
+  const span = Math.max(maxHour - minHour + 1, 6)
+  const start = Math.max(
+    0,
+    Math.min(24 - span, minHour - Math.floor((span - (maxHour - minHour + 1)) / 2))
+  )
+  const end = Math.min(23, start + span - 1)
+  return Array.from({ length: end - start + 1 }, (_, index) => {
+    const hour = start + index
+    return { hour, transactions: byHour.get(hour) ?? 0 }
+  })
 }
 
 function hoursEmpty(data: SalesInsight | undefined, filtered: boolean): ChartEmpty {
@@ -91,20 +153,36 @@ function hoursEmpty(data: SalesInsight | undefined, filtered: boolean): ChartEmp
 export function OverviewHoursPanel({
   data,
   state,
-  filtered
+  filtered,
+  accentColor
 }: {
   data: SalesInsight | undefined
   state: ChartQueryState
   filtered: boolean
+  accentColor?: string
 }) {
   const [filter, setFilter] = useState<HourFilter>('all')
+  const filterColor = HOUR_FILTERS.find((opt) => opt.value === filter)?.color ?? 'var(--chart-2)'
+  const colorful = filter === 'all' && !accentColor
+  const barColor = filter === 'all' ? (accentColor ?? filterColor) : filterColor
   const series = hourSeries(data?.hourly ?? [], data?.activeDays ?? [], filter)
-  const insight = busiestHoursSentence(series)
-  const points = series.hours.map((row) => ({
+  const totalTx = series.hours.reduce((sum, row) => sum + row.transactions, 0)
+  const peak = series.hours.reduce(
+    (best, row) => (row.transactions > best.transactions ? row : best),
+    series.hours[0]
+  )
+  const insight =
+    busiestHoursSentence(series) ??
+    (peak && totalTx > 0
+      ? `Total ${formatNumberId(totalTx)} transaksi · paling aktif pukul ${formatHour(peak.hour)}`
+      : null)
+  const padded = padHourRows(series.hours)
+  const points = padded.map((row) => ({
     key: String(row.hour),
-    label: String(row.hour),
+    label: String(row.hour).padStart(2, '0'),
     detail: `${formatHour(row.hour)} sampai ${formatHour(row.hour + 1)}`,
-    value: row.transactions
+    value: row.transactions,
+    ...(colorful ? { color: chartColorAt(row.hour) } : {})
   }))
   return (
     <ChartPanel
@@ -112,6 +190,7 @@ export function OverviewHoursPanel({
       insight={insight}
       state={state}
       plot
+      transitionKey={filter}
       empty={points.length === 0 ? hoursEmpty(data, filtered) : null}
       table={{
         columns: ['Jam', 'Transaksi'],
@@ -133,9 +212,16 @@ export function OverviewHoursPanel({
             <ToggleGroupItem
               key={option.value}
               value={option.value}
-              className="max-sm:flex-1 max-sm:px-1"
+              className="gap-1.5 max-sm:flex-1 max-sm:px-1"
             >
-              {option.label}
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-[2px]"
+                style={{
+                  background: option.value === 'all' ? (accentColor ?? option.color) : option.color
+                }}
+              />
+              <span>{option.label}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -145,6 +231,7 @@ export function OverviewHoursPanel({
         data={points}
         unit="transaksi"
         seriesLabel="Transaksi"
+        color={barColor}
         ariaLabel={`Grafik transaksi per jam. ${insight ?? ''}`}
         formatValue={(value) => `${formatNumberId(value)} transaksi`}
       />

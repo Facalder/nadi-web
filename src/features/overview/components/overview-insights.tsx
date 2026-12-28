@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ChartFilterBar, type FilterChip } from '@/components/layout/chart-filter-bar'
 import type { ChartEmpty, ChartQueryState } from '@/components/layout/chart-panel'
+import { chartColorAt } from '@/components/layout/chart-series'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { localDateToDateKey } from '@/shared/calendar-dates'
@@ -18,16 +19,27 @@ const PRESETS = INSIGHT_PRESET_DAYS.map((days) => ({ value: String(days), label:
 
 type InsightsQuery = ReturnType<typeof useOverviewData>['insights']
 
-function buildChips(filters: InsightFilterState, menuName: string | undefined): FilterChip[] {
+function buildChips(
+  filters: InsightFilterState,
+  menuName: string | undefined,
+  categoryColor: string | undefined,
+  menuColor: string | undefined
+): FilterChip[] {
   const { category, productId } = filters.query
   const chips: FilterChip[] = []
   if (category) {
-    chips.push({ key: 'category', label: category, onRemove: () => filters.setCategory(null) })
+    chips.push({
+      key: 'category',
+      label: category,
+      color: categoryColor,
+      onRemove: () => filters.setCategory(null)
+    })
   }
   if (productId) {
     chips.push({
       key: 'menu',
       label: menuName ?? 'Menu terpilih',
+      color: menuColor,
       onRemove: () => filters.setMenu(null)
     })
   }
@@ -74,9 +86,16 @@ export function OverviewInsights({
   const [deviceToday] = useState(() => localDateToDateKey(new Date()))
   const data = insights.data
   const { category, productId } = filters.query
-  const chips = buildChips(filters, data?.selectedMenu?.name)
+  const menuIndex = productId
+    ? (data?.topMenus.findIndex((item) => item.productId === productId) ?? -1)
+    : -1
+  const categoryIndex = category ? (data?.categories.indexOf(category) ?? -1) : -1
+  const menuColor = menuIndex >= 0 ? chartColorAt(menuIndex) : undefined
+  const categoryColor = categoryIndex >= 0 ? chartColorAt(categoryIndex) : undefined
+  const chips = buildChips(filters, data?.selectedMenu?.name, categoryColor, menuColor)
   const filtered = chips.length > 0 || Boolean(filters.custom)
   const empty = useEmptyState(filtered, data?.hasAnySales ?? true, filters.clear)
+  const activeFilterColor = menuColor ?? categoryColor
   const state: ChartQueryState = {
     isPending: insights.isPending,
     isError: insights.isError,
@@ -105,7 +124,12 @@ export function OverviewInsights({
           onSelect={filters.setCategory}
         />
       </ChartFilterBar>
-      <OverviewRevenuePanel data={data} state={state} empty={empty} />
+      <OverviewRevenuePanel
+        data={data}
+        state={state}
+        empty={empty}
+        accentColor={activeFilterColor}
+      />
       <div className="@container">
         <div className="grid items-start gap-3 @3xl:grid-cols-2">
           <OverviewMenuPanel
@@ -115,7 +139,12 @@ export function OverviewInsights({
             selectedId={productId ?? null}
             onSelect={filters.setMenu}
           />
-          <OverviewHoursPanel data={data} state={state} filtered={filtered} />
+          <OverviewHoursPanel
+            data={data}
+            state={state}
+            filtered={filtered}
+            accentColor={activeFilterColor}
+          />
         </div>
       </div>
     </section>

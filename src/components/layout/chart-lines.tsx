@@ -3,6 +3,7 @@
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { LINE_SERIES } from '@/components/layout/chart-series'
 import { ChartTooltipRow } from '@/components/layout/chart-tooltip-row'
+import { usePrefersReducedMotion } from '@/components/layout/use-reduced-motion'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { formatNumberId } from '@/shared/format'
 
@@ -23,6 +24,7 @@ export default function ChartLines({
   visible: readonly string[]
   ariaLabel: string
 }) {
+  const reducedMotion = usePrefersReducedMotion()
   const config = Object.fromEntries(
     LINE_SERIES.map((series) => [series.key, { label: series.label, color: series.color }])
   )
@@ -60,6 +62,7 @@ export default function ChartLines({
                   <ChartTooltipRow
                     label={String(config[String(name)]?.label)}
                     value={`${formatNumberId(Number(value))} porsi`}
+                    color={config[String(name)]?.color}
                   />
                 )}
               />
@@ -74,7 +77,9 @@ export default function ChartLines({
               strokeWidth={2}
               dot={{ r: 3 }}
               activeDot={{ r: 5 }}
-              isAnimationActive={false}
+              isAnimationActive={!reducedMotion}
+              animationDuration={420}
+              animationEasing="ease-out"
             />
           ))}
         </LineChart>
