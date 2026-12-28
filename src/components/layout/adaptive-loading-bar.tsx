@@ -12,22 +12,28 @@ export function AdaptiveLoadingBar({ active, className }: { active: boolean; cla
     if (!el) return
 
     if (active) {
-      wasActiveRef.current = true
-      const start = performance.now()
       let rafId = 0
-      el.style.transition = 'opacity 150ms var(--ease-fluid)'
-      el.style.opacity = '1'
-      el.style.transform = 'scaleX(0.06)'
+      const delayTimer = window.setTimeout(() => {
+        wasActiveRef.current = true
+        const start = performance.now()
+        el.style.transition = 'opacity 150ms var(--ease-fluid)'
+        el.style.opacity = '1'
+        el.style.transform = 'scaleX(0.06)'
 
-      const tick = (now: number) => {
-        const elapsed = Math.max(0, now - start)
-        const ratio = Math.min(0.92, 0.06 + (1 - Math.exp(-elapsed / 1400)) * 0.86)
-        el.style.transform = `scaleX(${ratio.toFixed(4)})`
+        const tick = (now: number) => {
+          const elapsed = Math.max(0, now - start)
+          const ratio = Math.min(0.92, 0.06 + (1 - Math.exp(-elapsed / 1400)) * 0.86)
+          el.style.transform = `scaleX(${ratio.toFixed(4)})`
+          rafId = window.requestAnimationFrame(tick)
+        }
+
         rafId = window.requestAnimationFrame(tick)
-      }
+      }, 180)
 
-      rafId = window.requestAnimationFrame(tick)
-      return () => window.cancelAnimationFrame(rafId)
+      return () => {
+        window.clearTimeout(delayTimer)
+        if (rafId) window.cancelAnimationFrame(rafId)
+      }
     }
 
     if (!wasActiveRef.current) {

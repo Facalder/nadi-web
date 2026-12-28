@@ -8,7 +8,6 @@ import { toast } from '@/lib/toast'
 import type { NotificationCategory } from '@/shared/enums'
 import { isSafeInternalActionUrl } from '@/shared/media-notification-schemas'
 import type { NotificationItem } from '../types'
-import { notificationQueryKeys } from './notification-cache'
 import { playNotificationSound, shouldPlaySound } from './notification-sound'
 import { registerNotificationServiceWorker, showOsNotification } from './os-notifications'
 
@@ -32,14 +31,7 @@ export function useNotificationSync(workspaceId: string | undefined): void {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(NOTIFICATION_SYNC_CHANNEL)
     const handleSync = () => {
-      for (const queryKey of [
-        notificationQueryKeys.all,
-        ['approvals'],
-        ['chat'],
-        ['kitchen', 'feed']
-      ]) {
-        void queryClient.invalidateQueries({ queryKey })
-      }
+      void queryClient.invalidateQueries()
     }
     channel.addEventListener('message', handleSync)
     return () => {

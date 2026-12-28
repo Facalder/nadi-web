@@ -1,10 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CheckIcon, InfoIcon, WarningCircleIcon, WarningOctagonIcon } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningOctagonIcon
+} from '@phosphor-icons/react'
 import { useQuickActions } from '@/components/layout/quick-action-context'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -76,7 +80,6 @@ function InsightRow({
             >
               {item.title}
             </p>
-            {isUnread && <Badge variant="default">Belum dibaca</Badge>}
             <span className="type-numeric text-xs text-muted-foreground">
               {formatDateTimeId(item.createdAt)}
             </span>
@@ -115,7 +118,7 @@ function InsightRow({
           </Button>
         ) : (
           <span className="inline-flex items-center gap-1 px-2 text-xs text-muted-foreground">
-            <CheckIcon className="size-3.5" aria-hidden="true" />
+            <CheckCircleIcon weight="duotone" className="size-3.5" aria-hidden="true" />
             <span>Sudah dibaca</span>
           </span>
         )}

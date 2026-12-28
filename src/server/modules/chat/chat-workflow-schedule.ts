@@ -74,8 +74,9 @@ export function isWorkflowDue(params: {
   if (params.triggerType === 'custom_schedule') {
     const days = params.condition.daysOfWeek
     if (days && days.length > 0 && !days.includes(clock.day)) return false
-    const [targetHour] = (params.condition.scheduleTime ?? '08:00').split(':').map(Number)
-    return clock.hour === targetHour
+    const elapsed =
+      clock.hour * 60 + clock.minute - toMinutes(params.condition.scheduleTime ?? '08:00')
+    return elapsed >= 0 && elapsed < 60
   }
   return false
 }

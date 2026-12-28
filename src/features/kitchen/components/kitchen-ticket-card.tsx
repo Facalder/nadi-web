@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ArrowUUpLeftIcon, CheckIcon, ClockIcon, NoteIcon, UserIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CheckIcon, ClockIcon, NoteIcon } from '@phosphor-icons/react'
 import { OrderLineDetails } from '@/components/layout/order-line-details'
 import { ORDER_TYPE_LABELS } from '@/shared/format'
 import { formatQueueNumber } from '@/shared/phone'
@@ -59,7 +59,7 @@ function TicketLineButton(props: {
       pressed={checked}
       onPressedChange={onToggle}
       className={cn(
-        'h-auto whitespace-normal font-normal flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150 ease-[var(--ease-spring)] hover:bg-accent/60 active:scale-[0.98] active:duration-75 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+        'h-auto whitespace-normal font-normal flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-150 ease-[var(--ease-spring)] hover:bg-accent/60 active:scale-[0.98] active:duration-75 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
         checked && 'aria-pressed:bg-accent/40 aria-pressed:text-muted-foreground',
         line.isOtherStation && 'text-muted-foreground'
       )}
@@ -72,7 +72,7 @@ function TicketLineButton(props: {
             checked && 'border-primary bg-primary text-primary-foreground'
           )}
         >
-          {checked && <CheckIcon weight="bold" className="size-3" aria-hidden="true" />}
+          {checked && <CheckIcon weight="duotone" className="size-3" aria-hidden="true" />}
         </span>
         <span className="min-w-0">
           <span className={cn('block font-medium break-words', checked && 'line-through')}>
@@ -107,20 +107,27 @@ function TicketCardHeader({
   urgency: WaitUrgency
   totalQty: number
 }) {
+  const metaParts = [
+    order.customerName?.trim() || null,
+    order.tableLabel ? `Meja ${order.tableLabel}` : null,
+    ORDER_TYPE_LABELS[order.orderType],
+    `${totalQty} porsi`
+  ].filter(Boolean)
+
   return (
-    <CardHeader className="flex flex-col gap-2 pb-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <CardTitle className="type-mono text-lg font-bold text-foreground">
-            {queueLabel}
-          </CardTitle>
-          <span className="type-mono text-xs text-muted-foreground">{order.receiptNo}</span>
-        </div>
+    <CardHeader className="flex flex-col gap-1 pt-3 pb-2">
+      <div className="flex items-center justify-between gap-2">
+        <CardTitle
+          title={order.receiptNo}
+          className="type-mono shrink-0 text-lg font-bold text-foreground"
+        >
+          {queueLabel}
+        </CardTitle>
         <Badge
           variant={
             urgency === 'critical' ? 'destructive' : urgency === 'warning' ? 'secondary' : 'outline'
           }
-          className="gap-1"
+          className="shrink-0 gap-1"
         >
           <ClockIcon aria-hidden="true" className="size-3.5" />
           <span className="type-numeric">
@@ -129,19 +136,7 @@ function TicketCardHeader({
           </span>
         </Badge>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {order.customerName && (
-            <Badge variant="default" className="gap-1">
-              <UserIcon aria-hidden="true" className="size-3" />
-              <span>{order.customerName}</span>
-            </Badge>
-          )}
-          {order.tableLabel && <Badge variant="secondary">Meja {order.tableLabel}</Badge>}
-          <Badge variant="outline">{ORDER_TYPE_LABELS[order.orderType]}</Badge>
-        </div>
-        <span className="type-numeric font-medium text-muted-foreground">{totalQty} porsi</span>
-      </div>
+      <p className="type-numeric truncate text-xs text-muted-foreground">{metaParts.join(' · ')}</p>
     </CardHeader>
   )
 }
@@ -173,8 +168,9 @@ export function KitchenTicketCard(props: {
     <article aria-label={`Pesanan ${queueLabel}`} className="list-item-enter">
       <Card
         className={cn(
-          urgency === 'critical' && 'border-destructive/60',
-          urgency === 'warning' && 'border-amber-500/60'
+          'gap-0 py-0',
+          urgency === 'critical' && 'border-destructive/60 border-l-4 border-l-destructive',
+          urgency === 'warning' && 'border-amber-500/60 border-l-4 border-l-amber-500'
         )}
       >
         <TicketCardHeader
@@ -185,16 +181,16 @@ export function KitchenTicketCard(props: {
           totalQty={totalQty}
         />
 
-        <CardContent className="flex flex-col gap-3 pt-0">
+        <CardContent className="flex flex-col gap-2 pt-0 pb-2.5">
           {order.notes && (
             <Alert variant="warning">
               <NoteIcon weight="duotone" aria-hidden="true" />
-              <AlertDescription className="py-2 text-xs leading-relaxed font-medium text-foreground">
+              <AlertDescription className="py-1.5 text-xs leading-relaxed font-medium">
                 {order.notes}
               </AlertDescription>
             </Alert>
           )}
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-0.5">
             {order.items.map((line) => (
               <li key={line.id}>
                 <TicketLineButton
@@ -208,7 +204,7 @@ export function KitchenTicketCard(props: {
         </CardContent>
 
         {nextStage && (
-          <CardFooter className="gap-2 pt-3">
+          <CardFooter className="gap-2 py-2.5">
             {prevStage && (
               <Tooltip>
                 <TooltipTrigger

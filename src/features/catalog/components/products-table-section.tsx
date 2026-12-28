@@ -17,6 +17,7 @@ import type {
 import type { ProductItem } from '../types'
 import type { ProductRowAction } from './product-dialogs'
 import {
+  ALL_CATEGORIES,
   getProductColumns,
   getProductSorts,
   matchesProductSearch,
@@ -52,7 +53,7 @@ function getProductEmptyCopy(archived: boolean, isFiltered: boolean, itemType: P
       }
 }
 
-export function ProductsTableSection(props: {
+type ProductsTableSectionProps = {
   itemType: ProductItemType
   canManage: boolean
   search: string
@@ -78,7 +79,9 @@ export function ProductsTableSection(props: {
   onAction: (action: ProductRowAction) => void
   onBatchEdit: () => void
   onBatchDelete: () => void
-}) {
+}
+
+export function ProductsTableSection(props: ProductsTableSectionProps) {
   const empty = getProductEmptyCopy(props.archived, props.isFiltered, props.itemType)
   const columns = useMemo(() => getProductColumns(props.itemType), [props.itemType])
   const sorts = useMemo(() => getProductSorts(props.itemType), [props.itemType])
@@ -107,18 +110,23 @@ export function ProductsTableSection(props: {
       isRefreshing={props.query.isFetching && !props.query.isPending}
       onRefresh={() => void props.query.refetch()}
       toolbarActions={
-        <div className="flex flex-wrap items-center gap-2">
-          <ArchiveScopeTabs archived={props.archived} onChange={props.onArchivedChange} />
-          <ProductCategoryFilter
-            itemType={props.itemType}
-            value={props.category}
-            onChange={(next) => {
-              props.onCategoryChange(next)
-              props.cursor.reset()
-            }}
-          />
-        </div>
+        <ArchiveScopeTabs archived={props.archived} onChange={props.onArchivedChange} />
       }
+      extraFilterContent={
+        <ProductCategoryFilter
+          itemType={props.itemType}
+          value={props.category}
+          onChange={(next) => {
+            props.onCategoryChange(next)
+            props.cursor.reset()
+          }}
+        />
+      }
+      extraActiveFilterCount={props.isFiltered ? 1 : 0}
+      onResetExtraFilters={() => {
+        props.onCategoryChange(ALL_CATEGORIES)
+        props.cursor.reset()
+      }}
       selectionBar={
         props.canManage && (
           <TableBatchBar

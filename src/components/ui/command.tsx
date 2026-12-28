@@ -11,14 +11,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        'flex size-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground inset-shadow-ui-surface in-data-[slot=dialog-content]:rounded-none in-data-[slot=dialog-content]:inset-shadow-none',
+        'flex size-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground in-data-[slot=dialog-content]:rounded-none',
         className
       )}
       {...props}
@@ -44,7 +44,7 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         className={cn(
-          'top-[14vh] translate-y-0 overflow-hidden rounded-2xl! p-0 sm:max-w-xl',
+          'top-[14vh] translate-y-0 overflow-hidden rounded-2xl! p-0 duration-[240ms] data-ending-style:scale-[0.98] data-ending-style:duration-[160ms] data-ending-style:[transform:translate3d(0,-10px,0)] data-starting-style:scale-[0.98] data-starting-style:[transform:translate3d(0,-10px,0)] sm:max-w-xl',
           className
         )}
         showCloseButton={showCloseButton}
@@ -66,13 +66,9 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-3.5 inset-shadow-ui-input"
+      className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-3.5"
     >
-      <MagnifyingGlassIcon
-        weight="duotone"
-        aria-hidden="true"
-        className="size-4 shrink-0 text-muted-foreground"
-      />
+      <MagnifyingGlassIcon weight="duotone" aria-hidden="true" className="size-4 shrink-0" />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
@@ -149,15 +145,16 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden transition-[color,background-color,box-shadow] duration-150 select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground data-selected:inset-shadow-btn-surface [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/command-item relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden transition-[color,background-color,box-shadow] duration-150 select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
       {children}
-      <CheckIcon
+      <CheckCircleIcon
+        weight="duotone"
         aria-hidden="true"
-        className="ml-auto hidden size-4 shrink-0 group-data-[checked=true]/command-item:inline-block"
+        className="ml-auto hidden size-4 shrink-0 text-icon-primary group-data-[checked=true]/command-item:inline-block"
       />
     </CommandPrimitive.Item>
   )

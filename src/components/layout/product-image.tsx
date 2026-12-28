@@ -30,7 +30,7 @@ export function ProductImage({
     <div
       data-slot="product-image"
       className={cn(
-        'relative flex items-center justify-center overflow-hidden bg-muted/60 inset-shadow-ui-input',
+        'relative flex items-center justify-center overflow-hidden bg-muted/60',
         className
       )}
     >
@@ -49,7 +49,7 @@ export function ProductImage({
           <span
             aria-hidden="true"
             className={cn(
-              'inline-flex items-center justify-center rounded-lg border border-border/70 bg-background/85 inset-shadow-btn-surface',
+              'inline-flex items-center justify-center rounded-lg border border-border/70 bg-background/85',
               showFallbackMessage ? 'size-9' : 'size-6 border-0 bg-transparent'
             )}
           >

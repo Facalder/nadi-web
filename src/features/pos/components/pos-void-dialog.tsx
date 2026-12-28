@@ -6,6 +6,7 @@ import { RefundOutsideDrawerField } from '@/components/layout/refund-drawer-fiel
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -79,8 +80,9 @@ export function PosVoidDialog({
             event.stopPropagation()
             void form.handleSubmit()
           }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <DialogBody>
             <form.Field name="reason">
               {(field) => {
                 const err = getFirstFieldError(
@@ -111,7 +113,7 @@ export function PosVoidDialog({
                 onCheckedChange={setOutsideDrawer}
               />
             ) : null}
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={close}>
               Batal

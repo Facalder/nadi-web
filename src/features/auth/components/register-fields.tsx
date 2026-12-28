@@ -111,9 +111,7 @@ export function RegisterConfirmField({
         onBlur={onBlur}
       />
       {matched && (
-        <p className="ui-reveal-enter text-[13px] font-medium text-emerald-800 dark:text-emerald-400">
-          Kata sandi cocok.
-        </p>
+        <p className="ui-reveal-enter text-[13px] font-medium text-success">Kata sandi cocok.</p>
       )}
     </div>
   )

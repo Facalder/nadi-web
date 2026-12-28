@@ -12,6 +12,7 @@ import {
   type DashboardNavItem
 } from '@/components/layout/dashboard-nav'
 import { useQuickActions } from '@/components/layout/quick-action-context'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { buildQuickEntries, type CommandEntry } from '@/components/layout/quick-command-entries'
 import {
   AdminSearchGroups,
@@ -257,8 +258,16 @@ export function QuickCommandPalette({
           onChange={setSearch}
         />
         <CommandList>
-          <CommandEmpty>
-            {isSearching ? 'Mencari data…' : 'Tidak ada data, aksi, atau halaman yang cocok.'}
+          <CommandEmpty className="p-3">
+            {isSearching ? (
+              'Mencari data…'
+            ) : (
+              <DataEmptyState
+                title="Tidak ada hasil yang cocok"
+                description="Tidak ada data, aksi, atau halaman yang cocok."
+                className="py-8"
+              />
+            )}
           </CommandEmpty>
           {trimmed.length === 0 && <RecentSearchGroup items={recent.items} onPick={setSearch} />}
           <WorkspaceSearchGroups

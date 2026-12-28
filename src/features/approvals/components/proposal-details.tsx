@@ -136,6 +136,16 @@ function describeProposal(item: DetailSource): Row[] {
         }
       })
     }
+    case 'access_operation_apply':
+    case 'sales_order_apply':
+    case 'store_operation_apply':
+    case 'record_change_apply': {
+      const rows = Array.isArray(payload.rows) ? payload.rows : []
+      return rows.map((row) => {
+        const change = (row ?? {}) as Record<string, unknown>
+        return { label: readText(change.label), value: readText(change.value) }
+      })
+    }
     case 'calendar_event_create':
       return [
         { label: 'Tanggal', value: readText(payload.eventDate) },

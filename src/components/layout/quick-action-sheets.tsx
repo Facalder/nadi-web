@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useQuickActions, type QuickOrderPrefill } from '@/components/layout/quick-action-context'
 import {
   QuickApprovalReviewHost,
@@ -17,21 +18,23 @@ import { CustomerFormSheet, useCustomerMutations } from '@/features/customers'
 import { CashflowFormSheet, useFinanceMutations, useShiftsQuery } from '@/features/finance'
 
 function QuickCashflowHost({
+  open,
   entryType,
   shiftId,
   onClose
 }: {
+  open: boolean
   entryType: 'expense' | 'other_income'
   shiftId?: string | null
   onClose: () => void
 }) {
-  const shiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, shiftId === undefined)
+  const shiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, open && shiftId === undefined)
   const finance = useFinanceMutations()
   const activeShiftId = shiftId !== undefined ? shiftId : (shiftsQuery.data?.items[0]?.id ?? null)
 
   return (
     <CashflowFormSheet
-      open
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
@@ -46,14 +49,16 @@ function QuickCashflowHost({
 }
 
 function QuickPurchaseOrderHost({
+  open,
   prefill,
   onClose
 }: {
+  open: boolean
   prefill?: QuickOrderPrefill
   onClose: () => void
 }) {
-  const suppliers = useSuppliersQuery({ limit: 100 }, true)
-  const products = useProductsQuery({ limit: 100 }, true)
+  const suppliers = useSuppliersQuery({ limit: 100 }, open)
+  const products = useProductsQuery({ limit: 100 }, open)
   const mutations = useCatalogMutations()
   const matchedProduct = prefill?.productId
     ? products.data?.items.find((p) => p.id === prefill.productId)
@@ -69,7 +74,7 @@ function QuickPurchaseOrderHost({
 
   return (
     <PoFormSheet
-      open
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
@@ -86,14 +91,20 @@ function QuickPurchaseOrderHost({
   )
 }
 
-function QuickShiftCloseHost({ onClose }: { onClose: () => void }) {
-  const shiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, true)
+function QuickShiftCloseHost({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const shiftsQuery = useShiftsQuery({ status: 'open', limit: 1 }, open)
   const finance = useFinanceMutations()
   const activeShift = shiftsQuery.data?.items[0] ?? null
+  const [lastShift, setLastShift] = useState(activeShift)
+
+  if (open && activeShift && activeShift !== lastShift) {
+    setLastShift(activeShift)
+  }
 
   return (
     <CloseShiftDialog
-      shift={activeShift}
+      open={open && Boolean(activeShift)}
+      shift={open && activeShift ? activeShift : lastShift}
       pending={finance.closeShift.isPending}
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -105,88 +116,67 @@ function QuickShiftCloseHost({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function QuickActionSheets() {
+export function QuickActionPanels() {
   const { activeAction, closeQuickAction } = useQuickActions()
   const catalog = useCatalogMutations()
   const customers = useCustomerMutations()
   const finance = useFinanceMutations()
+  const onOpenChange = (next: boolean) => {
+    if (!next) closeQuickAction()
+  }
 
-  if (!activeAction) return null
-
-  if (activeAction.kind === 'cashflow') {
-    return (
+  return (
+    <>
       <QuickCashflowHost
-        entryType={activeAction.entryType ?? 'expense'}
-        shiftId={activeAction.shiftId}
+        open={activeAction?.kind === 'cashflow'}
+        entryType={
+          activeAction?.kind === 'cashflow' ? (activeAction.entryType ?? 'expense') : 'expense'
+        }
+        shiftId={activeAction?.kind === 'cashflow' ? activeAction.shiftId : undefined}
         onClose={closeQuickAction}
       />
-    )
-  }
-
-  if (activeAction.kind === 'stock-adjust') {
-    return <QuickStockAdjustHost productId={activeAction.productId} onClose={closeQuickAction} />
-  }
-
-  if (activeAction.kind === 'product-create') {
-    return (
+      <QuickStockAdjustHost
+        open={activeAction?.kind === 'stock-adjust'}
+        productId={activeAction?.kind === 'stock-adjust' ? activeAction.productId : undefined}
+        onClose={closeQuickAction}
+      />
       <ProductFormSheet
-        open
-        onOpenChange={(next) => {
-          if (!next) closeQuickAction()
-        }}
+        open={activeAction?.kind === 'product-create'}
+        onOpenChange={onOpenChange}
         editing={null}
         pending={catalog.saveProduct.isPending}
         onSave={async (payload) => {
           await catalog.saveProduct.mutateAsync({ payload })
         }}
       />
-    )
-  }
-
-  if (activeAction.kind === 'purchase-order') {
-    return <QuickPurchaseOrderHost prefill={activeAction.prefill} onClose={closeQuickAction} />
-  }
-
-  if (activeAction.kind === 'customer-create') {
-    return (
+      <QuickPurchaseOrderHost
+        open={activeAction?.kind === 'purchase-order'}
+        prefill={activeAction?.kind === 'purchase-order' ? activeAction.prefill : undefined}
+        onClose={closeQuickAction}
+      />
       <CustomerFormSheet
-        open
-        onOpenChange={(next) => {
-          if (!next) closeQuickAction()
-        }}
+        open={activeAction?.kind === 'customer-create'}
+        onOpenChange={onOpenChange}
         editing={null}
         pending={customers.saveCustomer.isPending}
         onSave={async (payload) => {
           await customers.saveCustomer.mutateAsync({ payload })
         }}
       />
-    )
-  }
-
-  if (activeAction.kind === 'shift-open') {
-    return (
       <OpenShiftDialog
-        open
+        open={activeAction?.kind === 'shift-open'}
         pending={finance.openShift.isPending}
-        onOpenChange={(next) => {
-          if (!next) closeQuickAction()
-        }}
+        onOpenChange={onOpenChange}
         onSubmit={async (values) => {
           await finance.openShift.mutateAsync(values)
         }}
       />
-    )
-  }
-
-  if (activeAction.kind === 'shift-close') {
-    return <QuickShiftCloseHost onClose={closeQuickAction} />
-  }
-
-  if (activeAction.kind === 'approval-review') {
-    return (
-      <QuickApprovalReviewHost proposalId={activeAction.proposalId} onClose={closeQuickAction} />
-    )
-  }
-
-  return null
+      <QuickShiftCloseHost open={activeAction?.kind === 'shift-close'} onClose={closeQuickAction} />
+      <QuickApprovalReviewHost
+        open={activeAction?.kind === 'approval-review'}
+        proposalId={activeAction?.kind === 'approval-review' ? activeAction.proposalId : undefined}
+        onClose={closeQuickAction}
+      />
+    </>
+  )
 }

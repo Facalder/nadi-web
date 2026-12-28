@@ -46,14 +46,8 @@ function KitchenTopBar(props: {
   onRefresh: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h1 className="type-title text-foreground">Antrean Dapur</h1>
-        <p className="hidden text-xs text-muted-foreground sm:block">
-          Sentuh item untuk mencentang. Tombol panah mengembalikan tahap, dan pesanan selesai bisa
-          dipanggil ulang.
-        </p>
-      </div>
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <h1 className="type-title text-foreground">Antrean Dapur</h1>
       <KitchenHeaderControls {...props} />
     </div>
   )
@@ -78,7 +72,7 @@ function KitchenMainContent(props: {
   if (props.isPending) return <DataLoadingState variant="board" />
   if (props.isError) return <DataErrorState onRetry={props.onRetry} />
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 lg:items-stretch xl:grid-cols-[minmax(0,1fr)_310px]">
       <KitchenKanbanBoard
         queued={props.queued}
         preparing={props.preparing}
@@ -91,7 +85,9 @@ function KitchenMainContent(props: {
         onToggleLine={props.onToggleLine}
         onChangeStage={props.onChangeStage}
       />
-      <div className="hidden xl:block">{props.sideRailNode}</div>
+      <div className="hidden min-h-0 overflow-y-auto pr-0.5 scroll-contain xl:block">
+        {props.sideRailNode}
+      </div>
     </div>
   )
 }
@@ -190,7 +186,7 @@ export function KitchenQueueView() {
   )
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 sm:p-5">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3 sm:p-4 lg:overflow-hidden">
       <div role="status" aria-live="polite" className="sr-only">
         {vm.liveAnnouncement}
       </div>

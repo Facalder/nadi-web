@@ -142,7 +142,7 @@ export function AuditLogsView() {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold tracking-tight">Catatan Aktivitas</h2>
+          <h2 className="text-base font-semibold">Catatan Aktivitas</h2>
           <p className="text-sm text-muted-foreground">
             Jejak perubahan penting di toko agar pemilik selalu tenang dan mudah melacak kejadian.
           </p>

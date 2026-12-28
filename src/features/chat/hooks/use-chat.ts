@@ -8,6 +8,8 @@ import {
   createChatWorkflowApi,
   decideChatProposalApi,
   deleteChatWorkflowApi,
+  fetchChatCashflowChart,
+  fetchChatSalesChart,
   fetchChatThreads,
   fetchChatWorkflows,
   fetchThreadMessages,
@@ -92,9 +94,9 @@ export function useDecideChatProposalMutation() {
         vars.decision === 'approve' ? 'Saran disetujui dan dijalankan.' : 'Saran ditolak.'
       )
     },
-    onSettled: (data) => {
+    onSettled: () => {
       broadcastNotificationSync()
-      return invalidateAfterDecision(queryClient, data?.actionType)
+      return invalidateAfterDecision(queryClient)
     }
   })
 }
@@ -132,8 +134,8 @@ export function useWorkflowMutations() {
       mutationFn: runChatWorkflowApi,
       onSuccess: (res) => {
         toast.success(`Berhasil dijalankan: ${res.summary.slice(0, 100)}`)
-        refresh()
-        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        broadcastNotificationSync()
+        void invalidateAfterDecision(queryClient)
       }
     }),
     remove: useMutation({
@@ -144,4 +146,24 @@ export function useWorkflowMutations() {
       }
     })
   }
+}
+
+export function useChatSalesChartQuery(days: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...chatQueryKeys.all, 'chart', 'sales', days],
+    queryFn: ({ signal }) => fetchChatSalesChart(days, signal),
+    enabled,
+    staleTime: 60_000,
+    meta: SUPPRESS
+  })
+}
+
+export function useChatCashflowChartQuery(period: 'today' | '7d' | '30d', enabled: boolean) {
+  return useQuery({
+    queryKey: [...chatQueryKeys.all, 'chart', 'cashflow', period],
+    queryFn: ({ signal }) => fetchChatCashflowChart(period, signal),
+    enabled,
+    staleTime: 60_000,
+    meta: SUPPRESS
+  })
 }

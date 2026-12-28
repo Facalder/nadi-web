@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ChartFilterBar, type FilterChip } from '@/components/layout/chart-filter-bar'
 import type { ChartEmpty, ChartQueryState } from '@/components/layout/chart-panel'
+import { chartColorAt } from '@/components/layout/chart-series'
 import { Button } from '@/components/ui/button'
 import { localDateToDateKey } from '@/shared/calendar-dates'
 import type { CashflowSummaryPeriod } from '@/shared/enums'
@@ -24,15 +25,15 @@ const PERIOD_OPTIONS: ReadonlyArray<{ value: CashflowSummaryPeriod; label: strin
   { value: 'all', label: 'Semua' }
 ]
 
-function buildChips(filters: CashflowFilterState): FilterChip[] {
+function buildChips(filters: CashflowFilterState, color: string | undefined): FilterChip[] {
   const { category, paymentMethod } = filters.query
   if (category) {
     const label = CASHFLOW_CATEGORY_LABELS[category]
-    return [{ key: 'category', label, onRemove: () => filters.setCategory(null) }]
+    return [{ key: 'category', label, color, onRemove: () => filters.setCategory(null) }]
   }
   if (paymentMethod) {
     const label = PAYMENT_METHOD_LABELS[paymentMethod]
-    return [{ key: 'payment', label, onRemove: () => filters.setPaymentMethod(null) }]
+    return [{ key: 'payment', label, color, onRemove: () => filters.setPaymentMethod(null) }]
   }
   return []
 }
@@ -61,7 +62,21 @@ export function CashflowInsights() {
   const summary = useCashflowSummaryQuery(filters.range)
   const breakdown = useCashflowBreakdownQuery(filters.query)
   const data = breakdown.data
-  const chips = buildChips(filters)
+  const categoryIndex = filters.query.category
+    ? (data?.expenseByCategory.findIndex((row) => row.category === filters.query.category) ?? -1)
+    : -1
+  const paymentIndex = filters.query.paymentMethod
+    ? (data?.salesByPaymentMethod.findIndex(
+        (row) => row.paymentMethod === filters.query.paymentMethod
+      ) ?? -1)
+    : -1
+  const activeColor =
+    categoryIndex >= 0
+      ? chartColorAt(categoryIndex)
+      : paymentIndex >= 0
+        ? chartColorAt(paymentIndex + 2)
+        : undefined
+  const chips = buildChips(filters, activeColor)
   const empty = emptyState(chips.length > 0 || Boolean(filters.custom), filters.clear)
   const state: ChartQueryState = {
     isPending: breakdown.isPending,
@@ -87,7 +102,7 @@ export function CashflowInsights() {
         onClearAll={filters.clear}
       />
       <CashflowSummaryStrip query={summary} />
-      {selectable ? <CashflowFlowPanel {...panel} /> : null}
+      {selectable ? <CashflowFlowPanel {...panel} accentColor={activeColor} /> : null}
       <div className="@container">
         <div className="grid items-start gap-3 @3xl:grid-cols-2">
           <CashflowCategoryPanel

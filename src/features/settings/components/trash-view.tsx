@@ -173,7 +173,7 @@ function TrashHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-base font-semibold tracking-tight">Tempat Sampah</h2>
+        <h2 className="text-base font-semibold">Tempat Sampah</h2>
         <p className="text-sm text-muted-foreground">
           Yang dihapus disimpan 30 hari. Tekan namanya untuk melihat isinya sebelum dikembalikan.
         </p>

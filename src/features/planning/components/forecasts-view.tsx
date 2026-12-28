@@ -1,19 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { CalendarIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeader, PageHeaderLink } from '@/components/layout/page-header'
-import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table'
 import { useAuthMeQuery } from '@/features/auth'
 import {
   PoFormSheet,
@@ -30,26 +23,24 @@ import { PurchasePlanCard } from './purchase-plan-card'
 
 function BacktestCard({ backtest }: { backtest: ForecastBacktest }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Uji akurasi perkiraan ({backtest.evaluatedDays} hari terakhir)</CardTitle>
+    <Card className="gap-0 pb-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border pb-(--card-spacing)">
+        <CardTitle>Ketepatan perkiraan ({backtest.evaluatedDays} hari terakhir)</CardTitle>
         <Badge variant={backtest.beatsNaive ? 'secondary' : 'outline'}>
           {backtest.beatsNaive
-            ? 'Lebih akurat dari tebakan minggu lalu'
-            : 'Masih kalah dari tebakan minggu lalu'}
+            ? 'Lebih tepat dari patokan minggu lalu'
+            : 'Belum lebih tepat dari patokan minggu lalu'}
         </Badge>
       </CardHeader>
-      <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-        <div className="flex flex-col gap-0.5 rounded-md border border-border p-3">
-          <span className="text-xs text-muted-foreground">Rata-rata selisih perkiraan NADI</span>
+      <CardContent className="grid divide-y divide-border p-0 text-sm sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <div className="flex flex-col gap-0.5 px-(--card-spacing) py-4">
+          <span className="text-xs text-muted-foreground">Selisih rata-rata perkiraan</span>
           <span className="type-numeric text-base font-semibold text-foreground">
             {backtest.modelMae.toLocaleString('id-ID')} porsi/hari ({backtest.modelWmape}%)
           </span>
         </div>
-        <div className="flex flex-col gap-0.5 rounded-md border border-border p-3">
-          <span className="text-xs text-muted-foreground">
-            Pembanding: &ldquo;sama seperti minggu lalu&rdquo;
-          </span>
+        <div className="flex flex-col gap-0.5 px-(--card-spacing) py-4">
+          <span className="text-xs text-muted-foreground">Jika memakai angka minggu lalu</span>
           <span className="type-numeric text-base font-semibold text-foreground">
             {backtest.naiveMae.toLocaleString('id-ID')} porsi/hari ({backtest.naiveWmape}%)
           </span>
@@ -60,34 +51,58 @@ function BacktestCard({ backtest }: { backtest: ForecastBacktest }) {
 }
 
 function upliftLabel(percent: number): string {
-  if (percent > 0) return `Ramai +${percent}%`
-  return percent < 0 ? `Sepi ${percent}%` : 'Seperti biasa'
+  if (percent > 0) return `+${percent}%`
+  return percent < 0 ? `${percent}%` : 'Normal'
 }
 
 function BusyDaysCard({ days }: { days: PurchasePlan['busyDays'] }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Libur dan acara 14 hari ke depan</CardTitle>
+    <Card className="gap-0 pb-0">
+      <CardHeader className="border-b border-border pb-(--card-spacing)">
+        <CardTitle>Libur &amp; acara 14 hari ke depan</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
         {days.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="divide-y divide-border">
             {days.map((day) => (
               <li
                 key={day.date}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                className="flex items-center justify-between gap-3 px-(--card-spacing) py-3.5 text-sm"
               >
-                <span className="flex flex-col">
-                  <span className="font-medium text-foreground">{day.titles.join(', ')}</span>
-                  <span className="text-muted-foreground">{formatDateId(day.date)}</span>
-                </span>
-                <Badge variant="secondary">{upliftLabel(day.upliftPercent)}</Badge>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-icon-primary"
+                  >
+                    <CalendarIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{day.titles.join(', ')}</p>
+                    <p className="text-xs text-muted-foreground">{formatDateId(day.date)}</p>
+                  </div>
+                </div>
+                <Badge variant="secondary" className="type-numeric shrink-0">
+                  {day.upliftPercent > 0 && (
+                    <TrendUpIcon
+                      weight="duotone"
+                      className="size-3.5"
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{upliftLabel(day.upliftPercent)}</span>
+                </Badge>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Tidak ada libur atau acara.</p>
+          <div className="p-(--card-spacing)">
+            <DataEmptyState
+              title="Tidak ada libur atau acara"
+              description="Belum ada jadwal hari libur atau acara yang memengaruhi perkiraan."
+              className="py-8"
+            />
+          </div>
         )}
       </CardContent>
     </Card>
@@ -95,36 +110,49 @@ function BusyDaysCard({ days }: { days: PurchasePlan['busyDays'] }) {
 }
 
 function MenuOutlookCard({ menus }: { menus: PurchasePlan['menus'] }) {
+  const maxWeek = Math.max(1, ...menus.map((menu) => menu.weekUnits))
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Perkiraan laku per menu</CardTitle>
+    <Card className="gap-0 pb-0">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border pb-(--card-spacing)">
+        <CardTitle>Perkiraan terjual per menu</CardTitle>
+        <div className="flex shrink-0 items-center gap-4 text-xs font-medium text-muted-foreground">
+          <span className="w-12 text-right">Besok</span>
+          <span className="w-12 text-right">7 hari</span>
+        </div>
       </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Menu</TableHead>
-              <TableHead className="text-right">Besok</TableHead>
-              <TableHead className="text-right">7 hari</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {menus.map((menu) => (
-              <TableRow key={menu.productId}>
-                <TableCell className="font-medium whitespace-normal text-foreground">
-                  {menu.name}
-                </TableCell>
-                <TableCell className="type-numeric text-right">
-                  {formatNumberId(menu.tomorrowUnits)}
-                </TableCell>
-                <TableCell className="type-numeric text-right">
-                  {formatNumberId(menu.weekUnits)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <CardContent className="p-0">
+        <ul className="divide-y divide-border">
+          {menus.map((menu) => {
+            const pct = Math.max(4, Math.round((menu.weekUnits / maxWeek) * 100))
+            return (
+              <li
+                key={menu.productId}
+                className="flex items-center justify-between gap-3 px-(--card-spacing) py-3.5 text-sm"
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="truncate font-medium text-foreground">{menu.name}</p>
+                  <div
+                    aria-hidden="true"
+                    className="h-1.5 w-full max-w-44 overflow-hidden rounded-full bg-secondary"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary/70"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-4">
+                  <span className="type-numeric w-12 text-right text-muted-foreground">
+                    {formatNumberId(menu.tomorrowUnits)}
+                  </span>
+                  <span className="type-numeric w-12 text-right font-semibold text-foreground">
+                    {formatNumberId(menu.weekUnits)}
+                  </span>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       </CardContent>
     </Card>
   )

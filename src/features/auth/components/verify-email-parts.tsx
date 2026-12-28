@@ -133,7 +133,7 @@ export function EmailChangeDrawer({
                     Salah ketik saat daftar?{' '}
                     <Link
                       href={ROUTES.REGISTER}
-                      className="inline-flex min-h-7 items-center rounded-sm font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+                      className="inline-flex min-h-9 items-center rounded-sm font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-icon-primary active:duration-75 active:scale-[0.97] active:opacity-75"
                     >
                       Daftar ulang
                     </Link>{' '}
@@ -240,7 +240,7 @@ export function VerifyFooter({
       </Button>
       <Link
         href={ROUTES.LOGIN}
-        className="inline-flex min-h-9 items-center rounded-sm px-1 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+        className="inline-flex min-h-9 items-center rounded-sm px-1 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-icon-primary active:duration-75 active:scale-[0.97] active:opacity-75"
       >
         Kembali ke halaman masuk
       </Link>

@@ -3,14 +3,13 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 
 const panelVariants = cva(
-  'group/panel flex flex-col overflow-hidden rounded-2xl border bg-clip-padding text-sm text-foreground inset-shadow-ui-surface',
+  'group/panel flex flex-col overflow-hidden rounded-2xl border bg-clip-padding text-sm text-foreground',
   {
     variants: {
       variant: {
         default: 'border-border bg-popover',
         muted: 'border-border bg-card',
-        floating:
-          'border-border bg-popover inset-shadow-ui-overlay shadow-[var(--shadow-float)] dark:shadow-none'
+        floating: 'border-border bg-popover shadow-[var(--shadow-float)] dark:shadow-none'
       },
       size: {
         default: '[--panel-padding:--spacing(4)]',
@@ -99,7 +98,7 @@ function PanelFooter({ className, ...props }: React.ComponentProps<'footer'>) {
     <footer
       data-slot="panel-footer"
       className={cn(
-        'flex items-center justify-end gap-2 border-t border-border bg-[var(--surface-footer)] px-(--panel-padding) py-2.5 inset-shadow-ui-surface',
+        'flex items-center justify-end gap-2 border-t border-border bg-[var(--surface-footer)] px-(--panel-padding) py-2.5',
         className
       )}
       {...props}

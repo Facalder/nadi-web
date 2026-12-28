@@ -157,7 +157,6 @@ export const AI_INSIGHT_TYPES = [
   'periodic_summary'
 ] as const
 export type AiInsightType = (typeof AI_INSIGHT_TYPES)[number]
-
 export const BUSINESS_HEALTH_STATUSES = ['healthy', 'attention', 'critical'] as const
 export type BusinessHealthStatus = (typeof BUSINESS_HEALTH_STATUSES)[number]
 
@@ -180,15 +179,17 @@ export const AI_ACTION_TYPES = [
   'role_create',
   'customer_create',
   'cashflow_create',
-  'calendar_event_create'
+  'calendar_event_create',
+  'record_change_apply',
+  'store_operation_apply',
+  'access_operation_apply',
+  'sales_order_apply'
 ] as const
 export type AiActionType = (typeof AI_ACTION_TYPES)[number]
-
 export const CUSTOMER_ACTION_TYPES: readonly AiActionType[] = [
   'customer_followup_draft',
   'customer_blast_simulate'
 ]
-
 export const AI_PROPOSAL_STATUSES = [
   'draft',
   'dismissed',

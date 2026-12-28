@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -213,8 +214,9 @@ export function CreateWorkspaceDialog({
             e.stopPropagation()
             void form.handleSubmit()
           }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <DialogBody>
             {submitError && (
               <Alert variant="destructive" role="alert">
                 <WarningCircleIcon aria-hidden="true" />
@@ -270,7 +272,7 @@ export function CreateWorkspaceDialog({
               disabled={isSubmitting}
               onChange={setSeedStarter}
             />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

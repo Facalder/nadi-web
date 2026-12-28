@@ -1,4 +1,3 @@
-@import 'allo-font/allo.css';
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource-variable/inter/opsz-italic.css';
 @import '@fontsource/ibm-plex-mono/400.css';
@@ -6,12 +5,58 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Allo', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.55;
+  --text-xs--letter-spacing: 0.015em;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.6;
+  --text-sm--letter-spacing: 0.01em;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-base--letter-spacing: 0.005em;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-lg--letter-spacing: 0em;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.35;
+  --text-xl--letter-spacing: -0.005em;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --text-2xl--letter-spacing: -0.01em;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.2;
+  --text-3xl--letter-spacing: -0.015em;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.15;
+  --text-4xl--letter-spacing: -0.02em;
+}
+
+@theme inline {
+  --font-heading: var(--font-host-grotesk), 'Host Grotesk', system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
+  html {
+    --font-heading: var(--font-host-grotesk), 'Host Grotesk', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    font-size: 106.25%;
+  }
+
+  @media (min-width: 40rem) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+
   body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.65;
+    letter-spacing: 0.005em;
+    font-feature-settings:
+      'cv05' 1,
+      'cv08' 1;
     font-optical-sizing: auto;
     font-synthesis: none;
     font-size-adjust: from-font;
@@ -34,25 +79,25 @@
 
   h1,
   h2 {
-    font-weight: 900;
-    letter-spacing: 0em;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   h3,
   h4,
   h5,
   h6 {
-    font-weight: 700;
-    letter-spacing: 0em;
+    font-weight: 600;
+    letter-spacing: -0.005em;
   }
 }
 
 @utility type-display {
   font-family: var(--font-heading);
-  font-size: clamp(2.25rem, 1.5rem + 2.8vw, 3.5rem);
-  line-height: 1.06;
-  letter-spacing: 0em;
-  font-weight: 900;
+  font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-weight: 700;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -63,9 +108,9 @@
 @utility type-headline {
   font-family: var(--font-heading);
   font-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
-  line-height: 1.1;
-  letter-spacing: 0em;
-  font-weight: 900;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  font-weight: 700;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -76,9 +121,9 @@
 @utility type-heading {
   font-family: var(--font-heading);
   font-size: clamp(1.375rem, 1.05rem + 1.1vw, 1.875rem);
-  line-height: 1.16;
-  letter-spacing: 0em;
-  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.01em;
+  font-weight: 700;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -88,10 +133,10 @@
 
 @utility type-title {
   font-family: var(--font-heading);
-  font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
-  line-height: 1.25;
-  letter-spacing: 0em;
-  font-weight: 700;
+  font-size: clamp(1.125rem, 1.02rem + 0.35vw, 1.35rem);
+  line-height: 1.32;
+  letter-spacing: -0.005em;
+  font-weight: 600;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -102,9 +147,12 @@
 @utility type-lead {
   font-family: var(--font-sans);
   font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
-  line-height: 1.55;
-  letter-spacing: -0.005em;
+  line-height: 1.6;
+  letter-spacing: 0em;
   font-weight: 400;
+  font-feature-settings:
+    'cv05' 1,
+    'cv08' 1;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -115,9 +163,12 @@
 @utility type-body {
   font-family: var(--font-sans);
   font-size: 1rem;
-  line-height: 1.6;
-  letter-spacing: 0em;
+  line-height: 1.65;
+  letter-spacing: 0.005em;
   font-weight: 400;
+  font-feature-settings:
+    'cv05' 1,
+    'cv08' 1;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -128,9 +179,12 @@
 @utility type-body-sm {
   font-family: var(--font-sans);
   font-size: 0.875rem;
-  line-height: 1.5;
-  letter-spacing: 0.005em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
   font-weight: 400;
+  font-feature-settings:
+    'cv05' 1,
+    'cv08' 1;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -141,9 +195,12 @@
 @utility type-label {
   font-family: var(--font-sans);
   font-size: 0.875rem;
-  line-height: 1.35;
-  letter-spacing: 0.005em;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
   font-weight: 500;
+  font-feature-settings:
+    'cv05' 1,
+    'cv08' 1;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -152,9 +209,12 @@
 @utility type-caption {
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  line-height: 1.45;
-  letter-spacing: 0.01em;
+  line-height: 1.55;
+  letter-spacing: 0.015em;
   font-weight: 400;
+  font-feature-settings:
+    'cv05' 1,
+    'cv08' 1;
   font-optical-sizing: auto;
   font-synthesis: none;
   font-size-adjust: from-font;
@@ -164,7 +224,7 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums lining-nums;
   font-size-adjust: from-font;
-  letter-spacing: 0em;
+  letter-spacing: 0.01em;
 }
 
 @utility type-numeric {
@@ -172,7 +232,7 @@
 }
 
 @utility prose-measure {
-  max-width: 65ch;
+  max-width: 60ch;
 }
 
 @utility type-trim {

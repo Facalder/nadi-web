@@ -37,8 +37,8 @@ const itemVariants = cva(
     variants: {
       variant: {
         default: 'border-transparent',
-        outline: 'border-border bg-popover inset-shadow-ui-surface',
-        muted: 'border-transparent bg-muted/60 inset-shadow-ui-surface'
+        outline: 'border-border bg-popover',
+        muted: 'border-transparent bg-muted/60'
       },
       size: {
         default: 'gap-2.5 px-3 py-2.5',
@@ -168,7 +168,10 @@ function ItemFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="item-footer"
-      className={cn('flex basis-full items-center justify-between gap-2', className)}
+      className={cn(
+        'flex basis-full items-center justify-between gap-2 border-t border-border bg-[var(--surface-footer)] px-3 py-2',
+        className
+      )}
       {...props}
     />
   )

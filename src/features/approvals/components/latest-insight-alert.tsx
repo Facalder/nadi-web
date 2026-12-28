@@ -64,7 +64,10 @@ export function LatestInsightAlert({
           </span>
         )}
         {extraUnreadCount > 0 && (
-          <Badge variant="secondary" className="type-numeric">
+          <Badge
+            variant="secondary"
+            className="type-numeric border-transparent! bg-black/[0.06]! text-current! dark:bg-white/10!"
+          >
             +{extraUnreadCount} catatan lain
           </Badge>
         )}

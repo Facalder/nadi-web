@@ -4,7 +4,7 @@ import { useForm } from '@tanstack/react-form'
 import type { ReactNode } from 'react'
 import { RupiahField } from '@/components/layout/rupiah-input'
 import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
+import { DialogBody, DialogFooter } from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { getFirstFieldError } from '@/lib/form-helpers'
@@ -45,8 +45,11 @@ function EditFormShell({
         event.stopPropagation()
         onSubmit()
       }}
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <FieldGroup className="px-5 pb-5">{children}</FieldGroup>
+      <DialogBody>
+        <FieldGroup>{children}</FieldGroup>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
           Batal

@@ -3,6 +3,7 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { getLogger } from '@/server/logging/logger'
 import {
+  WORKFLOW_ACTION_LABELS,
   workflowActionConfigSchema,
   workflowConditionSchema,
   type ChatWorkflowActionValue,
@@ -16,6 +17,7 @@ import { loadChatStoreContext, type ChatStoreContext } from './chat-context'
 import { isWorkspaceKillSwitchActive } from './chat.repository'
 import type { WorkflowRunResultDto } from './chat.types'
 import { getLocalClock, isWithinQuietHours, isWorkflowDue } from './chat-workflow-schedule'
+import { isShiftWorkflowAction, runShiftWorkflowAction } from './chat-workflow-shift'
 import {
   buildWorkflowProposalDrafts,
   evaluateEventWorkflowTrigger,
@@ -113,6 +115,7 @@ export async function executeWorkflowNow(params: {
   workspaceId: string
   workflow: {
     id: string
+    createdBy: string
     name: string
     actionType: ChatWorkflowActionValue
     conditionJson: string
@@ -134,26 +137,39 @@ export async function executeWorkflowNow(params: {
     params.permissions,
     params.now
   )
-  const primarySummary = await runSingleWorkflowAction({
-    actionType: params.workflow.actionType,
-    condition,
-    actionConfig,
-    ctx,
-    bindings: params.bindings
-  })
+  const reminding = actionConfig.executionMode === 'remind'
+  const run = (actionType: ChatWorkflowActionValue) =>
+    reminding && isShiftWorkflowAction(actionType)
+      ? Promise.resolve(
+          `Pengingat: saatnya ${WORKFLOW_ACTION_LABELS[actionType].toLowerCase()} di ${ctx.workspaceName}.`
+        )
+      : isShiftWorkflowAction(actionType)
+        ? runShiftWorkflowAction({
+            db: params.db,
+            bindings: params.bindings,
+            workspaceId: params.workspaceId,
+            userId: params.actorId ?? params.workflow.createdBy,
+            actionType,
+            openingCashIdr: actionConfig.openingCashIdr ?? 0,
+            requestId: params.requestId
+          })
+        : runSingleWorkflowAction({
+            actionType,
+            condition,
+            actionConfig,
+            ctx,
+            bindings: params.bindings
+          })
+  const primarySummary = await run(params.workflow.actionType)
   const secondarySummary =
     actionConfig.secondaryActionType &&
     actionConfig.secondaryActionType !== params.workflow.actionType
-      ? await runSingleWorkflowAction({
-          actionType: actionConfig.secondaryActionType,
-          condition,
-          actionConfig,
-          ctx,
-          bindings: params.bindings
-        })
+      ? await run(actionConfig.secondaryActionType)
       : null
   const proposalResult =
-    params.workflow.actionType === 'restock_draft' || params.workflow.actionType === 'promo_suggest'
+    !reminding &&
+    (params.workflow.actionType === 'restock_draft' ||
+      params.workflow.actionType === 'promo_suggest')
       ? await buildWorkflowProposalDrafts(params.db, {
           workspaceId: params.workspaceId,
           workflowId: params.workflow.id,
@@ -166,7 +182,8 @@ export async function executeWorkflowNow(params: {
   const baseSummary = secondarySummary ? `${primarySummary}\n${secondarySummary}` : primarySummary
   const summary = `${baseSummary}${proposalResult.summarySuffix}`
 
-  const notificationId = actionConfig.outputChannel === 'notification' ? crypto.randomUUID() : null
+  const notificationId =
+    reminding || actionConfig.outputChannel === 'notification' ? crypto.randomUUID() : null
   await recordWorkflowRunBatch(params.db, {
     workspaceId: params.workspaceId,
     workflowId: params.workflow.id,

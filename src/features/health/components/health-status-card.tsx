@@ -1,6 +1,8 @@
 'use client'
 
 import { ArrowsClockwiseIcon, CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { TableStatusBadge, type TableStatusTone } from '@/components/layout/owner-table-cells'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { toast } from '@/lib/toast'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -26,14 +28,14 @@ function formatProbeLabel(state: ProbeState): string {
   return 'Terganggu'
 }
 
-function getBadgeVariant(state: ProbeState): 'default' | 'secondary' | 'destructive' {
+function getStatusTone(state: ProbeState): TableStatusTone {
   if (state === 'ok') {
-    return 'default'
+    return 'active'
   }
   if (state === 'unconfigured') {
-    return 'secondary'
+    return 'muted'
   }
-  return 'destructive'
+  return 'danger'
 }
 
 export function HealthStatusCard() {
@@ -75,15 +77,20 @@ export function HealthStatusCard() {
             </AlertDescription>
           </Alert>
         ) : !data ? (
-          <p className="text-sm text-muted-foreground">Belum ada data kesehatan yang diterima.</p>
+          <DataEmptyState
+            title="Belum ada data kesehatan"
+            description="Belum ada data kesehatan yang diterima dari server."
+            className="py-8"
+          />
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Database D1</span>
-                <Badge variant={getBadgeVariant(data.checks.d1)}>
-                  {formatProbeLabel(data.checks.d1)}
-                </Badge>
+                <TableStatusBadge
+                  tone={getStatusTone(data.checks.d1)}
+                  label={formatProbeLabel(data.checks.d1)}
+                />
               </div>
               <p
                 className="type-mono text-xs text-muted-foreground"
@@ -97,9 +104,10 @@ export function HealthStatusCard() {
             <Card className="gap-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Cache Store</span>
-                <Badge variant={getBadgeVariant(data.checks.cache.status)}>
-                  {formatProbeLabel(data.checks.cache.status)}
-                </Badge>
+                <TableStatusBadge
+                  tone={getStatusTone(data.checks.cache.status)}
+                  label={formatProbeLabel(data.checks.cache.status)}
+                />
               </div>
               <p
                 className="type-mono text-xs text-muted-foreground"

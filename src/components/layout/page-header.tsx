@@ -29,11 +29,13 @@ export function PageHeaderLink({
 export function PageHeader({
   title,
   description,
+  icon,
   actions,
   className
 }: {
   title: ReactNode
   description: ReactNode
+  icon?: ReactNode
   actions?: ReactNode
   className?: string
 }) {
@@ -43,8 +45,11 @@ export function PageHeader({
       className={cn('flex flex-wrap items-end justify-between gap-4', className)}
     >
       <div className="flex flex-col gap-1">
-        <h1 className="type-heading text-foreground">{title}</h1>
-        <p className="text-[15px] text-muted-foreground">{description}</p>
+        <div className="flex items-center gap-2">
+          {icon}
+          <h1 className="type-heading text-foreground">{title}</h1>
+        </div>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </section>

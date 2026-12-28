@@ -105,7 +105,7 @@ export async function forwardBetterAuthJson(
   )
 }
 
-async function resolveWorkspaceAccess(params: {
+export async function resolveWorkspaceAccess(params: {
   db: AppDatabase
   userId: string
   workspaceId: string

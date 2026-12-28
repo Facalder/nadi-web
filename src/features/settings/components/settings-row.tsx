@@ -20,7 +20,7 @@ export function SettingsRow({
     >
       <div className="flex min-w-0 flex-col items-start gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-base font-semibold tracking-tight">
+          <h2 id={headingId} className="text-base font-semibold">
             {title}
           </h2>
           <p className="text-sm text-muted-foreground">{description}</p>

@@ -13,21 +13,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatDateTimeId, formatIdr } from '@/shared/format'
 import type { PosMobileTab } from '../hooks/use-pos-overlays'
 import type { PosShiftItem } from '../types'
 
-export function PosShiftStatusBar({
-  canShift,
-  canCashflow,
-  activeShift,
-  heldCount,
-  onOpenShift,
-  onCloseShift,
-  onOpenHeld,
-  onOpenHistory,
-  onOpenCashOut
-}: {
+function PosShiftActionButtons(props: {
   canShift: boolean
   canCashflow: boolean
   activeShift: PosShiftItem | null
@@ -38,14 +29,105 @@ export function PosShiftStatusBar({
   onOpenHistory: () => void
   onOpenCashOut: () => void
 }) {
+  const { canShift, canCashflow, activeShift, heldCount } = props
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/40 px-4 py-2 inset-shadow-ui-surface">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={heldCount > 0 ? `Pesanan tertahan (${heldCount})` : 'Pesanan tertahan'}
+              onClick={props.onOpenHeld}
+              className={heldCount > 0 ? 'gap-1.5 px-2.5' : 'size-9 p-0'}
+            />
+          }
+        >
+          <PauseCircleIcon weight="duotone" aria-hidden="true" />
+          {heldCount > 0 && (
+            <Badge variant="accent" className="type-numeric h-5 min-w-5 px-1.5">
+              {heldCount}
+            </Badge>
+          )}
+        </TooltipTrigger>
+        <TooltipContent>
+          {heldCount > 0 ? `Pesanan tertahan (${heldCount})` : 'Pesanan tertahan'}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Riwayat transaksi"
+              onClick={props.onOpenHistory}
+            />
+          }
+        >
+          <ClockCounterClockwiseIcon weight="duotone" aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>Riwayat transaksi</TooltipContent>
+      </Tooltip>
+      {canCashflow && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Catat kas keluar"
+                onClick={props.onOpenCashOut}
+              />
+            }
+          >
+            <WalletIcon weight="duotone" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Kas keluar</TooltipContent>
+        </Tooltip>
+      )}
+      {canShift && activeShift && (
+        <Button type="button" variant="outline" onClick={props.onCloseShift}>
+          <SignOutIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <span>Tutup Shift</span>
+        </Button>
+      )}
+      {canShift && !activeShift && (
+        <Button type="button" variant="outline" onClick={props.onOpenShift}>
+          <ClockIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <span>Buka Shift</span>
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export function PosShiftStatusBar(props: {
+  canShift: boolean
+  canCashflow: boolean
+  activeShift: PosShiftItem | null
+  heldCount: number
+  onOpenShift: () => void
+  onCloseShift: () => void
+  onOpenHeld: () => void
+  onOpenHistory: () => void
+  onOpenCashOut: () => void
+}) {
+  const { canShift, activeShift } = props
+  return (
+    <div className="flex flex-nowrap items-center justify-between gap-2 border-b border-border bg-card/40 px-4 py-2">
+      <div className="flex min-w-0 items-center gap-2 text-sm">
         {canShift && activeShift ? (
           <>
-            <Badge variant="default">Shift Buka</Badge>
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              Sejak {formatDateTimeId(activeShift.openedAt)} · Modal{' '}
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-foreground">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+              <span>Shift buka</span>
+            </span>
+            <span className="hidden truncate text-xs text-muted-foreground md:inline">
+              · Sejak {formatDateTimeId(activeShift.openedAt)} · Modal{' '}
               <span className="type-numeric font-medium text-foreground">
                 {formatIdr(activeShift.openingCashIdr)}
               </span>
@@ -53,65 +135,22 @@ export function PosShiftStatusBar({
           </>
         ) : canShift ? (
           <>
-            <Badge variant="secondary">Shift Belum Dibuka</Badge>
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              Pembayaran tunai membutuhkan shift terbuka. Non-tunai tetap bisa diproses.
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-muted-foreground/50"
+              />
+              <span>Shift tutup</span>
+            </span>
+            <span className="hidden truncate text-xs text-muted-foreground md:inline">
+              · Pembayaran tunai membutuhkan shift terbuka.
             </span>
           </>
         ) : (
-          <span className="text-xs text-muted-foreground">Mode kasir aktif</span>
+          <span className="truncate text-xs text-muted-foreground">Mode kasir aktif</span>
         )}
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onOpenHeld}
-          className={
-            heldCount > 0 ? 'gap-1.5 px-2.5 sm:px-3' : 'size-9 gap-1.5 p-0 sm:w-auto sm:px-3'
-          }
-        >
-          <PauseCircleIcon weight="duotone" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Tertahan</span>
-          {heldCount > 0 && (
-            <Badge variant="default" className="type-numeric h-5 min-w-5 px-1.5">
-              {heldCount}
-            </Badge>
-          )}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onOpenHistory}
-          className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
-        >
-          <ClockCounterClockwiseIcon weight="duotone" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Riwayat</span>
-        </Button>
-        {canCashflow && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onOpenCashOut}
-            className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
-          >
-            <WalletIcon weight="duotone" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Kas Keluar</span>
-          </Button>
-        )}
-        {canShift && activeShift && (
-          <Button type="button" variant="outline" onClick={onCloseShift}>
-            <SignOutIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
-            <span>Tutup Shift</span>
-          </Button>
-        )}
-        {canShift && !activeShift && (
-          <Button type="button" variant="outline" onClick={onOpenShift}>
-            <ClockIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
-            <span>Buka Shift</span>
-          </Button>
-        )}
-      </div>
+      <PosShiftActionButtons {...props} />
     </div>
   )
 }
@@ -148,11 +187,11 @@ export function PosSplitWorkspace({
     return (
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ResizablePanelGroup orientation="horizontal" className="h-full min-h-0 w-full">
-          <ResizablePanel defaultSize={63} minSize={48} className="min-h-0">
+          <ResizablePanel defaultSize={66} minSize={50} className="min-h-0">
             {catalogNode}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={37} minSize={30} className="min-h-0">
+          <ResizablePanel defaultSize={34} minSize={28} className="min-h-0">
             {cartNode}
           </ResizablePanel>
         </ResizablePanelGroup>
@@ -180,7 +219,7 @@ export function PosSplitWorkspace({
           <div className="flex h-full min-h-0 flex-col">
             <div className="min-h-0 flex-1">{catalogNode}</div>
             {totalItemsCount > 0 && (
-              <div className="border-t border-border bg-popover px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] inset-shadow-ui-surface">
+              <div className="border-t border-border bg-[var(--surface-footer)] px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
                 <Button
                   type="button"
                   onClick={() => onMobileTabChange('cart')}

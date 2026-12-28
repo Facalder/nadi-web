@@ -60,7 +60,7 @@ export function DatePicker({
         }
       >
         <span>{selected ? formatDateId(value) : placeholder}</span>
-        <CalendarBlankIcon aria-hidden="true" className="text-muted-foreground" />
+        <CalendarBlankIcon aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto">
         <Calendar

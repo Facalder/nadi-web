@@ -169,7 +169,7 @@ export function ResetPasswordForm({
       <p className="type-body-sm text-center">
         <Link
           href={ROUTES.LOGIN}
-          className="font-semibold text-foreground underline underline-offset-4 hover:text-primary dark:hover:text-[#7daeff]"
+          className="font-semibold text-foreground underline underline-offset-4 hover:text-icon-primary"
         >
           Kembali ke halaman masuk
         </Link>

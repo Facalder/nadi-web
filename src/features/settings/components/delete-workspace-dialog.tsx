@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -186,6 +187,7 @@ function DeleteWorkspaceBody({ workspaceName, onCancel, onDeleted }: BodyProps) 
 
   return (
     <form
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault()
         if (flow.step === 'code') void flow.form.handleSubmit()
@@ -204,7 +206,7 @@ function DeleteWorkspaceBody({ workspaceName, onCancel, onDeleted }: BodyProps) 
               : 'Cek email kamu. Kode yang sudah dikirim masih berlaku.'}
         </DialogDescription>
       </DialogHeader>
-      <div className="flex flex-col gap-4 px-5 pb-5">
+      <DialogBody>
         {flow.message && (
           <Alert variant="destructive" role="alert">
             <WarningCircleIcon aria-hidden="true" />
@@ -217,7 +219,7 @@ function DeleteWorkspaceBody({ workspaceName, onCancel, onDeleted }: BodyProps) 
         ) : (
           <CodeStep flow={flow} />
         )}
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" disabled={flow.remove.isPending} onClick={onCancel}>
           Batal

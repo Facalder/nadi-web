@@ -9,9 +9,9 @@ import {
   TrashIcon
 } from '@phosphor-icons/react'
 import { OrderLineDetails } from '@/components/layout/order-line-details'
-import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { ConfirmActionDialog, DataEmptyState } from '@/components/layout/state-views'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { FieldError } from '@/components/ui/field'
 import { Item } from '@/components/ui/item'
 import { leaveThen } from '@/lib/motion'
@@ -45,32 +45,35 @@ function PosCartItemsList({
   const { lines } = cart
   if (lines.length === 0) {
     return (
-      <Empty className="min-h-36 gap-1.5 p-4">
-        <EmptyTitle className="font-sans text-sm font-medium">Keranjang masih kosong</EmptyTitle>
-        <EmptyDescription className="max-w-xs text-xs">
-          Pilih menu dari katalog untuk mulai mencatat pesanan.
-        </EmptyDescription>
-      </Empty>
+      <DataEmptyState
+        title="Keranjang masih kosong"
+        description="Pilih menu dari katalog untuk mulai mencatat pesanan."
+        className="min-h-40 py-8"
+      />
     )
   }
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-1.5">
       {lines.map((line) => (
         <Item
           key={line.key}
           variant="outline"
           size="sm"
           render={<li data-cart-line />}
-          className="list-item-enter flex-col items-stretch gap-1.5 p-2.5"
+          className="list-item-enter flex-col items-stretch gap-1 p-2"
         >
-          <div className="min-w-0">
-            <p className="text-sm font-medium break-words text-foreground">{line.product.name}</p>
-            <OrderLineDetails options={line.options} note={line.note} />
-            <p className="type-numeric text-xs text-muted-foreground">
-              {formatIdr(line.unitPriceIdr)} · Subtotal {formatIdr(line.unitPriceIdr * line.qty)}
-            </p>
-            <LineStockWarning cart={cart} line={line} />
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-snug font-medium break-words text-foreground">
+                {line.product.name}
+              </p>
+              <OrderLineDetails options={line.options} note={line.note} />
+              <LineStockWarning cart={cart} line={line} />
+            </div>
+            <span className="type-numeric shrink-0 text-sm font-semibold text-foreground">
+              {formatIdr(line.unitPriceIdr * line.qty)}
+            </span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
@@ -158,6 +161,11 @@ export function PosCartPane(props: {
             aria-hidden="true"
           />
           <h2 className="font-heading text-base font-bold text-foreground">Keranjang</h2>
+          {cart.totalItemsCount > 0 && (
+            <Badge variant="secondary" className="type-numeric h-5 min-w-5 px-1.5">
+              {cart.totalItemsCount}
+            </Badge>
+          )}
         </div>
         {cart.lines.length > 0 && (
           <Button

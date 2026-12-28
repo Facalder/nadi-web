@@ -33,7 +33,12 @@ export function useProposeFinding() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['approvals'] }),
         queryClient.invalidateQueries({ queryKey: screeningQueryKeys.all }),
-        ...(data.executed ? [queryClient.invalidateQueries({ queryKey: ['catalog'] })] : [])
+        ...(data.executed
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['catalog'] }),
+              queryClient.invalidateQueries({ queryKey: ['planning'] })
+            ]
+          : [])
       ])
     }
   })

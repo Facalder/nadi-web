@@ -32,7 +32,9 @@ export const CHAT_WORKFLOW_ACTIONS = [
   'restock_draft',
   'cashflow_recap',
   'dormant_customer_nudge',
-  'custom_prompt'
+  'custom_prompt',
+  'open_shift',
+  'close_shift'
 ] as const
 export type ChatWorkflowAction = (typeof CHAT_WORKFLOW_ACTIONS)[number]
 

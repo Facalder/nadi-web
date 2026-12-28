@@ -22,6 +22,10 @@ import { findActiveProductsForExecution, findSupplierForExecution } from './hitl
 import { buildModuleActionStatements } from './hitl-module-execution'
 import { redactFreeTextPii } from './hitl-pii-redactor'
 import { buildPromoStatements } from './hitl-promo-execution'
+import { buildAccessOperationStatements } from './hitl-access-execution'
+import { buildSalesOrderStatements } from './hitl-sales-execution'
+import { buildRecordChangeStatements } from './hitl-record-change-execution'
+import { buildStoreOperationStatements } from './hitl-store-operation-execution'
 import { buildCatalogBatchStatements } from './hitl-catalog-batch-execution'
 import { buildStarterDataSeedStatements } from './hitl-starter-execution'
 
@@ -142,6 +146,18 @@ export async function buildProposalExecutionPlan(
       break
     case 'catalog_batch_apply':
       result = await buildCatalogBatchStatements(ctx)
+      break
+    case 'record_change_apply':
+      result = await buildRecordChangeStatements(ctx)
+      break
+    case 'access_operation_apply':
+      result = await buildAccessOperationStatements(ctx)
+      break
+    case 'sales_order_apply':
+      result = await buildSalesOrderStatements(ctx)
+      break
+    case 'store_operation_apply':
+      result = await buildStoreOperationStatements(ctx)
       break
     case 'role_create':
     case 'customer_create':

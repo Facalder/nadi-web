@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -73,8 +74,9 @@ export function RejectProposalDialog({
             event.stopPropagation()
             void form.handleSubmit()
           }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <DialogBody>
             <form.Field name="decisionReason">
               {(field) => (
                 <Field>
@@ -128,7 +130,7 @@ export function RejectProposalDialog({
                 )
               }}
             </form.Field>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Batal

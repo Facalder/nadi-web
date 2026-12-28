@@ -39,7 +39,7 @@ function NearViewport({ children }: { children: ReactNode }) {
         setNear(true)
         observer.disconnect()
       },
-      { rootMargin: '200px' }
+      { rootMargin: '400px' }
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -120,6 +120,7 @@ export function ChartPanel({
   state,
   empty,
   plot = false,
+  transitionKey,
   className,
   children
 }: {
@@ -130,6 +131,7 @@ export function ChartPanel({
   state: ChartQueryState
   empty?: ChartEmpty | null
   plot?: boolean
+  transitionKey?: string
   className?: string
   children: ReactNode
 }) {
@@ -161,20 +163,25 @@ export function ChartPanel({
         <div
           aria-busy={state.isFetching}
           className={cn(
-            'transition-opacity duration-200',
-            state.isFetching && state.hasData && !state.isError && 'opacity-60'
+            'transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]',
+            state.isFetching && state.hasData && !state.isError && 'scale-[0.992] opacity-55'
           )}
         >
-          <ChartBody
-            title={title}
-            table={table}
-            state={state}
-            empty={empty}
-            plot={plot}
-            showTable={showTable}
+          <div
+            key={`${showTable ? 'table' : 'chart'}-${transitionKey ?? 'default'}`}
+            className="chart-filter-enter"
           >
-            {children}
-          </ChartBody>
+            <ChartBody
+              title={title}
+              table={table}
+              state={state}
+              empty={empty}
+              plot={plot}
+              showTable={showTable}
+            >
+              {children}
+            </ChartBody>
+          </div>
         </div>
       </CardContent>
     </Card>

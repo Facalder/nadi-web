@@ -41,11 +41,11 @@ export function ChatPanelHeader({
 }) {
   const isChatMode = mode === 'chat'
   return (
-    <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-      <div className="min-w-0">
+    <div className="@container/panel-header flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3.5">
+      <div className="min-w-0 flex-1">
         <h2 className="truncate font-heading text-sm font-bold text-foreground">Asisten Toko</h2>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {isChatMode && threads.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -78,9 +78,15 @@ export function ChatPanelHeader({
           </DropdownMenu>
         )}
         {isChatMode && (
-          <Button type="button" variant="ghost" onClick={onNewThread} className="gap-1.5 px-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Obrolan baru"
+            onClick={onNewThread}
+            className="size-9 gap-1.5 px-0 @[24rem]/panel-header:w-auto @[24rem]/panel-header:px-2.5"
+          >
             <PlusIcon weight="duotone" aria-hidden="true" />
-            <span className="text-xs">Baru</span>
+            <span className="hidden text-xs @[24rem]/panel-header:inline">Baru</span>
           </Button>
         )}
         {onTogglePin && (

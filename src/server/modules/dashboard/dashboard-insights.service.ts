@@ -22,7 +22,7 @@ import type { DailySalesDto, HourlySalesDto, SalesInsightDto } from './dashboard
 import { findWorkspaceTimezone } from './dashboard.repository'
 
 const DEFAULT_DAYS = 7
-const TOP_MENU_LIMIT = 5
+const TOP_MENU_LIMIT = 8
 
 function resolveRange(query: SalesInsightQuery, today: string) {
   if (query.from && query.to) {

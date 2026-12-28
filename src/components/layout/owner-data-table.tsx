@@ -64,6 +64,9 @@ type OwnerDataTableProps<T> = {
   emptyDescription?: string
   emptyAction?: ReactNode
   toolbarActions?: ReactNode
+  extraFilterContent?: ReactNode
+  extraActiveFilterCount?: number
+  onResetExtraFilters?: () => void
   selectable?: boolean
   selection?: OwnerTableSelection
   selectionBar?: ReactNode
@@ -93,6 +96,8 @@ type DataContentProps<T> = Pick<
   emptyTitle: string
   emptyDescription: string
   activeSelection: OwnerTableSelection | null
+  hasExtraCriteria: boolean
+  onResetAllFilters: () => void
   pageSizeOptions: number[]
 }
 
@@ -124,13 +129,13 @@ function OwnerDataContent<T>(props: DataContentProps<T>) {
             {state.pageRows.length === 0 ? (
               <OwnerTableEmptyRow
                 colSpan={props.colSpan}
-                hasActiveCriteria={state.hasActiveCriteria}
+                hasActiveCriteria={state.hasActiveCriteria || props.hasExtraCriteria}
                 emptyTitle={props.emptyTitle}
                 emptyDescription={props.emptyDescription}
                 emptyAction={props.emptyAction}
                 onResetAll={() => {
                   state.handleSearchChange('')
-                  state.handleResetFilters()
+                  props.onResetAllFilters()
                 }}
               />
             ) : (
@@ -209,6 +214,14 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
     (props.hasActionsColumn ? 1 : 0) +
     props.columns.filter((col) => state.visibleCols[col.id] ?? true).length
 
+  const extraFilterCount = props.extraActiveFilterCount ?? 0
+  const totalActiveFilterCount = state.activeFilterCount + extraFilterCount
+  const hasFilterPopover = filters.length > 0 || Boolean(props.extraFilterContent)
+  const handleResetAllFilters = () => {
+    state.handleResetFilters()
+    props.onResetExtraFilters?.()
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <TableToolbar
@@ -216,15 +229,26 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         searchValue={state.activeSearch}
         onSearchChange={state.handleSearchChange}
         searchPlaceholder={props.searchPlaceholder}
-        activeFilterCount={state.activeFilterCount}
-        onResetFilters={filters.length > 0 ? state.handleResetFilters : undefined}
+        activeFilterCount={totalActiveFilterCount}
+        onResetFilters={hasFilterPopover ? handleResetAllFilters : undefined}
         filterContent={
-          filters.length > 0 ? (
-            <TableFilterPopoverBody
-              groups={filters}
-              selectedMap={state.selectedFilters}
-              onToggle={state.handleToggleFilter}
-            />
+          hasFilterPopover ? (
+            <div className="flex flex-col gap-3">
+              {filters.length > 0 && (
+                <TableFilterPopoverBody
+                  groups={filters}
+                  selectedMap={state.selectedFilters}
+                  onToggle={state.handleToggleFilter}
+                />
+              )}
+              {props.extraFilterContent && (
+                <div
+                  className={filters.length > 0 ? 'border-t border-border/60 pt-2.5' : undefined}
+                >
+                  {props.extraFilterContent}
+                </div>
+              )}
+            </div>
           ) : undefined
         }
         sortOptions={props.sortOptions.map((item) => ({ value: item.value, label: item.label }))}
@@ -260,6 +284,8 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         emptyDescription={props.emptyDescription ?? 'Data akan muncul di sini setelah ditambahkan.'}
         emptyAction={props.emptyAction}
         activeSelection={activeSelection}
+        hasExtraCriteria={extraFilterCount > 0}
+        onResetAllFilters={handleResetAllFilters}
         selectionBar={props.selectionBar}
         pageSizeOptions={props.pageSizeOptions ?? [5, 10, 20, 50]}
         serverPagination={props.serverPagination}

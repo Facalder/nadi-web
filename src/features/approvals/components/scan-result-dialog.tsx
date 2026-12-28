@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -70,7 +71,7 @@ export function ScanResultDialog({
           <DialogDescription>{result ? summarizeRun(result) : ''}</DialogDescription>
         </DialogHeader>
         {insight && (
-          <div className="px-5 pb-2">
+          <DialogBody>
             <Alert
               variant={resolveVariant(insight.severity)}
               role={insight.severity === 'critical' ? 'alert' : 'status'}
@@ -79,7 +80,7 @@ export function ScanResultDialog({
               <AlertTitle>{insight.title}</AlertTitle>
               <AlertDescription>{insight.summaryText}</AlertDescription>
             </Alert>
-          </div>
+          </DialogBody>
         )}
         <DialogFooter>
           {insight && !hasApprovals && (

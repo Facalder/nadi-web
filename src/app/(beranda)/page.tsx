@@ -119,7 +119,7 @@ export default function MarketingHomePage() {
               key={item.href}
               href={item.href}
               className={cn(
-                'flex flex-col gap-2 bg-background p-6 inset-shadow-ui-surface transition-[color,background-color,box-shadow] hover:bg-card hover:inset-shadow-btn-surface focus-visible:z-10',
+                'flex flex-col gap-2 bg-background p-6 transition-[color,background-color,box-shadow] hover:bg-card focus-visible:z-10',
                 index > 0 && 'border-t border-border sm:border-t-0',
                 index % 2 === 1 && 'sm:border-l',
                 index >= 2 && 'sm:border-t lg:border-t-0',

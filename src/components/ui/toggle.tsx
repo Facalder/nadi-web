@@ -9,10 +9,9 @@ const toggleVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          'bg-transparent hover:inset-shadow-btn-surface active:inset-shadow-btn-surface-active aria-pressed:inset-shadow-btn-surface-active',
+        default: 'bg-transparent',
         outline:
-          'border border-input bg-[var(--control-bg)] inset-shadow-btn-surface hover:border-foreground/15 hover:bg-black/[0.025] active:inset-shadow-btn-surface-active aria-pressed:inset-shadow-btn-surface-active dark:hover:border-white/20 dark:hover:bg-white/[0.08]'
+          'border border-input bg-[var(--control-bg)] hover:border-foreground/15 hover:bg-black/[0.025] dark:hover:border-white/20 dark:hover:bg-white/[0.08]'
       },
       size: {
         default:

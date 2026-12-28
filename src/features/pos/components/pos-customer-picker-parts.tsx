@@ -1,6 +1,7 @@
 'use client'
 
 import { PhoneField } from '@/components/layout/phone-input'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { Item } from '@/components/ui/item'
 import { useForm } from '@tanstack/react-form'
 import { WarningCircleIcon } from '@phosphor-icons/react'
@@ -117,9 +118,11 @@ export function CustomerOptionList({
 }) {
   if (matches.length === 0) {
     return (
-      <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-        Tidak ditemukan di daftar pelanggan terdaftar.
-      </p>
+      <DataEmptyState
+        title="Pelanggan tidak ditemukan"
+        description="Tidak ditemukan di daftar pelanggan terdaftar."
+        className="p-5"
+      />
     )
   }
 
@@ -128,7 +131,7 @@ export function CustomerOptionList({
       {hasDuplicateNames && (
         <Alert variant="warning">
           <WarningCircleIcon weight="duotone" aria-hidden="true" />
-          <AlertDescription className="py-2 text-xs text-foreground">
+          <AlertDescription className="py-2 text-xs">
             Ada nama yang sama. Cocokkan 4 digit terakhir No. WA atau riwayat kunjungan.
           </AlertDescription>
         </Alert>

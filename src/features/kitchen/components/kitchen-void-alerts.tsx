@@ -2,7 +2,6 @@
 
 import { WarningOctagonIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ORDER_TYPE_LABELS } from '@/shared/format'
 import { formatQueueNumber } from '@/shared/phone'
@@ -21,16 +20,19 @@ export function KitchenVoidAlerts({
     <section aria-label="Pesanan dibatalkan" className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {orders.map((order) => {
         const queueLabel = formatQueueNumber(order.queueNumber, order.receiptNo)
+        const metaText = [
+          order.customerName,
+          order.tableLabel ? `Meja ${order.tableLabel}` : null,
+          ORDER_TYPE_LABELS[order.orderType]
+        ]
+          .filter(Boolean)
+          .join(' · ')
         return (
           <Alert key={order.id} variant="destructive" role="alert">
             <WarningOctagonIcon weight="duotone" aria-hidden="true" />
-            <AlertTitle className="flex flex-wrap items-center gap-2">
-              <span>DIBATALKAN · {queueLabel}</span>
-              {order.customerName && <Badge variant="destructive">{order.customerName}</Badge>}
-              {order.tableLabel && <Badge variant="outline">Meja {order.tableLabel}</Badge>}
-              <Badge variant="outline">{ORDER_TYPE_LABELS[order.orderType]}</Badge>
-            </AlertTitle>
+            <AlertTitle>DIBATALKAN · {queueLabel}</AlertTitle>
             <AlertDescription className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-foreground">{metaText}</span>
               <span>
                 {order.items.map((line) => `${line.productNameSnapshot} ×${line.qty}`).join(', ')}
               </span>

@@ -19,16 +19,19 @@ import { stockAdjustFormSchema } from '@/shared/catalog-schemas'
 import type { ProductItem } from '../types'
 
 export function StockAdjustSheet({
+  open,
   product,
   onOpenChange,
   pending,
   onAdjust
 }: {
+  open?: boolean
   product: ProductItem | null
   onOpenChange: (open: boolean) => void
   pending: boolean
   onAdjust: (id: string, qtyDelta: number, reason?: string) => Promise<void>
 }) {
+  const isOpen = open ?? Boolean(product)
   const form = useForm({
     defaultValues: { qtyDelta: 0, reason: '' },
     validators: { onSubmit: stockAdjustFormSchema },
@@ -40,11 +43,11 @@ export function StockAdjustSheet({
   })
 
   useEffect(() => {
-    if (product) form.reset({ qtyDelta: 0, reason: '' })
-  }, [form, product])
+    if (isOpen && product) form.reset({ qtyDelta: 0, reason: '' })
+  }, [form, isOpen, product])
 
   return (
-    <Sheet open={Boolean(product)} onOpenChange={onOpenChange}>
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent side="right">
         <SheetHeader>
           <SheetTitle>Ubah stok: {product?.name ?? ''}</SheetTitle>

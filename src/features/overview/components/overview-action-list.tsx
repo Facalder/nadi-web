@@ -4,8 +4,7 @@ import Link from 'next/link'
 import { CheckCircleIcon, PackageIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { useQuickActions } from '@/components/layout/quick-action-context'
-import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
-import { Badge } from '@/components/ui/badge'
+import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatIdr } from '@/shared/format'
@@ -149,14 +148,10 @@ export function OverviewActionList({
 
   if (items.length === 0) {
     return (
-      <Card className="block gap-0 rounded-2xl p-6 text-center">
-        <p className="font-heading text-base font-semibold text-foreground">
-          Semua terlihat rapi hari ini
-        </p>
-        <p className="mt-1 text-[15px] text-muted-foreground">
-          Belum ada stok menipis atau saran yang menunggu jawabanmu.
-        </p>
-      </Card>
+      <DataEmptyState
+        title="Semua terlihat rapi hari ini"
+        description="Belum ada stok menipis atau saran yang menunggu jawabanmu."
+      />
     )
   }
 
@@ -169,35 +164,30 @@ export function OverviewActionList({
             className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"
           >
             <div className="flex min-w-0 flex-1 items-start gap-3">
-              {item.kind === 'approval' ? (
-                <CheckCircleIcon
-                  weight="duotone"
-                  className="mt-0.5 size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-              ) : item.kind === 'stock' ? (
-                <PackageIcon
-                  weight="duotone"
-                  className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400"
-                  aria-hidden="true"
-                />
-              ) : (
-                <WarningCircleIcon
-                  weight="duotone"
-                  className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              )}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg',
+                  item.kind === 'approval'
+                    ? 'bg-brand-accent/10 text-brand-accent'
+                    : item.kind === 'stock'
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      : 'bg-secondary text-muted-foreground'
+                )}
+              >
+                {item.kind === 'approval' ? (
+                  <CheckCircleIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                ) : item.kind === 'stock' ? (
+                  <PackageIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                ) : (
+                  <WarningCircleIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                )}
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-heading text-[15px] font-semibold text-foreground">
-                    {item.title}
-                  </p>
-                  <Badge variant={item.kind === 'approval' ? 'default' : 'secondary'}>
-                    {item.badgeLabel}
-                  </Badge>
-                </div>
+                <p className="font-heading text-sm font-semibold text-foreground">{item.title}</p>
                 <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                  <span className="font-medium text-foreground">{item.badgeLabel}</span>
+                  {' · '}
                   {item.detail}
                 </p>
               </div>

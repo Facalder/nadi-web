@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDownIcon, ListBulletsIcon } from '@phosphor-icons/react'
 import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,7 +53,7 @@ function ChatSectionJumper({ sections }: { sections: readonly ChatMessage[] }) {
   if (sections.length < 2) return null
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-1.5 inset-shadow-ui-surface">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-1.5">
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Loncat ke bagian percakapan"
@@ -60,12 +61,12 @@ function ChatSectionJumper({ sections }: { sections: readonly ChatMessage[] }) {
             <Button
               type="button"
               variant="ghost"
-              className="gap-1.5 px-2 text-xs text-muted-foreground"
+              className="min-w-0 max-w-full shrink gap-1.5 px-2 text-xs"
             />
           }
         >
-          <ListBulletsIcon aria-hidden="true" />
-          <span>Loncat ke bagian ({sections.length})</span>
+          <ListBulletsIcon className="shrink-0" aria-hidden="true" />
+          <span className="truncate">Bagian ({sections.length})</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto">
           <DropdownMenuGroup>
@@ -142,6 +143,7 @@ function PendingChatIndicators({
             <MessageContent>
               <Trace>
                 <TraceLine status="running">
+                  <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
                   <TraceTitle>Asisten sedang menyiapkan jawaban…</TraceTitle>
                 </TraceLine>
               </Trace>
@@ -151,6 +153,10 @@ function PendingChatIndicators({
       )}
     </>
   )
+}
+
+function promptBefore(messages: readonly ChatMessage[], index: number) {
+  return messages.slice(0, index).findLast((item) => item.role === 'user')?.content
 }
 
 export function ChatMessageList({
@@ -182,6 +188,9 @@ export function ChatMessageList({
 }) {
   const canApprove = hasPermission(permissions, 'ai:approve_critical')
   const canManageWorkflows = hasPermission(permissions, 'ai:approve_draft')
+  const [initialIds] = useState(
+    () => new Set(messages.filter((m) => m.status !== 'processing').map((m) => m.id))
+  )
   const lastAssistantId = [...messages].reverse().find((item) => item.role === 'assistant')?.id
   const hasServerProcessing = messages.some((item) => item.status === 'processing')
   const userSections = messages.filter((item) => item.role === 'user')
@@ -229,10 +238,6 @@ export function ChatMessageList({
               </Marker>
             </MessageScrollerItem>
             {messages.map((msg, idx) => {
-              const prevUser =
-                msg.role === 'assistant' && msg.status === 'failed'
-                  ? [...messages.slice(0, idx)].reverse().find((item) => item.role === 'user')
-                  : undefined
               return (
                 <ChatMessageRow
                   key={msg.id}
@@ -241,10 +246,16 @@ export function ChatMessageList({
                   canManageWorkflows={canManageWorkflows}
                   sending={sending || hasServerProcessing}
                   isLatestAssistant={msg.id === lastAssistantId}
+                  animateReply={
+                    msg.role === 'assistant' &&
+                    msg.status !== 'processing' &&
+                    !initialIds.has(msg.id)
+                  }
                   suggestedWorkflow={
                     suggestedWorkflow?.messageId === msg.id ? suggestedWorkflow.payload : null
                   }
-                  retryPrompt={prevUser?.content}
+                  prompt={msg.role === 'assistant' ? promptBefore(messages, idx) : undefined}
+                  permissions={permissions}
                   onPickPrompt={onPickPrompt}
                   onWorkflowConfirmed={onWorkflowConfirmed}
                   onWorkflowDismiss={onWorkflowDismiss}
