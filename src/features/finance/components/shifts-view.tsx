@@ -37,8 +37,8 @@ const SHIFT_FILTERS: readonly OwnerTableFilterDef<ShiftItem>[] = [
       { value: 'match', label: 'Sesuai (Rp0)' }
     ],
     matches: (row, selected) => {
-      if (row.status !== 'closed') return false
-      return selected.includes((row.varianceIdr ?? 0) !== 0 ? 'diff' : 'match')
+      if (row.status !== 'closed' || row.varianceIdr === null) return false
+      return selected.includes(row.varianceIdr !== 0 ? 'diff' : 'match')
     }
   }
 ]
@@ -117,7 +117,9 @@ function ShiftTableRow({
       )}
       {visibleCols.variance && (
         <TableCell className="type-numeric text-right">
-          {shift.status === 'closed' ? (
+          {shift.status === 'closed' && shift.varianceIdr === null ? (
+            <span className="text-muted-foreground">Belum dihitung</span>
+          ) : shift.status === 'closed' ? (
             <span className={hasDiff ? 'font-semibold text-destructive' : 'text-foreground'}>
               {variance > 0 ? '+' : ''}
               {formatIdr(variance)}

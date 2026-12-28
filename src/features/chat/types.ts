@@ -90,3 +90,19 @@ export type CreateWorkflowPayload = {
 export type UpdateWorkflowPayload = Partial<CreateWorkflowPayload> & {
   isActive?: boolean
 }
+
+export type ChatChartKind = 'sales' | 'menus' | 'hours' | 'expense' | 'payment' | 'flow'
+
+export type ChatSalesData = {
+  daily: Array<{ date: string; revenueIdr: number; units: number }>
+  topMenus: Array<{ productId: string; name: string; units: number; revenueIdr: number }>
+  hourly: Array<{ weekday: number; hour: number; transactions: number }>
+  activeDays: number[]
+}
+
+export type ChatCashflowData = {
+  granularity: 'day' | 'month'
+  flow: Array<{ date: string; inflowIdr: number; outflowIdr: number }>
+  expenseByCategory: Array<{ category: string; amountIdr: number }>
+  salesByPaymentMethod: Array<{ paymentMethod: string; amountIdr: number; transactions: number }>
+}

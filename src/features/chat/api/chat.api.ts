@@ -4,7 +4,9 @@ import type { ApiResponse } from '@/shared/api-contract'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import { API_ROUTES } from '@/shared/routes'
 import type {
+  ChatCashflowData,
   ChatMessage,
+  ChatSalesData,
   ChatThread,
   ChatWorkflow,
   CreateWorkflowPayload,
@@ -91,5 +93,27 @@ export async function decideChatProposalApi(payload: {
     decision: payload.decision,
     ...(payload.modifiedPayload ? { modifiedPayload: payload.modifiedPayload } : {})
   })
+  return unwrapApiResponse(response)
+}
+
+export async function fetchChatSalesChart(
+  days: number,
+  signal?: AbortSignal
+): Promise<ChatSalesData> {
+  const response = await apiClient.get<ApiResponse<ChatSalesData>>(
+    `${API_ROUTES.DASHBOARD}/insights`,
+    { params: { days }, signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function fetchChatCashflowChart(
+  period: 'today' | '7d' | '30d',
+  signal?: AbortSignal
+): Promise<ChatCashflowData> {
+  const response = await apiClient.get<ApiResponse<ChatCashflowData>>(
+    `${API_ROUTES.POS}/cashflow/breakdown`,
+    { params: { period }, signal }
+  )
   return unwrapApiResponse(response)
 }

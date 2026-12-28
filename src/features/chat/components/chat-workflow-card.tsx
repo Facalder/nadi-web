@@ -8,9 +8,8 @@ import {
   PlayIcon,
   TrashIcon
 } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +61,15 @@ type WorkflowCardProps = {
   onDelete: () => void
 }
 
+function buildWorkflowMeta(wf: ChatWorkflow, showPrimary: boolean): string {
+  const parts = [formatScheduleLabel(wf)]
+  if (showPrimary) parts.push(WORKFLOW_ACTION_LABELS[wf.actionType])
+  if (wf.actionConfig.secondaryActionType) {
+    parts.push(WORKFLOW_ACTION_LABELS[wf.actionConfig.secondaryActionType])
+  }
+  return parts.join(' · ')
+}
+
 export function WorkflowCard({
   wf,
   canManage,
@@ -73,34 +81,27 @@ export function WorkflowCard({
   onDelete
 }: WorkflowCardProps) {
   const actionLabel = WORKFLOW_ACTION_LABELS[wf.actionType]
-  const showActionBadge = actionLabel.toLowerCase() !== wf.name.trim().toLowerCase()
+  const showAction = actionLabel.toLowerCase() !== wf.name.trim().toLowerCase()
   const description = sanitizeDescription(wf.description)
   const channelLabel =
     WORKFLOW_OUTPUT_CHANNEL_LABELS[wf.actionConfig.outputChannel ?? 'notification']
 
   return (
     <Card
-      className={cn('gap-0 py-0 transition-opacity duration-150', !wf.isActive && 'opacity-70')}
+      className={cn('gap-0 pb-0 transition-opacity duration-150', !wf.isActive && 'opacity-70')}
     >
-      <CardContent className="flex flex-col gap-2.5 p-3.5">
+      <CardContent className="flex flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm leading-snug font-semibold text-foreground">{wf.name}</p>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <ClockIcon weight="duotone" className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{formatScheduleLabel(wf)}</span>
-              </span>
-              {showActionBadge && (
-                <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">
-                  {actionLabel}
-                </Badge>
-              )}
-              {wf.actionConfig.secondaryActionType && (
-                <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">
-                  + {WORKFLOW_ACTION_LABELS[wf.actionConfig.secondaryActionType]}
-                </Badge>
-              )}
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-icon-primary"
+            >
+              <ClockIcon weight="duotone" className="size-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm leading-snug font-semibold text-foreground">{wf.name}</p>
+              <p className="text-xs text-muted-foreground">{buildWorkflowMeta(wf, showAction)}</p>
             </div>
           </div>
           {canManage && (
@@ -121,63 +122,63 @@ export function WorkflowCard({
             “{wf.actionConfig.customPrompt}”
           </p>
         )}
-
-        <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
-          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
-            {!wf.isActive
-              ? 'Dijeda'
-              : wf.lastRunAt
-                ? `Terakhir jalan ${formatDateTimeId(wf.lastRunAt)}`
-                : `Aktif · ${channelLabel}`}
-          </span>
-          {canManage && (
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                aria-label={`Jalankan ${wf.name} sekarang`}
-                onClick={onRunNow}
-              >
-                <PlayIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
-                <span>Jalankan</span>
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={busy}
-                      aria-label={`Aksi lainnya untuk ${wf.name}`}
-                    />
-                  }
-                >
-                  <DotsThreeIcon weight="bold" aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={onEdit}>
-                      <PencilSimpleIcon weight="duotone" aria-hidden="true" />
-                      <span>Ubah</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={onDuplicate}>
-                      <CopyIcon weight="duotone" aria-hidden="true" />
-                      <span>Duplikat</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                      <TrashIcon weight="duotone" aria-hidden="true" />
-                      <span>Hapus</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )}
-        </div>
       </CardContent>
+
+      <CardFooter className="justify-between gap-2 px-4 py-2.5">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          {!wf.isActive
+            ? 'Sedang dijeda'
+            : wf.lastRunAt
+              ? `Terakhir jalan ${formatDateTimeId(wf.lastRunAt)}`
+              : `Aktif · ${channelLabel}`}
+        </span>
+        {canManage && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              aria-label={`Jalankan ${wf.name} sekarang`}
+              onClick={onRunNow}
+            >
+              <PlayIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+              <span>Jalankan</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={busy}
+                    aria-label={`Aksi lainnya untuk ${wf.name}`}
+                  />
+                }
+              >
+                <DotsThreeIcon weight="duotone" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={onEdit}>
+                    <PencilSimpleIcon weight="duotone" aria-hidden="true" />
+                    <span>Ubah</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onDuplicate}>
+                    <CopyIcon weight="duotone" aria-hidden="true" />
+                    <span>Salin</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                    <TrashIcon weight="duotone" aria-hidden="true" />
+                    <span>Hapus</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+      </CardFooter>
     </Card>
   )
 }

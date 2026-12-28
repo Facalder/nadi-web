@@ -68,6 +68,21 @@ function WorkflowGuardrailFields({
           }
         />
       </div>
+      {(values.actionType === 'open_shift' || values.secondaryActionType === 'open_shift') && (
+        <NumberStepperField
+          id="wf-opening-cash"
+          name="openingCashIdr"
+          label="Modal awal laci (Rp)"
+          step={50000}
+          min={0}
+          max={1_000_000_000}
+          placeholder="200.000…"
+          value={values.openingCashIdr}
+          onValueChange={(next) =>
+            onFieldChange('openingCashIdr', clampNumber(next, 0, 1_000_000_000, 0))
+          }
+        />
+      )}
       {values.actionType === 'promo_suggest' && (
         <div className="flex flex-col gap-3">
           <NumberStepperField

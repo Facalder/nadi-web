@@ -2,12 +2,17 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowSquareOutIcon, CheckIcon, ClockCountdownIcon, InfoIcon } from '@phosphor-icons/react'
+import {
+  ArrowSquareOutIcon,
+  CheckCircleIcon,
+  ClockCountdownIcon,
+  InfoIcon
+} from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import { ProposalBreakdown } from '@/features/approvals'
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { ProposalBreakdown } from '@/features/approvals'
 import { WORKFLOW_ACTION_LABELS, WORKFLOW_TRIGGER_LABELS } from '@/shared/chat-schemas'
 import { AI_PROPOSAL_STATUS_LABELS, formatIdr } from '@/shared/format'
 import { cn } from 'cn'
@@ -39,73 +44,80 @@ export function ChatProposalAlert({
     decide.mutate({ proposalId: proposal.id, decision: 'approve', modifiedPayload })
   }
 
+  const metaParts = [
+    !isPending ? AI_PROPOSAL_STATUS_LABELS[proposal.status] : null,
+    proposal.estimatedImpactIdr > 0
+      ? `Perkiraan dampak ${formatIdr(proposal.estimatedImpactIdr)}`
+      : null
+  ].filter(Boolean)
+
   return (
-    <Alert variant={isPending ? 'info' : 'default'} role="status" className="chat-surface-enter">
-      <InfoIcon weight="duotone" aria-hidden="true" />
-      <AlertTitle>{proposal.title}</AlertTitle>
-      <AlertDescription className="space-y-1.5">
-        <p>{proposal.rationaleSummary}</p>
+    <Card role="status" className="chat-surface-enter gap-0 pb-0">
+      <CardHeader className="flex flex-row items-start gap-3 pb-3">
+        <span
+          aria-hidden="true"
+          className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-icon-primary"
+        >
+          <InfoIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <CardTitle className="text-sm leading-snug">{proposal.title}</CardTitle>
+          {metaParts.length > 0 && (
+            <p className="text-xs text-muted-foreground">{metaParts.join(' · ')}</p>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3 pb-4 text-sm">
+        <p className="leading-relaxed text-muted-foreground">{proposal.rationaleSummary}</p>
         <ProposalBreakdown
           item={{ ...proposal, customerName: null }}
           excludedIds={isBatch ? excludedIds : undefined}
           onToggleExclude={isBatch && isPending ? toggleExclude : undefined}
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          {proposal.estimatedImpactIdr > 0 && (
-            <span className="font-medium text-foreground">
-              Perkiraan dampak: {formatIdr(proposal.estimatedImpactIdr)}
-            </span>
-          )}
-          {isPending && (
-            <Link
-              href={routes.APPROVALS}
-              className="inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              <span>Ubah di Perlu Keputusan</span>
-              <ArrowSquareOutIcon weight="duotone" className="size-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-      </AlertDescription>
-      {isPending && canApprove ? (
-        <AlertAction className="px-3 py-2.5">
-          <div className="grid w-full grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              disabled={decide.isPending}
-              onClick={() => decide.mutate({ proposalId: proposal.id, decision: 'reject' })}
-            >
-              Tolak
-            </Button>
-            <Button
-              type="button"
-              variant="default"
-              className="w-full"
-              disabled={decide.isPending}
-              onClick={handleApprove}
-            >
-              <CheckIcon aria-hidden="true" />
-              <span>
-                {decide.isPending ? 'Menjalankan…' : isBatch ? 'Setujui semua' : 'Setujui'}
-              </span>
-            </Button>
-          </div>
-        </AlertAction>
-      ) : (
-        <AlertAction className="justify-between px-3 py-2.5">
-          <Badge variant="outline">{AI_PROPOSAL_STATUS_LABELS[proposal.status]}</Badge>
+        {isPending && (
           <Link
             href={routes.APPROVALS}
-            className={cn(buttonVariants({ variant: 'outline' }), 'gap-1.5')}
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            <span>Buka Perlu Keputusan</span>
-            <ArrowSquareOutIcon weight="duotone" aria-hidden="true" />
+            <span>Ubah di Perlu Keputusan</span>
+            <ArrowSquareOutIcon weight="duotone" className="size-3.5" aria-hidden="true" />
           </Link>
-        </AlertAction>
+        )}
+      </CardContent>
+      {isPending && canApprove ? (
+        <CardFooter className="grid grid-cols-2 gap-2 px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={decide.isPending}
+            onClick={() => decide.mutate({ proposalId: proposal.id, decision: 'reject' })}
+          >
+            Tolak
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            className="w-full"
+            disabled={decide.isPending}
+            onClick={handleApprove}
+          >
+            <CheckCircleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+            <span>{decide.isPending ? 'Menjalankan…' : isBatch ? 'Setujui Semua' : 'Setujui'}</span>
+          </Button>
+        </CardFooter>
+      ) : (
+        <CardFooter className="flex-wrap justify-end gap-2 px-4 py-3">
+          <Link
+            href={routes.APPROVALS}
+            className={cn(buttonVariants({ variant: 'outline' }), 'max-w-full gap-1.5')}
+          >
+            <span className="truncate">Lihat Keputusan</span>
+            <ArrowSquareOutIcon weight="duotone" className="shrink-0" aria-hidden="true" />
+          </Link>
+        </CardFooter>
       )}
-    </Alert>
+    </Card>
   )
 }
 
@@ -122,18 +134,30 @@ export function ChatWorkflowSuggestionAlert({
   const [activated, setActivated] = useState(false)
 
   return (
-    <Alert variant={activated ? 'success' : 'info'} role="status" className="chat-surface-enter">
-      <ClockCountdownIcon weight="duotone" aria-hidden="true" />
-      <AlertTitle className="flex flex-wrap items-center gap-2">
-        <span>{suggestion.name}</span>
-        <Badge variant="secondary">{WORKFLOW_TRIGGER_LABELS[suggestion.triggerType]}</Badge>
-      </AlertTitle>
-      <AlertDescription>
+    <Card role="status" className="chat-surface-enter gap-0 pb-0">
+      <CardHeader className="flex flex-row items-start gap-3 pb-2.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg',
+            activated ? 'bg-success/10 text-success' : 'bg-primary/10 text-icon-primary'
+          )}
+        >
+          <ClockCountdownIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <CardTitle className="text-sm leading-snug">{suggestion.name}</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            {WORKFLOW_TRIGGER_LABELS[suggestion.triggerType]}
+          </p>
+        </div>
+      </CardHeader>
+      <CardContent className="pb-4 text-sm leading-relaxed text-muted-foreground">
         {suggestion.description || WORKFLOW_ACTION_LABELS[suggestion.actionType]}
-      </AlertDescription>
-      <AlertAction className="px-3 py-2.5">
+      </CardContent>
+      <CardFooter className="px-4 py-3">
         {activated ? (
-          <Badge variant="outline">Aktif di tab Otomatis</Badge>
+          <Badge variant="secondary">Sudah aktif di Otomatis</Badge>
         ) : (
           <div className="grid w-full grid-cols-2 gap-2">
             <Button
@@ -159,12 +183,12 @@ export function ChatWorkflowSuggestionAlert({
                 })
               }
             >
-              <CheckIcon aria-hidden="true" />
-              <span>{create.isPending ? 'Mengaktifkan…' : 'Aktifkan'}</span>
+              <CheckCircleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+              <span>{create.isPending ? 'Mengaktifkan…' : 'Aktifkan Pengingat'}</span>
             </Button>
           </div>
         )}
-      </AlertAction>
-    </Alert>
+      </CardFooter>
+    </Card>
   )
 }

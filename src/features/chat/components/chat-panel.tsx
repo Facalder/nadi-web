@@ -110,7 +110,7 @@ export function ChatPanel({
             onWorkflowDismiss={() => ctrl.setSuggestedWorkflow(null)}
           />
           {alternatives.canStop && (
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-[var(--surface-footer)] px-4 py-2">
               <span className="text-xs text-muted-foreground">
                 Kalau ditolak, asisten mencari menu lain.
               </span>
@@ -125,6 +125,7 @@ export function ChatPanel({
             attachments={ctrl.attachments}
             pending={isBusy}
             errorMessage={ctrl.sendError}
+            permissions={permissions}
             onChange={ctrl.setDraft}
             onAddAttachments={(items) => ctrl.setAttachments((prev) => [...prev, ...items])}
             onRemoveAttachment={(id) =>

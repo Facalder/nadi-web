@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { ArrowLeftIcon, CheckIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { NumberStepperField } from '@/components/layout/number-stepper-field'
 import { RupiahInput } from '@/components/layout/rupiah-input'
@@ -17,7 +17,6 @@ import {
   CHAT_WORKFLOW_TRIGGER_VALUES,
   createWorkflowFormSchema,
   WORKFLOW_ACTION_LABELS,
-  WORKFLOW_OUTPUT_CHANNEL_LABELS,
   WORKFLOW_OUTPUT_CHANNELS,
   WORKFLOW_TRIGGER_LABELS
 } from '@/shared/chat-schemas'
@@ -27,6 +26,7 @@ import {
   buildWorkflowPayload,
   DayOfWeekPicker,
   resolveInitialWorkflowValues,
+  WorkflowDeliveryFields,
   WorkflowSelectField,
   type WorkflowFormValues
 } from './chat-workflow-form-fields'
@@ -174,16 +174,14 @@ function WorkflowActionAndOutput({
           onChange={(next) => onFieldChange('customPrompt', next)}
         />
       )}
-      <WorkflowSelectField
-        label="Kirim hasil ke"
-        value={values.outputChannel}
-        options={
+      <WorkflowDeliveryFields
+        values={values}
+        channels={
           PROPOSAL_CAPABLE_ACTIONS.has(values.actionType)
             ? WORKFLOW_OUTPUT_CHANNELS
             : NON_PROPOSAL_CHANNELS
         }
-        labels={WORKFLOW_OUTPUT_CHANNEL_LABELS}
-        onChange={(next) => onFieldChange('outputChannel', next)}
+        onFieldChange={onFieldChange}
       />
     </>
   )
@@ -290,7 +288,7 @@ export function NewWorkflowCard({
           Batal
         </Button>
         <Button type="submit" disabled={pending} className="flex-1">
-          <CheckIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+          <CheckCircleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
           <span>{pending ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Aktifkan'}</span>
         </Button>
       </div>
