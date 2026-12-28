@@ -179,7 +179,6 @@ export function UnitSelector({
       </span>
       <ToggleGroup
         variant="outline"
-        size="sm"
         aria-labelledby="quick-unit-label"
         value={[value]}
         onValueChange={(next) => {

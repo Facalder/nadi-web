@@ -1,11 +1,12 @@
 'use client'
 
-import { CheckIcon, WarningIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, WarningIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -81,7 +82,7 @@ function PaymentMethodBody({
               className={
                 insufficient
                   ? 'type-title type-numeric text-destructive'
-                  : 'type-title type-numeric text-emerald-700 dark:text-emerald-400'
+                  : 'type-title type-numeric text-success'
               }
             >
               {formatIdr(Math.abs(changeIdr))}
@@ -135,7 +136,7 @@ export function PosPaymentDialog(props: {
             {cart.customerName.trim() ? ` · ${cart.customerName.trim()}` : ''}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4 px-5 pb-5">
+        <DialogBody>
           <Card size="sm" className="py-3">
             <CardContent className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-medium text-muted-foreground">Total Tagihan</span>
@@ -165,7 +166,7 @@ export function PosPaymentDialog(props: {
             changeIdr={changeIdr}
             onOpenShift={props.onOpenShift}
           />
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button
             type="button"
@@ -180,7 +181,7 @@ export function PosPaymentDialog(props: {
             disabled={!canTransact || cashBlockedByShift || insufficient || pending}
             onClick={props.onConfirm}
           >
-            <CheckIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+            <CheckCircleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
             <span>{pending ? 'Memproses…' : `Selesaikan ${formatIdr(cart.totalIdr)}`}</span>
           </Button>
         </DialogFooter>

@@ -5,7 +5,7 @@ import { RupiahField } from '@/components/layout/rupiah-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DialogFooter } from '@/components/ui/dialog'
+import { DialogBody, DialogFooter } from '@/components/ui/dialog'
 import { FieldError, FieldGroup } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { getFirstFieldError } from '@/lib/form-helpers'
@@ -182,12 +182,19 @@ export function StarterSeedEditForm({ item, pending, onCancel, onSave }: EditFor
         event.stopPropagation()
         void form.handleSubmit()
       }}
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <FieldGroup className="px-5 pb-5">
-        {formError && <FieldError>{formError}</FieldError>}
-        <StarterMenuSection form={form} items={menus} />
-        <StarterChecklistSections form={form} materials={materials} suppliers={values.suppliers} />
-      </FieldGroup>
+      <DialogBody>
+        <FieldGroup>
+          {formError && <FieldError>{formError}</FieldError>}
+          <StarterMenuSection form={form} items={menus} />
+          <StarterChecklistSections
+            form={form}
+            materials={materials}
+            suppliers={values.suppliers}
+          />
+        </FieldGroup>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
           Batal

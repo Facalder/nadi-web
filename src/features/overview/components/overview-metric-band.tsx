@@ -1,22 +1,32 @@
 'use client'
 
 import Link from 'next/link'
+import type { ComponentType } from 'react'
+import { CheckCircleIcon, PackageIcon, ReceiptIcon, WalletIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatIdr, formatNumberId } from '@/shared/format'
+import { cn } from 'cn'
 import type { useOverviewData } from '../hooks/use-overview'
 
 type TodayQuery = ReturnType<typeof useOverviewData>['today']
 type InsightsQuery = ReturnType<typeof useOverviewData>['insights']
+type MetricIcon = ComponentType<{
+  weight?: 'duotone'
+  className?: string
+  'aria-hidden'?: boolean
+}>
 
 const CELL_CLASS =
-  'flex min-w-0 flex-col gap-1 bg-card p-4 sm:p-5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+  'flex min-w-0 flex-col gap-1.5 bg-card p-4 sm:p-5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
 
 function MetricCell({
   href,
   label,
+  icon: Icon,
+  tone = 'primary',
   loading,
   error,
   value,
@@ -25,6 +35,8 @@ function MetricCell({
 }: {
   href: string
   label: string
+  icon: MetricIcon
+  tone?: 'primary' | 'amber' | 'accent'
   loading: boolean
   error: boolean
   value: string
@@ -33,7 +45,21 @@ function MetricCell({
 }) {
   return (
     <Link href={href} className={CELL_CLASS}>
-      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+        <Icon
+          weight="duotone"
+          aria-hidden={true}
+          className={cn(
+            'size-4 shrink-0',
+            tone === 'amber'
+              ? 'text-amber-600 dark:text-amber-400'
+              : tone === 'accent'
+                ? 'text-brand-accent'
+                : ''
+          )}
+        />
+        <span className="truncate">{label}</span>
+      </span>
       {loading ? (
         <Skeleton className="h-7 w-24" />
       ) : error ? (
@@ -85,11 +111,12 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
     p.canForecast && {
       href: routes.TRANSACTIONS,
       label: 'Omzet hari ini',
+      icon: WalletIcon,
       loading: p.today.isPending,
       error: p.today.isError,
       value: typeof s?.revenueIdr === 'number' ? formatIdr(s.revenueIdr) : 'Tidak tersedia',
       subtext: p.insights.data
-        ? `7 hari terakhir: ${formatIdr(p.insights.data.lastSevenDaysRevenueIdr)}`
+        ? `7 hari: ${formatIdr(p.insights.data.lastSevenDaysRevenueIdr)}`
         : p.insights.isError
           ? 'Rekap belum termuat'
           : 'Memuat rekap…',
@@ -97,7 +124,8 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
     },
     p.canForecast && {
       href: routes.TRANSACTIONS,
-      label: 'Transaksi hari ini',
+      label: 'Transaksi',
+      icon: ReceiptIcon,
       loading: p.today.isPending,
       error: p.today.isError,
       value:
@@ -110,27 +138,31 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
           ? 'Belum termuat'
           : tx > 0
             ? `Rata-rata ${formatIdr(Math.round(rev / tx))}`
-            : 'Belum ada transaksi tercatat',
+            : 'Belum ada transaksi',
       onRetry: retryToday
     },
     p.canProducts && {
       href: routes.PRODUCTS,
-      label: 'Stok hampir habis',
+      label: 'Stok menipis',
+      icon: PackageIcon,
+      tone: p.lowStockCount > 0 ? ('amber' as const) : ('primary' as const),
       loading: stockLoading,
       error: stockError,
       value: formatNumberId(p.lowStockCount),
       subtext: stockLoading
         ? 'Memeriksa stok…'
         : stockError
-          ? 'Data stok belum termuat'
+          ? 'Stok belum termuat'
           : p.lowStockCount > 0
-            ? 'Klik untuk cek dan tambah stok'
+            ? 'Perlu ditambah'
             : 'Semua stok aman',
       onRetry: p.onRetryProducts
     },
     p.canAi && {
       href: routes.APPROVALS,
-      label: 'Perlu keputusanmu',
+      label: 'Perlu keputusan',
+      icon: CheckCircleIcon,
+      tone: pending > 0 ? ('accent' as const) : ('primary' as const),
       loading: p.today.isPending,
       error: p.today.isError,
       value:
@@ -143,7 +175,7 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
           ? 'Belum termuat'
           : pending > 0
             ? 'Menunggu jawabanmu'
-            : 'Tidak ada yang menunggu',
+            : 'Semua selesai',
       onRetry: retryToday
     }
   ].filter((x): x is Exclude<typeof x, false> => Boolean(x))
@@ -153,15 +185,25 @@ export function OverviewMetricBand(props: MetricBandProps) {
   const routes = useDashboardRoutes()
   const cells = buildMetricSpecs(props, routes)
   if (cells.length === 0) return null
+  const gridClass =
+    cells.length === 1
+      ? 'grid-cols-1'
+      : cells.length === 2
+        ? 'grid-cols-1 @md:grid-cols-2'
+        : cells.length === 3
+          ? 'grid-cols-1 @md:grid-cols-3'
+          : 'grid-cols-1 @md:grid-cols-2 @4xl:grid-cols-4'
   return (
-    <Panel
-      variant="muted"
-      aria-label="Ringkasan angka toko"
-      className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4"
-    >
-      {cells.map((cell) => (
-        <MetricCell key={cell.label} {...cell} />
-      ))}
-    </Panel>
+    <div className="@container">
+      <Panel
+        variant="muted"
+        aria-label="Ringkasan angka toko"
+        className={cn('grid gap-px bg-border', gridClass)}
+      >
+        {cells.map((cell) => (
+          <MetricCell key={cell.label} {...cell} />
+        ))}
+      </Panel>
+    </div>
   )
 }

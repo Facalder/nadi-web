@@ -1,9 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+
+export type DockPanelKind = 'chat' | 'notifications' | 'revenue' | 'approvals'
 
 const CHAT_PIN_KEY = 'nadi:chat:pinned'
 const CHAT_OPEN_KEY = 'nadi:chat:open'
+const DOCK_PANEL_KEY = 'nadi:dock:panel'
 
 function subscribeWideDesktop(callback: () => void) {
   const mq = window.matchMedia('(min-width: 1280px)')
@@ -28,9 +31,19 @@ function readBoolStorage(key: string, fallback: boolean): boolean {
   }
 }
 
-function writeBoolStorage(key: string, value: boolean) {
+function readPanelStorage(): DockPanelKind {
   try {
-    window.localStorage.setItem(key, String(value))
+    const raw = window.localStorage.getItem(DOCK_PANEL_KEY)
+    if (raw === 'notifications' || raw === 'revenue' || raw === 'approvals') return raw
+    return 'chat'
+  } catch {
+    return 'chat'
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value)
   } catch {
     return
   }
@@ -38,58 +51,90 @@ function writeBoolStorage(key: string, value: boolean) {
 
 export function useChatDockState(isWideDesktop: boolean) {
   const [hydrated, setHydrated] = useState(false)
-  const [chatOpenState, setChatOpenState] = useState(false)
-  const [chatClosing, setChatClosing] = useState(false)
-  const [chatPinnedState, setChatPinnedState] = useState(true)
+  const [activePanelState, setActivePanelState] = useState<DockPanelKind | null>(null)
+  const [closing, setClosing] = useState(false)
+  const [pinnedState, setPinnedState] = useState(true)
+  const closeTimerRef = useRef<number | null>(null)
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false
   )
 
-  const chatPinned = hydrated
-    ? chatPinnedState
-    : mounted
-      ? readBoolStorage(CHAT_PIN_KEY, true)
-      : true
-  const chatOpen = hydrated
-    ? chatOpenState
-    : mounted && isWideDesktop && chatPinned
-      ? readBoolStorage(CHAT_OPEN_KEY, true)
-      : false
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
 
-  const setChatOpen = useCallback(
-    (next: boolean) => {
+  useEffect(() => clearCloseTimer, [clearCloseTimer])
+
+  const pinned = hydrated ? pinnedState : mounted ? readBoolStorage(CHAT_PIN_KEY, true) : true
+  const activePanel: DockPanelKind | null = hydrated
+    ? activePanelState
+    : mounted && isWideDesktop && pinned && readBoolStorage(CHAT_OPEN_KEY, true)
+      ? readPanelStorage()
+      : null
+
+  const openPanel = useCallback(
+    (panel: DockPanelKind | null) => {
+      clearCloseTimer()
+      setClosing(false)
       setHydrated(true)
-      setChatPinnedState(chatPinned)
-      setChatOpenState(next)
-      writeBoolStorage(CHAT_OPEN_KEY, next)
+      setPinnedState(pinned)
+      setActivePanelState(panel)
+      writeStorage(CHAT_OPEN_KEY, String(panel !== null))
+      if (panel !== null) writeStorage(DOCK_PANEL_KEY, panel)
     },
-    [chatPinned]
+    [pinned, clearCloseTimer]
   )
 
   const togglePin = useCallback(() => {
-    const next = !chatPinned
+    const next = !pinned
+    clearCloseTimer()
+    setClosing(false)
     setHydrated(true)
-    setChatPinnedState(next)
-    setChatOpenState(chatOpen)
-    writeBoolStorage(CHAT_PIN_KEY, next)
-    writeBoolStorage(CHAT_OPEN_KEY, chatOpen)
-  }, [chatPinned, chatOpen])
+    setPinnedState(next)
+    setActivePanelState(activePanel)
+    writeStorage(CHAT_PIN_KEY, String(next))
+    writeStorage(CHAT_OPEN_KEY, String(activePanel !== null))
+  }, [pinned, activePanel, clearCloseTimer])
 
   const closeDocked = useCallback(() => {
-    if (!isWideDesktop || !chatPinned) {
-      setChatOpen(false)
+    if (!isWideDesktop || !pinned) {
+      openPanel(null)
       return
     }
-    setChatClosing(true)
-    window.setTimeout(() => {
-      setChatOpen(false)
-      setChatClosing(false)
-    }, 180)
-  }, [isWideDesktop, chatPinned, setChatOpen])
+    clearCloseTimer()
+    setClosing(true)
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null
+      openPanel(null)
+    }, 220)
+  }, [isWideDesktop, pinned, openPanel, clearCloseTimer])
 
-  return { chatOpen, setChatOpen, chatClosing, chatPinned, togglePin, closeDocked }
+  const togglePanel = useCallback(
+    (panel: DockPanelKind) => {
+      if (activePanel === panel) closeDocked()
+      else openPanel(panel)
+    },
+    [activePanel, closeDocked, openPanel]
+  )
+
+  return {
+    activePanel,
+    chatOpen: activePanel === 'chat',
+    notificationsOpen: activePanel === 'notifications',
+    revenueOpen: activePanel === 'revenue',
+    approvalsOpen: activePanel === 'approvals',
+    chatClosing: closing,
+    chatPinned: pinned,
+    openPanel,
+    togglePanel,
+    togglePin,
+    closeDocked
+  }
 }
 
 export function useChatShortcut(enabled: boolean, onToggle: () => void) {

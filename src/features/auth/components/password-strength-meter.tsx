@@ -27,13 +27,13 @@ const STRENGTH_TIERS: readonly StrengthTier[] = [
   },
   {
     label: 'Kuat',
-    barClassName: 'bg-primary dark:bg-[#7daeff]',
-    textClassName: 'text-primary dark:text-[#7daeff]'
+    barClassName: 'bg-primary dark:bg-[#5c8aff]',
+    textClassName: 'text-icon-primary'
   },
   {
     label: 'Sangat kuat',
-    barClassName: 'bg-emerald-600 dark:bg-emerald-400',
-    textClassName: 'text-emerald-800 dark:text-emerald-400'
+    barClassName: 'bg-success',
+    textClassName: 'text-success'
   }
 ]
 

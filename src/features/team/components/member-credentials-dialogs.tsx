@@ -7,6 +7,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -52,20 +53,22 @@ export function CredentialSummaryDialog({
           </DialogDescription>
         </DialogHeader>
         {credentials && (
-          <Card className="flex flex-col gap-3 p-4 text-sm">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">ID Masuk / Email</span>
-              <span className="type-mono font-medium break-all text-foreground">
-                {credentials.email}
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">Kata Sandi Sementara</span>
-              <span className="type-mono font-medium break-all text-foreground">
-                {credentials.temporaryPassword}
-              </span>
-            </div>
-          </Card>
+          <DialogBody>
+            <Card className="flex flex-col gap-3 p-4 text-sm">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs text-muted-foreground">ID Masuk / Email</span>
+                <span className="type-mono font-medium break-all text-foreground">
+                  {credentials.email}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs text-muted-foreground">Kata Sandi Sementara</span>
+                <span className="type-mono font-medium break-all text-foreground">
+                  {credentials.temporaryPassword}
+                </span>
+              </div>
+            </Card>
+          </DialogBody>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => void handleCopy()}>
@@ -123,32 +126,34 @@ export function ResetMemberPasswordDialog({
             e.stopPropagation()
             void form.handleSubmit()
           }}
-          className="flex flex-col gap-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <form.Field name="temporaryPassword">
-            {(field) => {
-              const err = getFirstFieldError(
-                field.state.meta.errors,
-                field.state.meta.isBlurred || form.state.submissionAttempts > 0
-              )
-              return (
-                <Field data-invalid={Boolean(err)}>
-                  <FieldLabel htmlFor="reset-mem-pass">Kata sandi baru</FieldLabel>
-                  <Input
-                    id="reset-mem-pass"
-                    name="temporaryPassword"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Minimal 8 karakter…"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                  {err && <FieldError>{err}</FieldError>}
-                </Field>
-              )
-            }}
-          </form.Field>
+          <DialogBody>
+            <form.Field name="temporaryPassword">
+              {(field) => {
+                const err = getFirstFieldError(
+                  field.state.meta.errors,
+                  field.state.meta.isBlurred || form.state.submissionAttempts > 0
+                )
+                return (
+                  <Field data-invalid={Boolean(err)}>
+                    <FieldLabel htmlFor="reset-mem-pass">Kata sandi baru</FieldLabel>
+                    <Input
+                      id="reset-mem-pass"
+                      name="temporaryPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Minimal 8 karakter…"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                    {err && <FieldError>{err}</FieldError>}
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Batal

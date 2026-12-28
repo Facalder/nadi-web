@@ -76,7 +76,7 @@ function PickerSearchPanel({
           type="button"
           variant="ghost"
           onClick={onStartRegister}
-          className="justify-start gap-2 text-primary"
+          className="justify-start gap-2"
         >
           <UserPlusIcon aria-hidden="true" />
           <span>Daftarkan Pelanggan Baru</span>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -42,12 +43,18 @@ export function StoreFindings({
         </CardTitle>
         <CardDescription>
           {findings.length === 0
-            ? 'Tidak ada masalah yang perlu ditangani sekarang.'
+            ? 'Semua indikator operasional dalam batas aman.'
             : `${findings.length} temuan, dari yang paling mendesak.`}
         </CardDescription>
       </CardHeader>
-      {findings.length > 0 && (
-        <CardContent>
+      <CardContent>
+        {findings.length === 0 ? (
+          <DataEmptyState
+            title="Toko dalam kondisi baik"
+            description="Tidak ada masalah yang perlu ditangani sekarang."
+            className="py-8"
+          />
+        ) : (
           <ul className="flex flex-col divide-y divide-border">
             {findings.map((finding) => (
               <li
@@ -109,8 +116,8 @@ export function StoreFindings({
               </li>
             ))}
           </ul>
-        </CardContent>
-      )}
+        )}
+      </CardContent>
     </Card>
   )
 }

@@ -117,7 +117,7 @@ export function ForgotPasswordForm() {
       <p className="type-body-sm text-center">
         <Link
           href={ROUTES.LOGIN}
-          className="inline-flex min-h-9 items-center rounded-sm px-1 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+          className="inline-flex min-h-9 items-center rounded-sm px-1 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-icon-primary active:duration-75 active:scale-[0.97] active:opacity-75"
         >
           Kembali ke halaman masuk
         </Link>

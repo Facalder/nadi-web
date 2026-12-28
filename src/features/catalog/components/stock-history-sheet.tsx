@@ -43,7 +43,7 @@ function MovementRow({ item, unit }: { item: StockMovement; unit: string }) {
         <p
           className={cn(
             'type-numeric font-semibold',
-            isIncrease ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive'
+            isIncrease ? 'text-success' : 'text-destructive'
           )}
         >
           {isIncrease ? '+' : '−'}

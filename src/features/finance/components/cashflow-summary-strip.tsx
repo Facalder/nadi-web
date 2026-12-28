@@ -24,7 +24,7 @@ function SummaryCell({
 }) {
   const valueTone =
     tone === 'positive'
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-success'
       : tone === 'negative'
         ? 'text-destructive'
         : 'text-foreground'

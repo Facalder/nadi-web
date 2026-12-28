@@ -11,14 +11,8 @@ import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult
 } from '@/components/layout/table-batch-bar'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TableRowActions } from '@/components/ui/table-row-actions'
 import type { ProductItemType } from '@/shared/enums'
@@ -44,21 +38,26 @@ export function ProductCategoryFilter({
   const names = new Set((query.data ?? []).map((item) => item.name))
   if (value !== ALL_CATEGORIES) names.add(value)
   return (
-    <Select value={value} onValueChange={(next) => next && onChange(next)}>
-      <SelectTrigger aria-label="Filter kategori" className="w-44">
-        <SelectValue>{value === ALL_CATEGORIES ? 'Semua kategori' : value}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          <SelectItem value={ALL_CATEGORIES}>Semua kategori</SelectItem>
-          {[...names].map((name) => (
-            <SelectItem key={name} value={name}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">Kategori</span>
+      <RadioGroup
+        aria-label="Filter kategori"
+        value={value}
+        onValueChange={(next) => typeof next === 'string' && onChange(next)}
+        className="max-h-44 gap-1.5 overflow-y-auto pr-1"
+      >
+        <Label className="cursor-pointer py-0.5 text-sm font-normal">
+          <RadioGroupItem value={ALL_CATEGORIES} />
+          <span>Semua kategori</span>
+        </Label>
+        {[...names].map((name) => (
+          <Label key={name} className="cursor-pointer py-0.5 text-sm font-normal">
+            <RadioGroupItem value={name} />
+            <span className="truncate">{name}</span>
+          </Label>
+        ))}
+      </RadioGroup>
+    </div>
   )
 }
 

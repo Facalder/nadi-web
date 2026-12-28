@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { ArrowCounterClockwiseIcon, ArrowSquareOutIcon, TrashIcon } from '@phosphor-icons/react'
-import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { AspectRatio } from '@/components/ui/aspect-ratio'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,7 +30,7 @@ function PreviewImage({ src, alt }: { src: string; alt: string }) {
   return (
     <AspectRatio
       ratio={1}
-      className="w-full overflow-hidden rounded-xl border border-border bg-muted inset-shadow-ui-input"
+      className="w-full overflow-hidden rounded-xl border border-border bg-muted"
     >
       <Image
         src={src}
@@ -101,7 +101,11 @@ function PreviewContent({ detail }: { detail: TrashDetail }) {
         </dl>
       )}
       {kind === 'fields' && fields.length === 0 && (
-        <p className="text-sm text-muted-foreground">Tidak ada rincian lain untuk data ini.</p>
+        <DataEmptyState
+          title="Tidak ada rincian tambahan"
+          description="Tidak ada rincian lain untuk data ini."
+          className="py-8"
+        />
       )}
       {detail.deletedByName && (
         <p className="text-sm text-muted-foreground">Dihapus oleh {detail.deletedByName}.</p>

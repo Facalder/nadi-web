@@ -19,13 +19,13 @@ export function WorkspaceAvatar({
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const validSrc = logoUrl?.trim() || null
   const showImage = Boolean(validSrc && failedSrc !== validSrc)
-  const sizeClass = size === 'md' ? 'size-8 rounded-lg text-xs' : 'size-7 rounded-lg text-[11px]'
+  const sizeClass = size === 'md' ? 'size-8 rounded-lg text-xs' : 'size-7 rounded-lg text-xs'
 
   return (
     <span
       data-slot="workspace-avatar"
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-primary/10 font-semibold text-primary inset-shadow-btn-surface',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-primary/10 font-semibold text-primary',
         sizeClass,
         className
       )}

@@ -125,7 +125,7 @@ function LoginFieldsForm({
             labelTrailing={
               <Link
                 href={ROUTES.FORGOT_PASSWORD}
-                className="inline-flex min-h-7 items-center rounded-sm text-[13px] font-medium text-muted-foreground underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-foreground hover:underline active:duration-75 active:scale-[0.97] active:opacity-75"
+                className="inline-flex min-h-9 items-center rounded-sm text-xs font-medium text-muted-foreground underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-foreground hover:underline active:duration-75 active:scale-[0.97] active:opacity-75"
               >
                 Lupa kata sandi?
               </Link>
@@ -218,7 +218,7 @@ export function LoginForm({
             Baru di Nadi Web?{' '}
             <Link
               href={ROUTES.REGISTER}
-              className="inline-flex min-h-8 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-primary active:duration-75 active:scale-[0.97] active:opacity-75 dark:hover:text-[#7daeff]"
+              className="inline-flex min-h-9 items-center rounded-sm px-0.5 font-semibold text-foreground underline underline-offset-4 transition-[color,transform,opacity] duration-150 hover:text-icon-primary active:duration-75 active:scale-[0.97] active:opacity-75"
             >
               Daftar
             </Link>

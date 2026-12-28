@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowCounterClockwiseIcon, SparkleIcon } from '@phosphor-icons/react'
+import { ArrowCounterClockwiseIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -77,9 +77,11 @@ function OutcomesCard({ outcomes }: { outcomes: CollaborationReport['outcomes'] 
       </CardHeader>
       <CardContent>
         {outcomes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Belum ada saran yang dijalankan untuk diukur perubahannya.
-          </p>
+          <DataEmptyState
+            title="Belum ada perubahan terukur"
+            description="Belum ada saran yang dijalankan untuk diukur perubahannya."
+            className="py-8"
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {outcomes.map((item) => (
@@ -128,7 +130,7 @@ export function CollaborationReportPanel({ canGovern }: { canGovern: boolean }) 
     <div className="flex flex-col gap-5">
       {report.autoRestockOfferEligible && canGovern && (
         <Alert variant="info" role="status">
-          <SparkleIcon weight="duotone" aria-hidden="true" />
+          <TrendUpIcon weight="duotone" aria-hidden="true" />
           <AlertTitle>Siap naik ke belanja otomatis dalam batas rupiah</AlertTitle>
           <AlertDescription>
             Kamu sudah menyetujui {report.autoRestockStreak} saran belanja stok berturut-turut tanpa

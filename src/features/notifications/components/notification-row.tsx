@@ -4,13 +4,11 @@ import Link from 'next/link'
 import {
   CaretRightIcon,
   CheckCircleIcon,
-  CheckIcon,
   CookingPotIcon,
   FileArrowUpIcon,
   PackageIcon,
   ShieldWarningIcon
 } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -97,8 +95,8 @@ function CategoryGlyph({
       : severity === 'warning'
         ? 'text-amber-600 dark:text-amber-400'
         : unread
-          ? 'text-primary'
-          : 'text-muted-foreground'
+          ? undefined
+          : 'opacity-70'
   const cls = cn('mt-0.5 size-4 shrink-0', tone)
   if (category === 'pos_kitchen')
     return <CookingPotIcon weight="duotone" className={cls} aria-hidden="true" />
@@ -125,44 +123,42 @@ export function NotificationRow({
   const unread = item.readAt === null
   const needsApproval = unread && item.requiresAction
   const hasLink = isSafeInternalActionUrl(item.actionUrl)
-  const dotClass =
-    item.severity === 'critical'
-      ? 'bg-destructive'
-      : item.severity === 'warning'
-        ? 'bg-amber-600 dark:bg-amber-400'
-        : 'bg-primary'
 
-  const triggerClass =
-    'group/notif flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors duration-150 hover:bg-muted/80 active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'
+  const triggerClass = cn(
+    'group/notif flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none',
+    unread ? 'bg-secondary/70 hover:bg-secondary' : 'hover:bg-secondary/60'
+  )
 
   const body = (
     <>
-      <span className="relative flex shrink-0 items-center pt-0.5">
+      <span className="flex shrink-0 items-center pt-0.5">
         <CategoryGlyph category={item.category} severity={item.severity} unread={unread} />
-        {unread && (
-          <span
-            aria-hidden="true"
-            className={cn('absolute -top-0.5 -left-1 size-1.5 rounded-full', dotClass)}
-          />
-        )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span
-            className={cn(
-              'text-sm leading-snug',
-              unread ? 'font-semibold text-foreground' : 'font-medium text-foreground/80'
-            )}
-          >
-            {item.title}
-            {unread && <span className="sr-only"> (belum dibaca)</span>}
-          </span>
-          {needsApproval && <Badge variant="default">Perlu keputusan</Badge>}
+        <span
+          className={cn(
+            'text-sm leading-snug',
+            unread ? 'font-semibold text-foreground' : 'font-normal text-muted-foreground'
+          )}
+        >
+          {item.title}
+          {unread && <span className="sr-only"> (belum dibaca)</span>}
         </span>
-        <span className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+        <span
+          className={cn(
+            'line-clamp-2 text-[13px] leading-snug',
+            unread ? 'text-foreground/75' : 'text-muted-foreground/75'
+          )}
+        >
           {item.body}
         </span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {needsApproval && (
+            <>
+              <span className="font-medium text-foreground">Perlu keputusan</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>{CATEGORY_LABELS[item.category]}</span>
           <span aria-hidden="true">·</span>
           <time dateTime={item.createdAt}>
@@ -172,16 +168,16 @@ export function NotificationRow({
       </span>
       {hasLink && (
         <CaretRightIcon
-          weight="regular"
+          weight="duotone"
           aria-hidden="true"
-          className="mt-1 size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover/notif:translate-x-0.5 group-hover/notif:text-foreground"
+          className="mt-1 size-3.5 shrink-0 transition-transform duration-150 group-hover/notif:translate-x-0.5"
         />
       )}
     </>
   )
 
   return (
-    <li className="list-item-enter flex items-start gap-1 py-0.5 first:pt-0 last:pb-0">
+    <li className="list-item-enter flex items-start gap-1">
       {hasLink && item.actionUrl ? (
         <Link href={item.actionUrl} className={triggerClass} onClick={() => onSelect(item)}>
           {body}
@@ -213,7 +209,7 @@ export function NotificationRow({
               />
             }
           >
-            <CheckIcon aria-hidden="true" />
+            <CheckCircleIcon weight="duotone" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent>Tandai dibaca</TooltipContent>
         </Tooltip>

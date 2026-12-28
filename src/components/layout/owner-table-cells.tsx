@@ -7,6 +7,7 @@ import type {
   OwnerTableFilterGroupSpec,
   OwnerTableServerPagination
 } from '@/components/layout/use-owner-table-state'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { TableSelectCheckbox, type useTableSelection } from '@/components/layout/table-batch-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,8 +20,8 @@ export type TableStatusTone = 'active' | 'info' | 'warn' | 'danger' | 'muted'
 
 const TONE_BADGE_CLASS: Record<TableStatusTone, string> = {
   active:
-    'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300',
-  info: 'border-primary/20 bg-primary/[0.06] text-primary dark:border-primary/30 dark:bg-primary/15 dark:text-[#7daeff]',
+    'border-success/20 bg-success/[0.08] text-success dark:border-success/25 dark:bg-success/15 dark:text-success',
+  info: 'border-primary/20 bg-primary/[0.06] text-icon-primary dark:border-primary/30 dark:bg-primary/15',
   warn: 'border-amber-500/25 bg-amber-500/[0.08] text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300',
   danger:
     'border-destructive/25 bg-destructive/[0.08] text-destructive dark:border-destructive/35 dark:bg-destructive/15 dark:text-red-300',
@@ -28,7 +29,7 @@ const TONE_BADGE_CLASS: Record<TableStatusTone, string> = {
 }
 
 const TONE_DOT_CLASS: Record<TableStatusTone, string> = {
-  active: 'bg-emerald-500',
+  active: 'bg-success',
   info: 'bg-primary',
   warn: 'bg-amber-500',
   danger: 'bg-destructive',
@@ -39,7 +40,7 @@ export function TableCodeChip({ children, className }: { children: string; class
   return (
     <code
       className={cn(
-        'type-mono rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground inset-shadow-btn-surface',
+        'type-mono rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground',
         className
       )}
     >
@@ -197,27 +198,29 @@ export function OwnerTableEmptyRow({
   onResetAll: () => void
 }) {
   return (
-    <TableRow>
-      <TableCell colSpan={colSpan} className="py-10 text-center">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-2">
-          <p className="font-medium text-foreground">
-            {hasActiveCriteria
+    <TableRow className="hover:bg-transparent">
+      <TableCell colSpan={colSpan} className="p-4 whitespace-normal">
+        <DataEmptyState
+          title={
+            hasActiveCriteria
               ? 'Tidak ada data yang sesuai dengan pencarian atau filter.'
-              : emptyTitle}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {hasActiveCriteria
+              : emptyTitle
+          }
+          description={
+            hasActiveCriteria
               ? 'Coba ubah kata kunci atau reset filter untuk melihat semua data.'
-              : emptyDescription}
-          </p>
-          {hasActiveCriteria ? (
-            <Button type="button" variant="outline" onClick={onResetAll} className="mt-1">
-              Reset Pencarian & Filter
-            </Button>
-          ) : (
-            emptyAction && <div className="mt-1">{emptyAction}</div>
-          )}
-        </div>
+              : emptyDescription
+          }
+          action={
+            hasActiveCriteria ? (
+              <Button type="button" variant="outline" onClick={onResetAll}>
+                Reset Pencarian &amp; Filter
+              </Button>
+            ) : (
+              emptyAction
+            )
+          }
+        />
       </TableCell>
     </TableRow>
   )

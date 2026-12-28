@@ -14,11 +14,11 @@ import { OfflineBanner } from '@/components/layout/offline-banner'
 import { OperationalAccountMenu } from '@/components/layout/operational-account-menu'
 import { OperationalNav } from '@/components/layout/operational-nav'
 import { useQuickActions } from '@/components/layout/quick-action-context'
-import { QuickActionSheets } from '@/components/layout/quick-action-sheets'
 import { QuickCommandPalette } from '@/components/layout/quick-command-palette'
 import { WorkspaceAvatar } from '@/components/layout/workspace-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { AuthMeDto } from '@/features/auth'
 import { ChatSheet } from '@/features/chat'
 import { KitchenOrderAlertBanner } from '@/features/kitchen'
@@ -30,17 +30,30 @@ import { cn } from 'cn'
 
 function OperationalOnlineBadge({ isOnline }: { isOnline: boolean }) {
   return (
-    <Badge
-      variant={isOnline ? 'outline' : 'destructive'}
-      className="hidden h-9 gap-1.5 rounded-lg px-3 text-xs font-medium sm:inline-flex"
-    >
-      {isOnline ? (
-        <WifiHighIcon weight="duotone" aria-hidden="true" className="size-4 text-primary" />
-      ) : (
-        <WifiSlashIcon weight="duotone" aria-hidden="true" className="size-4" />
-      )}
-      <span>{isOnline ? 'Terhubung' : 'Offline'}</span>
-    </Badge>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Badge
+            variant={isOnline ? 'outline' : 'destructive'}
+            aria-label={isOnline ? 'Koneksi terhubung' : 'Koneksi terputus'}
+            className={cn(
+              'hidden h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium sm:inline-flex',
+              isOnline ? 'w-9 px-0' : 'px-2.5'
+            )}
+          />
+        }
+      >
+        {isOnline ? (
+          <WifiHighIcon weight="duotone" aria-hidden="true" className="size-4 text-icon-primary" />
+        ) : (
+          <>
+            <WifiSlashIcon weight="duotone" aria-hidden="true" className="size-4" />
+            <span>Terputus</span>
+          </>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{isOnline ? 'Koneksi terhubung' : 'Koneksi terputus'}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -61,28 +74,40 @@ function OperationalHeaderActions({
   return (
     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
       {hasWorkspace && (
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Cari dan aksi cepat (Ctrl+K)"
-          onClick={onOpenCommand}
-          className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
-        >
-          <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
-          <span className="hidden sm:inline">Aksi cepat</span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Cari dan aksi cepat (Ctrl+K)"
+                onClick={onOpenCommand}
+              />
+            }
+          >
+            <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Cari & Aksi Cepat (Ctrl+K)</TooltipContent>
+        </Tooltip>
       )}
       {hasWorkspace && (
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Buka asisten toko"
-          onClick={onOpenChat}
-          className="size-9 gap-1.5 p-0 sm:w-auto sm:px-3"
-        >
-          <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
-          <span className="hidden sm:inline">Asisten</span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Buka asisten toko"
+                onClick={onOpenChat}
+              />
+            }
+          >
+            <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Asisten Toko</TooltipContent>
+        </Tooltip>
       )}
       <NotificationBell workspaceId={workspace?.workspaceId} />
       <OperationalOnlineBadge isOnline={isOnline} />
@@ -125,21 +150,24 @@ export function OperationalShell({
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
       <header
         data-slot="app-header"
-        className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-background/85 px-2 inset-shadow-ui-surface backdrop-blur-md sm:gap-2 sm:px-4"
+        className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-background/85 px-2 backdrop-blur-md sm:gap-2 sm:px-4"
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2 md:shrink">
           {canBackoffice && (
-            <Link
-              href={routes.DASHBOARD}
-              aria-label="Kembali ke dashboard toko"
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'size-9 gap-1.5 p-0 lg:w-auto lg:px-3'
-              )}
-            >
-              <ArrowLeftIcon weight="duotone" aria-hidden="true" />
-              <span className="hidden lg:inline">Dashboard</span>
-            </Link>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href={routes.DASHBOARD}
+                    aria-label="Kembali ke beranda toko"
+                    className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
+                  />
+                }
+              >
+                <ArrowLeftIcon weight="duotone" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>Kembali ke Beranda</TooltipContent>
+            </Tooltip>
           )}
           <div
             className={cn('min-w-0 items-center gap-2', canBackoffice ? 'hidden md:flex' : 'flex')}
@@ -199,7 +227,6 @@ export function OperationalShell({
             isSuperAdmin={me?.user.role === 'super_admin'}
             onToggleChat={() => setChatOpen((prev) => !prev)}
           />
-          <QuickActionSheets />
         </>
       )}
     </div>

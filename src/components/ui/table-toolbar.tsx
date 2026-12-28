@@ -1,42 +1,19 @@
 'use client'
 
 import * as React from 'react'
-import {
-  ArrowsClockwiseIcon,
-  ArrowsDownUpIcon,
-  ColumnsIcon,
-  FunnelIcon,
-  MagnifyingGlassIcon,
-  XIcon
-} from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-
-type TableSortOption = {
-  value: string
-  label: string
-}
-
-type TableColumnOption = {
-  id: string
-  label: string
-  visible: boolean
-}
+import {
+  ToolbarColumnMenu,
+  ToolbarFilterPopover,
+  ToolbarSortMenu,
+  ToolbarTip,
+  type TableColumnOption,
+  type TableSortOption
+} from '@/components/ui/table-toolbar-menus'
 
 type TableToolbarProps = {
   className?: string
@@ -60,234 +37,110 @@ type TableToolbarProps = {
   children?: React.ReactNode
 }
 
-const TOOLBAR_CONTROL_CLASS = 'h-9 gap-1.5 rounded-lg px-3'
+function TableToolbar(props: TableToolbarProps) {
+  const {
+    searchPlaceholder = 'Cari data…',
+    searchName = 'table-search',
+    activeFilterCount = 0,
+    sortDirection = 'asc',
+    isRefreshing = false,
+    refreshLabel = 'Muat ulang'
+  } = props
+  const hasControls =
+    Boolean(props.filterContent) ||
+    Boolean(props.sortOptions && props.sortOptions.length > 0 && props.onSortChange) ||
+    Boolean(props.columns && props.columns.length > 0 && props.onToggleColumn) ||
+    Boolean(props.onRefresh)
 
-function ToolbarSortMenu({
-  options,
-  value,
-  direction,
-  onChange,
-  onDirectionChange
-}: {
-  options: TableSortOption[]
-  value?: string
-  direction: 'asc' | 'desc'
-  onChange: (value: string) => void
-  onDirectionChange?: (direction: 'asc' | 'desc') => void
-}) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button type="button" variant="outline" className={TOOLBAR_CONTROL_CLASS} />}
-      >
-        <ArrowsDownUpIcon aria-hidden="true" />
-        <span>Urutkan</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Urutkan berdasarkan</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(String(next))}>
-            {options.map((option) => (
-              <DropdownMenuRadioItem key={option.value} value={option.value}>
-                {option.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        {onDirectionChange && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Arah</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={direction}
-                onValueChange={(next) => onDirectionChange(next === 'desc' ? 'desc' : 'asc')}
+    <div data-slot="table-toolbar" className={cn('@container min-w-0', props.className)}>
+      <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-2 @lg:flex-row @lg:items-center @3xl:flex-1">
+          <search className="relative w-full min-w-0 @lg:flex-1 @3xl:max-w-xs">
+            <MagnifyingGlassIcon
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              name={searchName}
+              autoComplete="off"
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder.replace('…', '')}
+              value={props.searchValue}
+              onChange={(event) => props.onSearchChange(event.target.value)}
+              className={cn(
+                'h-9 rounded-lg border-border pl-9 [&::-webkit-search-cancel-button]:hidden',
+                props.searchValue.length > 0 ? 'pr-10' : 'pr-3'
+              )}
+            />
+            {props.searchValue.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Hapus kata kunci pencarian"
+                onClick={() => props.onSearchChange('')}
+                className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:ring-inset"
               >
-                <DropdownMenuRadioItem value="asc">Menaik (A–Z)</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="desc">Menurun (Z–A)</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function ToolbarColumnMenu({
-  columns,
-  onToggle
-}: {
-  columns: TableColumnOption[]
-  onToggle: (id: string) => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button type="button" variant="outline" className={TOOLBAR_CONTROL_CLASS} />}
-      >
-        <ColumnsIcon aria-hidden="true" />
-        <span>Kolom</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Tampilkan kolom</DropdownMenuLabel>
-          {columns.map((column) => (
-            <DropdownMenuCheckboxItem
-              key={column.id}
-              checked={column.visible}
-              onCheckedChange={() => onToggle(column.id)}
-            >
-              {column.label}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function ToolbarFilterPopover({
-  content,
-  activeCount,
-  onReset
-}: {
-  content: React.ReactNode
-  activeCount: number
-  onReset?: () => void
-}) {
-  const filterBtnClass = cn(
-    TOOLBAR_CONTROL_CLASS,
-    activeCount > 0 && 'border-primary/40 bg-primary/[0.06] text-primary hover:bg-primary/10'
-  )
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={<Button type="button" variant="outline" className={filterBtnClass} />}
-      >
-        <FunnelIcon aria-hidden="true" />
-        <span>Filter</span>
-        {activeCount > 0 && (
-          <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-xs">
-            {activeCount}
-          </Badge>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-60">
-        {content}
-        {activeCount > 0 && onReset && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            className="w-full justify-center"
-          >
-            Reset Filter
-          </Button>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function TableToolbar({
-  className,
-  searchValue,
-  onSearchChange,
-  searchPlaceholder = 'Cari data…',
-  searchName = 'table-search',
-  filterContent,
-  activeFilterCount = 0,
-  onResetFilters,
-  sortOptions,
-  sortValue,
-  sortDirection = 'asc',
-  onSortChange,
-  onSortDirectionChange,
-  columns,
-  onToggleColumn,
-  onRefresh,
-  isRefreshing = false,
-  refreshLabel = 'Muat ulang',
-  children
-}: TableToolbarProps) {
-  return (
-    <div data-slot="table-toolbar" className={cn('flex flex-wrap items-center gap-2', className)}>
-      <search className="relative w-full min-w-52 sm:w-72">
-        <MagnifyingGlassIcon
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          name={searchName}
-          autoComplete="off"
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder.replace('…', '')}
-          value={searchValue}
-          onChange={(event) => onSearchChange(event.target.value)}
-          className={cn(
-            'h-9 rounded-lg border-border pl-9 [&::-webkit-search-cancel-button]:hidden',
-            searchValue.length > 0 ? 'pr-10' : 'pr-3'
-          )}
-        />
-        {searchValue.length > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Hapus kata kunci pencarian"
-            onClick={() => onSearchChange('')}
-            className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:ring-inset"
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        )}
-      </search>
-
-      {filterContent && (
-        <ToolbarFilterPopover
-          content={filterContent}
-          activeCount={activeFilterCount}
-          onReset={onResetFilters}
-        />
-      )}
-
-      {sortOptions && sortOptions.length > 0 && onSortChange && (
-        <ToolbarSortMenu
-          options={sortOptions}
-          value={sortValue}
-          direction={sortDirection}
-          onChange={onSortChange}
-          onDirectionChange={onSortDirectionChange}
-        />
-      )}
-
-      {columns && columns.length > 0 && onToggleColumn && (
-        <ToolbarColumnMenu columns={columns} onToggle={onToggleColumn} />
-      )}
-
-      {(onRefresh || children) && (
-        <div className="flex items-center gap-2 sm:ml-auto">
-          {children}
-          {onRefresh && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isRefreshing}
-              onClick={onRefresh}
-              className={TOOLBAR_CONTROL_CLASS}
-            >
-              <ArrowsClockwiseIcon
-                aria-hidden="true"
-                className={cn('transition-transform duration-300', isRefreshing && 'animate-spin')}
-              />
-              <span>{refreshLabel}</span>
-            </Button>
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          </search>
+          {props.children && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">{props.children}</div>
           )}
         </div>
-      )}
+
+        {hasControls && (
+          <div className="flex flex-wrap items-center gap-2 @3xl:shrink-0">
+            {props.filterContent && (
+              <ToolbarFilterPopover
+                content={props.filterContent}
+                activeCount={activeFilterCount}
+                onReset={props.onResetFilters}
+              />
+            )}
+            {props.sortOptions && props.sortOptions.length > 0 && props.onSortChange && (
+              <ToolbarSortMenu
+                options={props.sortOptions}
+                value={props.sortValue}
+                direction={sortDirection}
+                onChange={props.onSortChange}
+                onDirectionChange={props.onSortDirectionChange}
+              />
+            )}
+            {props.columns && props.columns.length > 0 && props.onToggleColumn && (
+              <ToolbarColumnMenu columns={props.columns} onToggle={props.onToggleColumn} />
+            )}
+            {props.onRefresh && (
+              <ToolbarTip
+                label={refreshLabel}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={isRefreshing}
+                    onClick={props.onRefresh}
+                    aria-label={refreshLabel}
+                    className="ml-auto @3xl:ml-0"
+                  >
+                    <ArrowsClockwiseIcon
+                      weight="duotone"
+                      aria-hidden="true"
+                      className={cn(
+                        'transition-transform duration-300',
+                        isRefreshing && 'animate-spin'
+                      )}
+                    />
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { Card } from '@/components/ui/card'
 import { useRef, useState } from 'react'
-import { CheckIcon, PlusIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, PlusIcon } from '@phosphor-icons/react'
 import { useForm } from '@tanstack/react-form'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
@@ -219,7 +219,7 @@ export function ManualQuickPanel({
             )}
             <Button type="submit" variant="outline" size="default">
               {quick.editingId ? (
-                <CheckIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
+                <CheckCircleIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
               ) : (
                 <PlusIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
               )}

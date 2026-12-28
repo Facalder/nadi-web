@@ -14,6 +14,7 @@ import { THEME_OPTIONS } from '@/components/layout/theme-options'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -94,8 +95,8 @@ function SupportContactDialog({
             kejadiannya agar mudah ditelusuri.
           </DialogDescription>
         </DialogHeader>
-        <div className="px-5 pb-5">
-          <Card className="p-4 text-sm leading-relaxed text-foreground block gap-0">
+        <DialogBody>
+          <Card className="block gap-0 p-4 text-sm leading-relaxed text-foreground">
             <p className="font-medium">Hal yang membantu saat melapor:</p>
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
               <li>Nama toko dan nama pengguna yang sedang dipakai</li>
@@ -103,7 +104,7 @@ function SupportContactDialog({
               <li>Pesan yang muncul di layar serta perkiraan waktu kejadian</li>
             </ul>
           </Card>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   )

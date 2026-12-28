@@ -58,7 +58,6 @@ function HeldOrderCard({
           size="icon"
           aria-label={`Hapus pesanan tertahan ${order.label}`}
           onClick={onRequestDelete}
-          className="text-muted-foreground hover:text-destructive"
         >
           <TrashIcon aria-hidden="true" />
         </Button>

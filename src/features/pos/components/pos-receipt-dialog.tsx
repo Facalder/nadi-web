@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -71,7 +72,7 @@ function ReceiptTotals({ transaction }: { transaction: PosTransactionResult }) {
         <span className="type-numeric">{formatIdr(transaction.subtotalIdr)}</span>
       </div>
       {transaction.discountIdr > 0 && (
-        <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+        <div className="flex justify-between text-success">
           <span>Diskon promo</span>
           <span className="type-numeric">-{formatIdr(transaction.discountIdr)}</span>
         </div>
@@ -184,7 +185,7 @@ function SaleOutcome({ transaction }: { transaction: PosTransactionResult }) {
         <span className="text-sm font-medium text-muted-foreground">
           {isCash ? 'Kembalian' : `Lunas via ${PAYMENT_METHOD_LABELS[transaction.paymentMethod]}`}
         </span>
-        <span className="type-headline type-numeric text-emerald-700 dark:text-emerald-400">
+        <span className="type-headline type-numeric text-success">
           {formatIdr(isCash ? transaction.changeIdr : transaction.totalIdr)}
         </span>
         {isCash && (
@@ -237,10 +238,10 @@ export function PosReceiptDialog({
         </DialogHeader>
 
         {transaction && (
-          <div className="flex flex-col gap-3 px-5 pb-5">
+          <DialogBody className="gap-3">
             {isNewSale && <SaleOutcome transaction={transaction} />}
             <ReceiptPaper transaction={transaction} store={store} />
-          </div>
+          </DialogBody>
         )}
 
         <DialogFooter>

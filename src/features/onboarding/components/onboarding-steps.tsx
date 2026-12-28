@@ -4,7 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Card } from '@/components/ui/card'
 import { useEffect, useState, type RefObject } from 'react'
 import { useForm } from '@tanstack/react-form'
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -27,7 +27,7 @@ function BusinessPrefsEditor({
   onChange: (patch: Partial<OnboardingDraft>) => void
 }) {
   return (
-    <div className="flex flex-col gap-4 border-t border-border bg-popover/60 px-4 py-4 inset-shadow-ui-surface">
+    <div className="flex flex-col gap-4 border-t border-border bg-popover/60 px-4 py-4">
       <div className="flex flex-col gap-2">
         <span id="prefs-business-label" className="text-[13px] font-medium text-foreground">
           Jenis usaha
@@ -47,7 +47,11 @@ function BusinessPrefsEditor({
             return (
               <ToggleGroupItem key={type} value={type} className="gap-1.5">
                 {active && (
-                  <CheckIcon weight="bold" className="size-3.5 shrink-0" aria-hidden="true" />
+                  <CheckCircleIcon
+                    weight="duotone"
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                 )}
                 <span>{BUSINESS_TYPE_LABELS[type]}</span>
               </ToggleGroupItem>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CaretUpDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
+import { CaretUpDownIcon, CheckCircleIcon, PlusIcon } from '@phosphor-icons/react'
 import { CreateWorkspaceDialog } from '@/components/layout/create-workspace-dialog'
 import { useSelectWorkspace } from '@/components/layout/use-select-workspace'
 import { WorkspaceAvatar } from '@/components/layout/workspace-avatar'
@@ -50,7 +50,7 @@ export function WorkspaceSwitcher({
             {activeWorkspace?.workspaceName ?? 'Pilih toko'}
           </span>
           <CaretUpDownIcon
-            className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
+            className="size-4 shrink-0 group-data-[collapsible=icon]:hidden"
             aria-hidden="true"
           />
         </DropdownMenuTrigger>
@@ -75,7 +75,7 @@ export function WorkspaceSwitcher({
                           {ws.roleName}
                         </span>
                         {ws.status === 'suspended' && (
-                          <Badge variant="destructive" className="h-4.5 px-1.5 text-[11px]">
+                          <Badge variant="destructive" className="h-5 px-1.5 text-xs">
                             Nonaktif
                           </Badge>
                         )}
@@ -83,8 +83,8 @@ export function WorkspaceSwitcher({
                     </div>
                   </div>
                   {isActive && (
-                    <CheckIcon
-                      weight="bold"
+                    <CheckCircleIcon
+                      weight="duotone"
                       className="size-4 shrink-0 text-primary"
                       aria-hidden="true"
                     />

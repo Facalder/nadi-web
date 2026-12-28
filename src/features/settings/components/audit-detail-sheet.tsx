@@ -1,6 +1,5 @@
 'use client'
 
-import { Item } from '@/components/ui/item'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -23,6 +22,16 @@ function formatJsonBlock(value: unknown): string {
   }
 }
 
+const EXECUTION_STATUS_LABELS: Record<string, string> = {
+  success: 'Berhasil',
+  succeeded: 'Berhasil',
+  completed: 'Berhasil',
+  failed: 'Gagal',
+  error: 'Gagal',
+  pending: 'Diproses',
+  denied: 'Ditolak'
+}
+
 export function AuditDetailSheet({
   log,
   onClose
@@ -36,41 +45,43 @@ export function AuditDetailSheet({
         <SheetHeader>
           <SheetTitle>{log ? formatAuditAction(log.action) : 'Detail aktivitas'}</SheetTitle>
           <SheetDescription>
-            {log ? formatDateTimeId(log.occurredAt) : 'Informasi lengkap catatan aktivitas'}
+            {log ? formatDateTimeId(log.occurredAt) : 'Rincian perubahan dan pelaku aktivitas.'}
           </SheetDescription>
         </SheetHeader>
         {log && (
           <SheetBody>
-            <Card className="grid grid-cols-1 gap-3 p-4">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Kategori</span>
-                <div>
-                  <Badge variant="secondary">{AUDIT_CATEGORY_LABELS[log.eventCategory]}</Badge>
-                </div>
+            <Card className="block gap-0 divide-y divide-border p-0 text-sm">
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-muted-foreground">Kategori</span>
+                <Badge variant="secondary">{AUDIT_CATEGORY_LABELS[log.eventCategory]}</Badge>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Status</span>
-                <span className="font-medium text-foreground">{log.executionStatus}</span>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Pelaku</span>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-muted-foreground">Status</span>
                 <span className="font-medium text-foreground">
+                  {EXECUTION_STATUS_LABELS[log.executionStatus] ?? log.executionStatus}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-muted-foreground">Pelaku</span>
+                <span className="text-right font-medium text-foreground">
                   {log.actorName ?? log.actorRole ?? 'Sistem'}
                 </span>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Jabatan pelaku</span>
-                <span className="text-muted-foreground">{log.actorRole ?? 'Sistem'}</span>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-muted-foreground">Jabatan pelaku</span>
+                <span className="text-right text-muted-foreground">
+                  {log.actorRole ?? 'Sistem'}
+                </span>
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 px-4 py-2.5">
                 <span className="text-xs text-muted-foreground">Data terkait</span>
                 <span className="type-mono text-xs break-all text-foreground">
                   {log.entityType} · {log.entityId}
                 </span>
               </div>
               {log.requestId && (
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Kode referensi</span>
+                <div className="flex flex-col gap-0.5 px-4 py-2.5">
+                  <span className="text-xs text-muted-foreground">Nomor rujukan</span>
                   <span className="type-mono text-xs break-all text-muted-foreground">
                     {log.requestId}
                   </span>
@@ -80,25 +91,17 @@ export function AuditDetailSheet({
             {log.humanDiff !== null && log.humanDiff !== undefined && (
               <div className="flex flex-col gap-1.5">
                 <span className="type-label">Ringkasan perubahan</span>
-                <Item
-                  variant="outline"
-                  render={<pre />}
-                  className="type-mono block gap-0 overflow-x-auto p-3 text-xs"
-                >
-                  {formatJsonBlock(log.humanDiff)}
-                </Item>
+                <Card className="block gap-0 overflow-x-auto p-3">
+                  <pre className="type-mono text-xs">{formatJsonBlock(log.humanDiff)}</pre>
+                </Card>
               </div>
             )}
             {log.initialDraft !== null && log.initialDraft !== undefined && (
               <div className="flex flex-col gap-1.5">
-                <span className="type-label">Draf awal</span>
-                <Item
-                  variant="outline"
-                  render={<pre />}
-                  className="type-mono block gap-0 overflow-x-auto p-3 text-xs"
-                >
-                  {formatJsonBlock(log.initialDraft)}
-                </Item>
+                <span className="type-label">Rancangan awal</span>
+                <Card className="block gap-0 overflow-x-auto p-3">
+                  <pre className="type-mono text-xs">{formatJsonBlock(log.initialDraft)}</pre>
+                </Card>
               </div>
             )}
           </SheetBody>

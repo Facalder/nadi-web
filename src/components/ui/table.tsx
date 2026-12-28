@@ -14,7 +14,7 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover inset-shadow-ui-surface"
+      className="relative w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-popover"
     >
       <table
         data-slot="table"
@@ -63,7 +63,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        'bg-[var(--surface-footer)] font-medium inset-shadow-ui-surface [&_td]:border-t [&_td]:border-border [&_th]:border-t [&_th]:border-border',
+        'bg-[var(--surface-footer)] font-medium [&_td]:border-t [&_td]:border-border [&_th]:border-t [&_th]:border-border',
         className
       )}
       {...props}
@@ -107,7 +107,7 @@ function TableRow({
     onKeyDown?.(event)
     if (event.defaultPrevented || !onRowClick) return
     if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === 'Enter' || event.key === '') {
       event.preventDefault()
       onRowClick()
     }
@@ -187,7 +187,7 @@ function TableHead({
       scope={scope}
       data-slot="table-head"
       className={cn(
-        'group/th relative h-10 px-3.5 text-left align-middle text-[0.8125rem] font-medium tracking-[0.01em] whitespace-nowrap text-muted-foreground select-none [&:has([role=checkbox])]:w-11 [&:has([role=checkbox])]:px-0 [&:has([role=checkbox])]:text-center',
+        'group/th relative h-10 px-3.5 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground select-none [&:has([role=checkbox])]:w-11 [&:has([role=checkbox])]:px-0 [&:has([role=checkbox])]:text-center',
         className
       )}
       {...props}

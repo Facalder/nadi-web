@@ -3,7 +3,12 @@
 import Link from 'next/link'
 import { DataLoadingState } from '@/components/layout/data-loading-state'
 import type { ReactNode } from 'react'
-import { ArrowsClockwiseIcon, ShieldWarningIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  ShieldWarningIcon,
+  TrayIcon,
+  WarningCircleIcon
+} from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -18,23 +23,27 @@ import {
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ROUTES } from '@/shared/routes'
+import { cn } from 'cn'
 
 export { DataLoadingState }
 
 export function DataEmptyState({
   title,
   description,
-  action
+  action,
+  className
 }: {
   title: string
   description: string
   action?: ReactNode
+  className?: string
 }) {
   return (
-    <Empty className="py-12">
+    <Empty className={cn('py-12', className)}>
       <EmptyHeader>
+        <TrayIcon weight="duotone" className="mx-auto mb-2 size-8" aria-hidden="true" />
         <EmptyTitle className="text-lg">{title}</EmptyTitle>
-        <EmptyDescription className="max-w-md text-[15px]">{description}</EmptyDescription>
+        <EmptyDescription className="max-w-md text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       {action}
     </Empty>
@@ -99,13 +108,9 @@ export function AccessDeniedState({
   return (
     <Empty className="py-12">
       <EmptyHeader>
-        <ShieldWarningIcon
-          weight="duotone"
-          className="mx-auto mb-2 size-8 text-muted-foreground"
-          aria-hidden="true"
-        />
+        <ShieldWarningIcon weight="duotone" className="mx-auto mb-2 size-8" aria-hidden="true" />
         <EmptyTitle className="text-lg">{title}</EmptyTitle>
-        <EmptyDescription className="max-w-md text-[15px]">{description}</EmptyDescription>
+        <EmptyDescription className="max-w-md text-sm">{description}</EmptyDescription>
       </EmptyHeader>
       <Button variant="outline" nativeButton={false} render={<Link href={ROUTES.DASHBOARD} />}>
         Kembali ke Beranda
@@ -140,7 +145,7 @@ export function ConfirmActionDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-[15px] leading-relaxed">
+          <AlertDialogDescription className="text-sm leading-relaxed">
             {description}
           </AlertDialogDescription>
         </AlertDialogHeader>

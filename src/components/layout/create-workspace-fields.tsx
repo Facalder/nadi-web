@@ -5,6 +5,7 @@ import type { RefObject } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Item } from '@/components/ui/item'
 import {
   Select,
   SelectContent,
@@ -156,9 +157,10 @@ export function WorkspaceStarterOption({
   onChange: (checked: boolean) => void
 }) {
   return (
-    <Label
-      htmlFor="create-ws-starter"
-      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-3 font-normal leading-snug inset-shadow-ui-surface transition-colors duration-150 hover:border-foreground/20"
+    <Item
+      variant="outline"
+      render={<Label htmlFor="create-ws-starter" />}
+      className="cursor-pointer items-start gap-3 px-3.5 py-3 leading-snug font-normal hover:border-foreground/20"
     >
       <Checkbox
         id="create-ws-starter"
@@ -170,10 +172,10 @@ export function WorkspaceStarterOption({
       />
       <span className="flex flex-col gap-0.5">
         <span className="text-sm font-medium text-foreground">Isi contoh menu awal</span>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Tambahkan contoh menu sesuai jenis usaha agar kasir langsung siap dicoba.
         </span>
       </span>
-    </Label>
+    </Item>
   )
 }
