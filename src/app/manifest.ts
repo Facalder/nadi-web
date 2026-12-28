@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: ROUTES.DASHBOARD,
     display: 'standalone',
     background_color: '#FFFFFF',
-    theme_color: '#0055FF',
+    theme_color: '#0043FE',
     icons: [
       {
         src: '/nadipos-logo-mark.png',

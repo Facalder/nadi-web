@@ -1,8 +1,16 @@
 import type { Metadata, Viewport } from 'next'
+import { Host_Grotesk } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { AppProviders } from '@/components/providers/app-providers'
 import { buildPageSocialMetadata, getSiteOrigin, SITE_METADATA } from '@/shared/site-metadata'
 import './css/globals.css'
+
+const hostGrotesk = Host_Grotesk({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-host-grotesk'
+})
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -11,7 +19,7 @@ export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
-    { media: '(prefers-color-scheme: dark)', color: '#0A0A0A' }
+    { media: '(prefers-color-scheme: dark)', color: '#000000' }
   ]
 }
 
@@ -47,7 +55,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang={SITE_METADATA.language} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang={SITE_METADATA.language}
+      className={hostGrotesk.variable}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <meta name="text-scale" content="scale" />
       </head>

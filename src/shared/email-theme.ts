@@ -2,30 +2,30 @@ export type EmailTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructiv
 
 export const EMAIL_COLORS = {
   light: {
-    canvas: '#f5f5f5',
+    canvas: '#f7f7f8',
     surface: '#ffffff',
-    subtle: '#f5f5f5',
-    footer: '#f8f8f8',
-    foreground: '#0a0a0a',
-    muted: '#525252',
-    border: '#ececec',
-    primary: '#0055ff',
+    subtle: '#f4f4f5',
+    footer: '#fafafa',
+    foreground: '#09090b',
+    muted: '#52525b',
+    border: '#e4e4e7',
+    primary: '#0043fe',
     primaryForeground: '#ffffff',
-    link: '#0055ff',
-    controlBorder: '#d4d4d4'
+    link: '#0043fe',
+    controlBorder: '#d4d4d8'
   },
   dark: {
-    canvas: '#0a0a0a',
-    surface: '#171717',
-    subtle: '#1e1e1e',
-    footer: '#141414',
-    foreground: '#fafafa',
-    muted: '#a3a3a3',
-    border: '#2b2b2b',
-    primary: '#0055ff',
+    canvas: '#000000',
+    surface: '#0c0c0e',
+    subtle: '#18181b',
+    footer: '#09090b',
+    foreground: '#ffffff',
+    muted: '#a1a1aa',
+    border: '#27272a',
+    primary: '#0043fe',
     primaryForeground: '#ffffff',
-    link: '#7daeff',
-    controlBorder: '#404040'
+    link: '#5c8aff',
+    controlBorder: '#3f3f46'
   }
 } as const
 
@@ -35,21 +35,21 @@ export const EMAIL_TONE_STYLES: Record<
 > = {
   neutral: {
     className: 'nadi-tone-neutral',
-    bg: '#f5f5f5',
-    border: '#ececec',
-    text: '#0a0a0a'
+    bg: '#f4f4f5',
+    border: '#e4e4e7',
+    text: '#09090b'
   },
   info: {
     className: 'nadi-tone-info',
-    bg: '#f0f5ff',
-    border: '#d1e0ff',
-    text: '#063177'
+    bg: '#eef2ff',
+    border: '#c7d6ff',
+    text: '#002db3'
   },
   success: {
     className: 'nadi-tone-success',
-    bg: '#f0fdf4',
-    border: '#bbf7d0',
-    text: '#14532d'
+    bg: '#ecfdf5',
+    border: '#a7f3d0',
+    text: '#006644'
   },
   warning: {
     className: 'nadi-tone-warning',
@@ -66,7 +66,7 @@ export const EMAIL_TONE_STYLES: Record<
 }
 
 export const EMAIL_FONTS = {
-  heading: "'Allo', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  heading: "'Host Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
 } as const
@@ -90,7 +90,7 @@ body {
   -ms-text-size-adjust: 100%;
 }
 a {
-  color: #0055ff;
+  color: #0043fe;
 }
 .nadi-wrap {
   width: 100%;
@@ -143,52 +143,52 @@ a {
   .nadi-outer,
   .nadi-outer > table,
   .nadi-outer > table > tbody > tr > td {
-    background-color: #0a0a0a !important;
-    color: #fafafa !important;
+    background-color: #000000 !important;
+    color: #ffffff !important;
   }
   .nadi-card {
-    background-color: #171717 !important;
-    border-color: #2b2b2b !important;
+    background-color: #0c0c0e !important;
+    border-color: #27272a !important;
   }
   .nadi-subtle {
-    background-color: #1e1e1e !important;
-    border-color: #333333 !important;
+    background-color: #18181b !important;
+    border-color: #27272a !important;
   }
   .nadi-footer {
-    background-color: #141414 !important;
-    border-top-color: #2b2b2b !important;
+    background-color: #09090b !important;
+    border-top-color: #27272a !important;
   }
   .nadi-text {
-    color: #fafafa !important;
+    color: #ffffff !important;
   }
   .nadi-muted {
-    color: #a3a3a3 !important;
+    color: #a1a1aa !important;
   }
   .nadi-divider {
-    border-color: #2b2b2b !important;
+    border-color: #27272a !important;
   }
   .nadi-link {
-    color: #7daeff !important;
+    color: #5c8aff !important;
   }
   .nadi-btn-outline {
-    background-color: #1e1e1e !important;
-    border-color: #404040 !important;
-    color: #fafafa !important;
+    background-color: #18181b !important;
+    border-color: #3f3f46 !important;
+    color: #ffffff !important;
   }
   .nadi-tone-neutral {
-    background-color: #1e1e1e !important;
-    border-color: #333333 !important;
-    color: #fafafa !important;
+    background-color: #18181b !important;
+    border-color: #27272a !important;
+    color: #ffffff !important;
   }
   .nadi-tone-info {
-    background-color: #0d1b38 !important;
-    border-color: #1e3a73 !important;
-    color: #aecbff !important;
+    background-color: #0a1433 !important;
+    border-color: #1b3480 !important;
+    color: #9bb8ff !important;
   }
   .nadi-tone-success {
-    background-color: #0c2418 !important;
-    border-color: #174b30 !important;
-    color: #86efac !important;
+    background-color: #05261b !important;
+    border-color: #0d5940 !important;
+    color: #6ee7b7 !important;
   }
   .nadi-tone-warning {
     background-color: #291f09 !important;
@@ -201,13 +201,13 @@ a {
     color: #ffa3aa !important;
   }
   .nadi-table th {
-    background-color: #1e1e1e !important;
-    color: #a3a3a3 !important;
-    border-bottom-color: #2b2b2b !important;
+    background-color: #18181b !important;
+    color: #a1a1aa !important;
+    border-bottom-color: #27272a !important;
   }
   .nadi-table td {
-    color: #fafafa !important;
-    border-bottom-color: #262626 !important;
+    color: #ffffff !important;
+    border-bottom-color: #18181b !important;
   }
 }
 `
