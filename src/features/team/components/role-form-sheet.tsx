@@ -7,6 +7,7 @@ import { InfoIcon } from '@phosphor-icons/react'
 import { FormSheetFrame } from '@/components/layout/form-sheet-frame'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FieldError, FieldSet, FieldLegend } from '@/components/ui/field'
 import { getFirstFieldError } from '@/lib/form-helpers'
@@ -80,58 +81,57 @@ function RolePermissionsGroups({
               const allSelected =
                 selectable.length > 0 && selectable.every((perm) => selected.has(perm))
               return (
-                <FieldSet
-                  key={group.id}
-                  className="gap-0 rounded-xl border border-border bg-card p-3 inset-shadow-ui-surface"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <FieldLegend
-                      variant="label"
-                      className="text-xs font-semibold text-muted-foreground"
-                    >
-                      {group.label}
-                    </FieldLegend>
-                    {selectable.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          const next = new Set(field.state.value)
-                          for (const perm of selectable) {
-                            if (allSelected) next.delete(perm)
-                            else next.add(perm)
-                          }
-                          field.handleChange(Array.from(next))
-                          field.handleBlur()
-                        }}
+                <Card key={group.id} className="block gap-0 p-3">
+                  <FieldSet className="gap-0">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <FieldLegend
+                        variant="label"
+                        className="text-xs font-semibold text-muted-foreground"
                       >
-                        {allSelected ? 'Kosongkan' : 'Pilih semua'}
-                      </Button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 gap-1">
-                    {group.permissions.map((perm) => (
-                      <Label
-                        key={perm}
-                        className="flex min-h-9 cursor-pointer items-start gap-2.5 rounded-md px-2 py-2 text-sm leading-snug hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 font-normal"
-                      >
-                        <Checkbox
-                          className="mt-0.5"
-                          disabled={!actorIsOwner && !hasPermission(actorPermissions, perm)}
-                          checked={selected.has(perm)}
-                          onCheckedChange={(next) => {
-                            const updated = new Set(field.state.value)
-                            if (next) updated.add(perm)
-                            else updated.delete(perm)
-                            field.handleChange(Array.from(updated))
+                        {group.label}
+                      </FieldLegend>
+                      {selectable.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            const next = new Set(field.state.value)
+                            for (const perm of selectable) {
+                              if (allSelected) next.delete(perm)
+                              else next.add(perm)
+                            }
+                            field.handleChange(Array.from(next))
                             field.handleBlur()
                           }}
-                        />
-                        <span>{PERMISSION_LABELS[perm]}</span>
-                      </Label>
-                    ))}
-                  </div>
-                </FieldSet>
+                        >
+                          {allSelected ? 'Kosongkan' : 'Pilih semua'}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 gap-1">
+                      {group.permissions.map((perm) => (
+                        <Label
+                          key={perm}
+                          className="flex min-h-9 cursor-pointer items-start gap-2.5 rounded-md px-2 py-2 text-sm leading-snug font-normal hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                        >
+                          <Checkbox
+                            className="mt-0.5"
+                            disabled={!actorIsOwner && !hasPermission(actorPermissions, perm)}
+                            checked={selected.has(perm)}
+                            onCheckedChange={(next) => {
+                              const updated = new Set(field.state.value)
+                              if (next) updated.add(perm)
+                              else updated.delete(perm)
+                              field.handleChange(Array.from(updated))
+                              field.handleBlur()
+                            }}
+                          />
+                          <span>{PERMISSION_LABELS[perm]}</span>
+                        </Label>
+                      ))}
+                    </div>
+                  </FieldSet>
+                </Card>
               )
             })}
           </div>

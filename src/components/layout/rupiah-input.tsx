@@ -107,7 +107,10 @@ export function RupiahInput({
         className={cn('type-numeric', className)}
       />
       {showStepper && (
-        <InputGroupAddon align="inline-end" className="gap-0 pr-0.5 has-[>button]:pr-0.5">
+        <InputGroupAddon
+          align="inline-end"
+          className="gap-1 border-l border-border/70 py-1 pr-1 pl-1.5 has-[>button]:pr-1"
+        >
           <InputGroupButton
             type="button"
             variant="ghost"
@@ -115,9 +118,9 @@ export function RupiahInput({
             disabled={!canDecrement}
             aria-label="Kurangi nominal"
             onClick={() => applyStep(-step)}
-            className="text-muted-foreground"
+            className="size-7 rounded-[calc(var(--radius-lg)-0.25rem)]"
           >
-            <MinusIcon className="size-3.5 text-current" aria-hidden="true" />
+            <MinusIcon weight="duotone" className="size-3.5" aria-hidden="true" />
           </InputGroupButton>
           <InputGroupButton
             type="button"
@@ -126,9 +129,9 @@ export function RupiahInput({
             disabled={!canIncrement}
             aria-label="Tambah nominal"
             onClick={() => applyStep(step)}
-            className="text-muted-foreground"
+            className="size-7 rounded-[calc(var(--radius-lg)-0.25rem)]"
           >
-            <PlusIcon className="size-3.5 text-current" aria-hidden="true" />
+            <PlusIcon weight="duotone" className="size-3.5" aria-hidden="true" />
           </InputGroupButton>
         </InputGroupAddon>
       )}

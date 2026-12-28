@@ -3,21 +3,21 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:duration-75 active:not-aria-[haspopup]:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 active:duration-75 active:not-aria-[haspopup]:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/35 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground inset-shadow-btn-default hover:bg-primary/90 active:inset-shadow-btn-default-active',
+          'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
         outline:
-          'border-border bg-[var(--control-bg)] inset-shadow-btn-surface hover:border-foreground/15 hover:bg-black/[0.025] hover:text-foreground active:inset-shadow-btn-surface-active aria-expanded:bg-black/[0.04] aria-expanded:text-foreground dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:aria-expanded:bg-white/[0.1]',
+          'border-border bg-[var(--control-bg)] text-foreground hover:border-zinc-300 hover:bg-secondary hover:text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground dark:hover:border-zinc-700 dark:hover:bg-secondary dark:aria-expanded:bg-secondary',
         secondary:
-          'bg-secondary text-secondary-foreground inset-shadow-btn-surface hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_6%)] active:inset-shadow-btn-surface-active aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-secondary text-secondary-foreground hover:bg-zinc-200/80 hover:text-secondary-foreground aria-expanded:bg-zinc-200/80 aria-expanded:text-secondary-foreground dark:hover:bg-zinc-800 dark:aria-expanded:bg-zinc-800',
         ghost:
-          'hover:bg-accent hover:text-accent-foreground hover:inset-shadow-btn-surface active:inset-shadow-btn-surface-active aria-expanded:bg-accent aria-expanded:text-accent-foreground aria-expanded:inset-shadow-btn-surface',
+          'hover:bg-secondary hover:text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         destructive:
-          'bg-destructive/10 text-destructive inset-shadow-btn-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 active:inset-shadow-btn-destructive-active dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-        link: 'text-primary underline-offset-4 hover:underline hover:inset-shadow-btn-link active:scale-100 active:opacity-75 active:inset-shadow-btn-link-active dark:text-[#6699FF]'
+          'bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/35',
+        link: 'text-icon-primary underline-offset-4 hover:underline active:scale-100 active:opacity-75'
       },
       size: {
         default:

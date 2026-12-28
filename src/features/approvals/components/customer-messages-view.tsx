@@ -32,12 +32,10 @@ function MessageCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-base">{item.customerName ?? 'Pelanggan'}</CardTitle>
-        <Badge variant={item.status === 'draft' ? 'default' : 'secondary'}>
-          {STATUS_LABELS[item.status]}
-        </Badge>
+        <Badge variant="secondary">{STATUS_LABELS[item.status]}</Badge>
       </CardHeader>
       <CardContent className="space-y-2">
-        <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-foreground">
+        <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
           {item.renderedMessage}
         </p>
         <p className="text-xs text-muted-foreground">Dibuat {formatDateTimeId(item.createdAt)}</p>

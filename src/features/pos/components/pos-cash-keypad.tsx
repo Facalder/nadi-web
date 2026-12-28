@@ -67,7 +67,7 @@ export function CashKeypad({
         />
         <ButtonGroup className="shrink-0">
           <Button type="button" variant="outline" onClick={() => pickAmount(0)}>
-            Reset
+            Nolkan
           </Button>
           <Button
             type="button"

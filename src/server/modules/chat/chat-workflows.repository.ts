@@ -9,6 +9,7 @@ export { recordWorkflowRunBatch } from './chat-workflows-run.repository'
 const WORKFLOW_COLUMNS = {
   id: aiWorkflows.id,
   workspaceId: aiWorkflows.workspaceId,
+  createdBy: aiWorkflows.createdBy,
   name: aiWorkflows.name,
   description: aiWorkflows.description,
   triggerType: aiWorkflows.triggerType,

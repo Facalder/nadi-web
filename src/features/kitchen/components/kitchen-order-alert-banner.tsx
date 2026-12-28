@@ -9,7 +9,6 @@ import {
 } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import { useKitchenOrderAlarm } from '../hooks/use-kitchen-order-alarm'
@@ -44,13 +43,13 @@ export function KitchenOrderAlertBanner({
           <BellRingingIcon
             weight="duotone"
             aria-hidden="true"
-            className="size-5 shrink-0 text-amber-600 dark:text-amber-400"
+            className="size-5 shrink-0 text-[#b45309] dark:text-[#fbbf24]"
           />
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
-            <Badge variant="default" className="type-numeric">
+            <span className="type-numeric font-heading font-semibold text-[#6b4100] dark:text-[#fffbeb]">
               {alarm.queuedCount} Pesanan Masuk
-            </Badge>
-            <span className="text-foreground">
+            </span>
+            <span className="text-[#784905] dark:text-[#fde68a]">
               {alarm.isSilenced
                 ? 'Suara disenyapkan untuk pesanan ini. Buka Dapur untuk segera memproses.'
                 : alarm.autoplayBlocked
@@ -72,7 +71,11 @@ export function KitchenOrderAlertBanner({
               <span>Senyapkan</span>
             </Button>
           )}
-          <Button nativeButton={false} render={<Link href={routes.KITCHEN} />}>
+          <Button
+            nativeButton={false}
+            render={<Link href={routes.KITCHEN} />}
+            className="bg-[#925400]! text-white! hover:bg-[#784400]! hover:text-white! dark:bg-[#d97706]! dark:text-[#09090b]! dark:hover:bg-[#f59e0b]!"
+          >
             <CookingPotIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
             <span>Buka Dapur</span>
           </Button>

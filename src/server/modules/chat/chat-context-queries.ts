@@ -4,12 +4,13 @@ import { formatBusinessDate } from '@/server/api/module-helpers'
 import type { AppDatabase } from '@/server/db/client'
 import {
   aiActionProposals,
-  businessCalendarEvents,
   cashflowEntries,
   customers,
   dailySalesRollups,
+  posTransactions,
   workspaceRoles
 } from '@/server/db/schema'
+import { startOfBusinessDay } from '@/server/modules/dashboard/dashboard.service'
 import { addDaysToDateKey } from '@/shared/calendar-dates'
 import { hasPermission, type Permission } from '@/shared/permissions'
 
@@ -23,7 +24,7 @@ export async function loadRevenueTotals(
 ) {
   const today = formatBusinessDate(now, timezone)
   const weekStart = addDaysToDateKey(today, -6)
-  const [todayRows, weekRows] = await Promise.all([
+  const [todayRows, weekRows, countRows] = await Promise.all([
     db
       .select({ total: sum(dailySalesRollups.netRevenueIdr).mapWith(Number) })
       .from(dailySalesRollups)
@@ -41,11 +42,23 @@ export async function loadRevenueTotals(
           eq(dailySalesRollups.workspaceId, workspaceId),
           gte(dailySalesRollups.businessDate, weekStart)
         )
+      ),
+    db
+      .select({ total: count() })
+      .from(posTransactions)
+      .where(
+        and(
+          eq(posTransactions.workspaceId, workspaceId),
+          eq(posTransactions.status, 'completed'),
+          isNull(posTransactions.deletedAt),
+          gte(posTransactions.transactedAt, startOfBusinessDay(now, timezone))
+        )
       )
   ])
   return {
     revenueTodayIdr: todayRows[0]?.total ?? 0,
-    revenue7dIdr: weekRows[0]?.total ?? 0
+    revenue7dIdr: weekRows[0]?.total ?? 0,
+    transactionCountToday: countRows[0]?.total ?? 0
   }
 }
 
@@ -58,11 +71,9 @@ export async function loadModuleSummaries(
   const canRoles = hasPermission(permissions, 'roles:read')
   const canCustomers = hasPermission(permissions, 'customers:read')
   const canCashflow = hasPermission(permissions, 'cashflow:read')
-  const canSales = hasPermission(permissions, 'forecast:read')
   const canAi = hasPermission(permissions, 'ai:read')
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000)
-  const todayIso = now.toISOString().slice(0, 10)
-  const [roleRows, customerRows, expenseRows, eventRows, pendingRows] = await Promise.all([
+  const [roleRows, customerRows, expenseRows, pendingRows] = await Promise.all([
     canRoles
       ? db
           .select({ name: workspaceRoles.name })
@@ -89,22 +100,6 @@ export async function loadModuleSummaries(
             )
           )
       : Promise.resolve([]),
-    canSales
-      ? db
-          .select({
-            eventDate: businessCalendarEvents.eventDate,
-            title: businessCalendarEvents.title
-          })
-          .from(businessCalendarEvents)
-          .where(
-            and(
-              eq(businessCalendarEvents.workspaceId, workspaceId),
-              gte(businessCalendarEvents.eventDate, todayIso),
-              isNull(businessCalendarEvents.deletedAt)
-            )
-          )
-          .limit(5)
-      : Promise.resolve([]),
     canAi
       ? db
           .select({
@@ -128,7 +123,6 @@ export async function loadModuleSummaries(
     roleNames: roleRows.map((row) => row.name),
     customerCount: canCustomers ? (customerRows[0]?.total ?? 0) : null,
     expense7dIdr: canCashflow ? (expenseRows[0]?.total ?? 0) : null,
-    upcomingEvents: eventRows,
     pendingProposals: pendingRows
   }
 }

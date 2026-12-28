@@ -42,7 +42,7 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        'group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-xl border border-border bg-popover bg-clip-padding text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-float)] will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
+        'group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-xl border border-border bg-popover bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
         '[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]',
         'h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:[transform:none]',
         "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
@@ -138,19 +138,11 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === 'success') {
-    icon = (
-      <CheckCircleIcon
-        weight="duotone"
-        className="text-emerald-600 dark:text-emerald-400"
-        aria-hidden="true"
-      />
-    )
+    icon = <CheckCircleIcon weight="duotone" className="text-success" aria-hidden="true" />
   }
 
   if (type === 'info') {
-    icon = (
-      <InfoIcon weight="duotone" className="text-primary dark:text-[#7daeff]" aria-hidden="true" />
-    )
+    icon = <InfoIcon weight="duotone" className="text-icon-primary" aria-hidden="true" />
   }
 
   if (type === 'warning') {

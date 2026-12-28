@@ -3,7 +3,9 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { BadRequestError } from '@/server/api/errors'
+import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
+import type { AuthActor } from '@/server/modules/auth/auth.types'
 import {
   cashflowEntries,
   customerMessageSimulations,
@@ -63,6 +65,7 @@ export type BuildExecutionContext = {
   idempotencyKey?: string
   requestId?: string
   now: Date
+  runtime?: { actor: AuthActor; bindings: RuntimeBindings }
 }
 
 export type ExecutionActionDraft = {

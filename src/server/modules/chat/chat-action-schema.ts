@@ -1,24 +1,40 @@
 import 'server-only'
 import { z } from 'zod'
-import { CHAT_WORKFLOW_ACTION_VALUES, CHAT_WORKFLOW_TRIGGER_VALUES } from '@/shared/chat-schemas'
+import {
+  CHAT_WORKFLOW_ACTION_VALUES,
+  WORKFLOW_EXECUTION_MODES,
+  CHAT_WORKFLOW_TRIGGER_VALUES
+} from '@/shared/chat-schemas'
 import {
   CALENDAR_EVENT_CATEGORIES,
   CASHFLOW_CATEGORIES,
   CASHFLOW_ENTRY_TYPES,
   CUSTOMER_SEGMENTS,
   PRODUCT_ITEM_TYPES,
-  PRODUCT_UNITS
+  PRODUCT_UNITS,
+  type ProductUnit
 } from '@/shared/enums'
 import { permissionSchema } from '@/shared/permissions'
+import { accessOperationActionSchema } from './chat-access-action'
+import { inferIngredientUnit } from './chat-catalog-units'
+import { salesOrderActionSchema } from './chat-sales-action'
+import { recordChangeActionSchema } from './chat-record-action'
+import { storeOperationActionSchema } from './chat-store-action'
 
 const productNameSchema = z.string().trim().min(2).max(100)
 
-const recipeIngredientInputSchema = z.object({
-  name: productNameSchema,
-  unit: z.enum(PRODUCT_UNITS).default('gram'),
-  qty: z.number().positive().max(100_000),
-  costPerUnitIdr: z.number().int().min(0).max(10_000_000).default(0)
-})
+function withUnit<T extends { name: string; unit?: ProductUnit }>(item: T) {
+  return { ...item, unit: item.unit ?? inferIngredientUnit(item.name) }
+}
+
+const recipeIngredientInputSchema = z
+  .object({
+    name: productNameSchema,
+    unit: z.enum(PRODUCT_UNITS).optional(),
+    qty: z.number().positive().max(100_000),
+    costPerUnitIdr: z.number().int().min(0).max(10_000_000).default(0)
+  })
+  .transform(withUnit)
 
 const recommendedSupplierSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -30,6 +46,10 @@ const recommendedSupplierSchema = z.object({
 })
 
 export const llmActionSchema = z.discriminatedUnion('kind', [
+  recordChangeActionSchema,
+  storeOperationActionSchema,
+  accessOperationActionSchema,
+  salesOrderActionSchema,
   z.object({
     kind: z.literal('promo'),
     name: z.string().trim().min(2).max(80),
@@ -41,7 +61,12 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
     name: z.string().trim().min(3).max(80),
     description: z.string().trim().max(240).default(''),
     triggerType: z.enum(CHAT_WORKFLOW_TRIGGER_VALUES),
-    actionType: z.enum(CHAT_WORKFLOW_ACTION_VALUES)
+    actionType: z.enum(CHAT_WORKFLOW_ACTION_VALUES),
+    executionMode: z.enum(WORKFLOW_EXECUTION_MODES).optional(),
+    scheduleTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional()
   }),
   z.object({ kind: z.literal('starter_seed') }),
   z.object({
@@ -61,7 +86,7 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('create_purchase_order'),
-    supplierName: z.string().trim().min(2).max(100),
+    supplierName: z.string().trim().min(2).max(100).optional(),
     items: z
       .array(
         z.object({
@@ -81,7 +106,7 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
           name: productNameSchema,
           category: z.string().trim().min(2).max(60).default('Minuman'),
           sellPriceIdr: z.number().int().min(0).max(100_000_000),
-          requiresKitchen: z.boolean().default(false),
+          requiresKitchen: z.boolean().default(true),
           ingredients: z.array(recipeIngredientInputSchema).min(1).max(16)
         })
       )
@@ -94,13 +119,15 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
     requestedItems: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
     addIngredients: z
       .array(
-        z.object({
-          name: productNameSchema,
-          unit: z.enum(PRODUCT_UNITS).default('gram'),
-          costPriceIdr: z.number().int().min(0).max(10_000_000).default(0),
-          stockQty: z.number().int().min(0).max(1_000_000).default(0),
-          minStockThreshold: z.number().int().min(0).max(1_000_000).default(5)
-        })
+        z
+          .object({
+            name: productNameSchema,
+            unit: z.enum(PRODUCT_UNITS).optional(),
+            costPriceIdr: z.number().int().min(0).max(10_000_000).default(0),
+            stockQty: z.number().int().min(0).max(1_000_000).default(0),
+            minStockThreshold: z.number().int().min(0).max(1_000_000).default(5)
+          })
+          .transform(withUnit)
       )
       .max(30)
       .optional(),
@@ -110,7 +137,7 @@ export const llmActionSchema = z.discriminatedUnion('kind', [
           name: productNameSchema,
           category: z.string().trim().min(2).max(60).default('Minuman'),
           sellPriceIdr: z.number().int().min(0).max(100_000_000),
-          requiresKitchen: z.boolean().default(false),
+          requiresKitchen: z.boolean().default(true),
           ingredients: z.array(recipeIngredientInputSchema).min(1).max(16)
         })
       )

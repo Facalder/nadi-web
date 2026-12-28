@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -36,15 +37,21 @@ function ShiftMetaStrip({
   expectedCashIdr: number
 }) {
   return (
-    <Card className="flex flex-col gap-1.5 px-3.5 py-2.5 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-muted-foreground">Dibuka {formatDateTimeId(openedAt)}</span>
+    <Card className="block gap-0 divide-y divide-border p-0 text-sm">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+        <span className="text-muted-foreground">Dibuka</span>
         <span className="type-numeric font-medium text-foreground">
-          Modal: {formatIdr(openingCashIdr)}
+          {formatDateTimeId(openedAt)}
         </span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">Perkiraan kas di laci (otomatis)</span>
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+        <span className="text-muted-foreground">Modal awal</span>
+        <span className="type-numeric font-medium text-foreground">
+          {formatIdr(openingCashIdr)}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-3 bg-muted/50 px-3.5 py-2.5">
+        <span className="font-medium text-foreground">Perkiraan kas di laci</span>
         <span className="type-numeric font-semibold text-foreground">
           {formatIdr(expectedCashIdr)}
         </span>
@@ -61,8 +68,7 @@ function ShiftVarianceHint({
   expectedCashIdr: number
 }) {
   const diff = actualCashIdr - expectedCashIdr
-  const tone =
-    diff < 0 ? 'text-destructive' : diff > 0 ? 'text-emerald-600 dark:text-emerald-400' : undefined
+  const tone = diff < 0 ? 'text-destructive' : diff > 0 ? 'text-success' : undefined
   return (
     <FieldDescription className={tone}>
       {diff === 0
@@ -73,6 +79,7 @@ function ShiftVarianceHint({
 }
 
 type CloseShiftDialogProps = {
+  open?: boolean
   shift: CloseShiftTarget | null
   pending: boolean
   onOpenChange: (open: boolean) => void
@@ -84,11 +91,13 @@ type CloseShiftDialogProps = {
 }
 
 export function CloseShiftDialog({
+  open,
   shift,
   pending,
   onOpenChange,
   onSubmit
 }: CloseShiftDialogProps) {
+  const isOpen = open ?? Boolean(shift)
   const expectedCashIdr = shift?.expectedCashIdr ?? shift?.openingCashIdr ?? 0
   const form = useForm({
     defaultValues: { actualCashIdr: 0, notes: '' },
@@ -105,13 +114,13 @@ export function CloseShiftDialog({
   })
 
   useEffect(() => {
-    if (shift) {
+    if (isOpen && shift) {
       form.reset({ actualCashIdr: shift.expectedCashIdr ?? shift.openingCashIdr, notes: '' })
     }
-  }, [form, shift])
+  }, [form, isOpen, shift])
 
   return (
-    <Dialog open={Boolean(shift)} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Tutup shift kasir</DialogTitle>
@@ -128,8 +137,9 @@ export function CloseShiftDialog({
             e.stopPropagation()
             void form.handleSubmit()
           }}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <DialogBody>
             {shift && (
               <ShiftMetaStrip
                 openedAt={shift.openedAt}
@@ -177,7 +187,7 @@ export function CloseShiftDialog({
                 </Field>
               )}
             </form.Field>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

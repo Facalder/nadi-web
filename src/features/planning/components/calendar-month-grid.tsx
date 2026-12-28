@@ -31,7 +31,8 @@ const MONTH_CLASS_NAMES = {
   weekdays: 'grid grid-cols-7',
   weekday:
     'px-1 py-2 text-center text-[13px] font-medium text-muted-foreground last:text-destructive @2xl/month:px-2.5 @2xl/month:text-left',
-  weeks: 'block',
+  weeks:
+    'block [&>tr:last-child>td:first-child]:rounded-bl-[calc(var(--radius-xl)-1px)] [&>tr:last-child>td:first-child_button]:rounded-bl-[calc(var(--radius-xl)-1px)] [&>tr:last-child>td:last-child]:rounded-br-[calc(var(--radius-xl)-1px)] [&>tr:last-child>td:last-child_button]:rounded-br-[calc(var(--radius-xl)-1px)]',
   week: 'grid grid-cols-7',
   day: 'min-w-0 border-t border-border not-first:border-l',
   outside: 'bg-muted/50'

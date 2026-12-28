@@ -1,5 +1,6 @@
 'use client'
 
+import { DataEmptyState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,14 +13,16 @@ export function SupplierScores({ suppliers }: { suppliers: readonly SupplierScor
     <Card>
       <CardHeader>
         <CardTitle>Penilaian pemasok</CardTitle>
-        <CardDescription>
-          {suppliers.length === 0
-            ? 'Belum ada pemasok tersimpan.'
-            : 'Dari harga, jarak, lama kirim, dan riwayat pesanan.'}
-        </CardDescription>
+        <CardDescription>Dari harga, jarak, lama kirim, dan riwayat pesanan.</CardDescription>
       </CardHeader>
-      {suppliers.length > 0 && (
-        <CardContent>
+      <CardContent>
+        {suppliers.length === 0 ? (
+          <DataEmptyState
+            title="Belum ada pemasok tersimpan"
+            description="Tambahkan pemasok di menu Pemasok agar penilaian tampil di sini."
+            className="py-8"
+          />
+        ) : (
           <ul className="flex flex-col divide-y divide-border">
             {suppliers.map((item) => (
               <li key={item.supplierId} className="flex items-center justify-between gap-3 py-3">
@@ -34,8 +37,8 @@ export function SupplierScores({ suppliers }: { suppliers: readonly SupplierScor
               </li>
             ))}
           </ul>
-        </CardContent>
-      )}
+        )}
+      </CardContent>
     </Card>
   )
 }
@@ -53,14 +56,16 @@ export function CustomerScores({
     <Card>
       <CardHeader>
         <CardTitle>Pelanggan</CardTitle>
-        <CardDescription>
-          {customers.length === 0
-            ? 'Belum ada belanja yang tercatat atas nama pelanggan.'
-            : 'Belanja 180 hari terakhir, dari nilai terbesar.'}
-        </CardDescription>
+        <CardDescription>Belanja 180 hari terakhir, dari nilai terbesar.</CardDescription>
       </CardHeader>
-      {customers.length > 0 && (
-        <CardContent>
+      <CardContent>
+        {customers.length === 0 ? (
+          <DataEmptyState
+            title="Belum ada belanja pelanggan"
+            description="Belum ada belanja yang tercatat atas nama pelanggan."
+            className="py-8"
+          />
+        ) : (
           <ul className="flex max-h-96 flex-col divide-y divide-border overflow-y-auto">
             {customers.map((item) => (
               <li
@@ -90,8 +95,8 @@ export function CustomerScores({
               </li>
             ))}
           </ul>
-        </CardContent>
-      )}
+        )}
+      </CardContent>
     </Card>
   )
 }

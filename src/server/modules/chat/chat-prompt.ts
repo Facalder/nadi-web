@@ -4,6 +4,7 @@ import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
 import { parseCsvMatrix } from '@/server/modules/imports/imports-file-parser'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import type { ChatStoreContext } from './chat-context'
+import { summarizeOutlook } from './chat-forecast'
 
 const PROMPT_PRODUCT_LIMIT = 40
 const PROMPT_RAW_MATERIAL_LIMIT = 200
@@ -84,7 +85,7 @@ export function buildChatLlmPrompt(params: {
   const rawMaterials = ctx.products
     .filter((p) => p.itemType === 'raw_material')
     .slice(0, PROMPT_RAW_MATERIAL_LIMIT)
-    .map((p) => ({ name: p.name, unit: p.unit, costIdr: p.costPriceIdr }))
+    .map((p) => ({ name: p.name, unit: p.unit, costIdr: p.costPriceIdr, stockQty: p.stockQty }))
   return JSON.stringify({
     userRole: roleName,
     allowedPermissions: ctx.permissions,
@@ -93,6 +94,7 @@ export function buildChatLlmPrompt(params: {
       businessLabel: ctx.businessLabel,
       revenueTodayIdr: ctx.revenueTodayIdr,
       revenue7dIdr: ctx.revenue7dIdr,
+      transactionCountToday: ctx.transactionCountToday ?? null,
       expense7dIdr: ctx.expense7dIdr,
       hasOpenShift: ctx.hasOpenShift,
       productCount: ctx.products.length,
@@ -111,6 +113,8 @@ export function buildChatLlmPrompt(params: {
       customerCount: ctx.customerCount,
       upcomingEvents: ctx.upcomingEvents,
       pendingProposals: ctx.pendingProposals.map((p) => p.title),
+      lowStockCount: ctx.products.filter((p) => p.stockQty <= p.minStockThreshold).length,
+      ...(ctx.outlook ? { forecast: summarizeOutlook(ctx.outlook) } : {}),
       lowStock: ctx.products
         .filter((p) => p.stockQty <= p.minStockThreshold)
         .slice(0, 8)

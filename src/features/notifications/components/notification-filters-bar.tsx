@@ -1,6 +1,12 @@
 'use client'
 
-import { ChecksIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import {
+  ChecksIcon,
+  MagnifyingGlassIcon,
+  PushPinIcon,
+  PushPinSlashIcon,
+  XIcon
+} from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,7 +15,6 @@ import {
   InputGroupButton,
   InputGroupInput
 } from '@/components/ui/input-group'
-import { PopoverTitle } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -27,22 +32,30 @@ const CATEGORY_FILTER_OPTIONS = [
   { value: 'system', label: 'Sistem' }
 ] as const
 
-export function NotificationPopoverHeader({
+export function NotificationPanelHeader({
   unreadCount,
   showFilters,
   markAllPending,
+  pinned,
   onToggleFilters,
-  onMarkAllRead
+  onMarkAllRead,
+  onTogglePin,
+  onClose
 }: {
   unreadCount: number
   showFilters: boolean
   markAllPending: boolean
+  pinned?: boolean
   onToggleFilters: () => void
   onMarkAllRead: () => void
+  onTogglePin?: () => void
+  onClose: () => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
-      <PopoverTitle>Notifikasi</PopoverTitle>
+    <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+      <div className="min-w-0">
+        <h2 className="truncate font-heading text-sm font-bold text-foreground">Notifikasi</h2>
+      </div>
       <div className="flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger
@@ -55,7 +68,7 @@ export function NotificationPopoverHeader({
               />
             }
           >
-            <MagnifyingGlassIcon aria-hidden="true" />
+            <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent>Cari &amp; saring</TooltipContent>
         </Tooltip>
@@ -73,11 +86,43 @@ export function NotificationPopoverHeader({
                 />
               }
             >
-              <ChecksIcon aria-hidden="true" />
+              <ChecksIcon weight="duotone" aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>Tandai semua dibaca</TooltipContent>
           </Tooltip>
         )}
+        {onTogglePin && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Toggle
+                  pressed={Boolean(pinned)}
+                  onPressedChange={() => onTogglePin()}
+                  aria-label={
+                    pinned ? 'Lepas sematan panel notifikasi' : 'Sematkan panel notifikasi'
+                  }
+                  className="size-9 px-0"
+                />
+              }
+            >
+              {pinned ? (
+                <PushPinSlashIcon weight="duotone" aria-hidden="true" />
+              ) : (
+                <PushPinIcon weight="duotone" aria-hidden="true" />
+              )}
+            </TooltipTrigger>
+            <TooltipContent>{pinned ? 'Lepas sematan' : 'Sematkan panel'}</TooltipContent>
+          </Tooltip>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Tutup panel notifikasi"
+          onClick={onClose}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
       </div>
     </div>
   )
@@ -93,19 +138,19 @@ export function NotificationScopeTabs({
   onChange: (unreadOnly: boolean) => void
 }) {
   return (
-    <div className="px-4 pb-3">
+    <div className="px-4 pt-3 pb-2.5">
       <Tabs
         value={unreadOnly ? 'unread' : 'all'}
         onValueChange={(value) => onChange(value === 'unread')}
       >
         <TabsList aria-label="Tampilan notifikasi" className="w-full">
-          <TabsTrigger value="all" className="flex-1">
-            Semua
+          <TabsTrigger value="all" className="min-w-0 flex-1 px-2 text-xs">
+            <span className="truncate">Semua</span>
           </TabsTrigger>
-          <TabsTrigger value="unread" className="flex-1 gap-1.5">
-            <span>Belum dibaca</span>
+          <TabsTrigger value="unread" className="min-w-0 flex-1 gap-1.5 px-2 text-xs">
+            <span className="truncate">Belum dibaca</span>
             {unreadCount > 0 && (
-              <Badge variant="secondary" className="type-numeric h-5 min-w-5 px-1.5">
+              <Badge variant="secondary" className="type-numeric h-5 min-w-5 shrink-0 px-1.5">
                 {formatBadgeCount(unreadCount)}
               </Badge>
             )}
@@ -158,7 +203,6 @@ export function NotificationFiltersBar({
       <div className="max-w-full overflow-x-auto pb-0.5">
         <ToggleGroup
           variant="outline"
-          size="sm"
           spacing={1}
           aria-label="Filter kategori notifikasi"
           value={[category]}

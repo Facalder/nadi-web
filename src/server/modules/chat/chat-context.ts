@@ -4,6 +4,8 @@ import type { AppDatabase } from '@/server/db/client'
 import { activeProductFilter } from '@/server/db/product-filters'
 import { availableQtySql, hasRecipeSql } from '@/server/db/recipe-stock'
 import { posShifts, products, promos, suppliers, workspaces } from '@/server/db/schema'
+import type { PurchasePlanDto } from '@/server/modules/forecast/forecast.types'
+import { loadWorkspacePurchasePlan } from '@/server/modules/forecast/purchase-plan.service'
 import type { BusinessType } from '@/shared/enums'
 import { formatBusinessType, type PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
@@ -53,6 +55,8 @@ export type ChatStoreContext = {
   revenueTodayIdr: number | null
   revenue7dIdr: number | null
   hasOpenShift: boolean | null
+  transactionCountToday?: number | null
+  outlook?: PurchasePlanDto | null
 }
 
 async function loadSalesContext(
@@ -62,7 +66,14 @@ async function loadSalesContext(
   canSales: boolean,
   now: Date
 ) {
-  if (!canSales) return { revenueTodayIdr: null, revenue7dIdr: null, topSellerIds: [] }
+  if (!canSales) {
+    return {
+      revenueTodayIdr: null,
+      revenue7dIdr: null,
+      transactionCountToday: null,
+      topSellerIds: []
+    }
+  }
   const totals = await loadRevenueTotals(db, workspaceId, timezone, now)
   const topSellerIds = await loadTopSellerIds(db, workspaceId, timezone, now)
   return { ...totals, topSellerIds }
@@ -171,6 +182,7 @@ export async function loadChatStoreContext(
   const businessType = ws?.businessType ?? 'coffee_shop'
   const businessTypeLabel = ws?.businessTypeLabel ?? null
   const rejectedMenus = await loadRejectedMenus(db, workspaceId, now)
+  const outlook = canSales ? await loadWorkspacePurchasePlan(db, workspaceId, now) : null
   return {
     rejectedMenus,
     workspaceName: ws?.name ?? 'Tokomu',
@@ -183,6 +195,10 @@ export async function loadChatStoreContext(
     suppliers: supplierRows,
     supplierNames: supplierRows.map((row) => row.name),
     ...moduleSummaries,
+    outlook,
+    upcomingEvents: (outlook?.busyDays ?? [])
+      .slice(0, 5)
+      .map((day) => ({ eventDate: day.date, title: day.titles.join(', ') })),
     activePromos: promoRows,
     ...sales,
     hasOpenShift: canShift ? shiftRows.length > 0 : null

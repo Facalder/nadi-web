@@ -67,45 +67,51 @@ export function MemberOverrideMatrix(props: {
         </span>
       </div>
       {PERMISSION_GROUPS.map((group) => (
-        <FieldSet
-          key={group.id}
-          className="gap-0 rounded-xl border border-border bg-card p-3 inset-shadow-ui-surface"
-        >
-          <FieldLegend variant="label" className="mb-2 text-xs font-semibold text-muted-foreground">
-            {group.label}
-          </FieldLegend>
-          <div className="grid grid-cols-1 gap-1">
-            {group.permissions.map((perm) => {
-              const allowed = actorIsOwner || hasPermission(actorPermissions, perm)
-              return (
-                <Label
-                  key={perm}
-                  className="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-sm hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 font-normal leading-snug"
-                >
-                  <span className="flex items-center gap-2">
-                    <Checkbox
-                      disabled={!allowed}
-                      checked={effective.has(perm)}
-                      onCheckedChange={(next) =>
-                        onChange(
-                          toggleOverridePermission(
-                            perm,
-                            baseSet.has(perm),
-                            overrides,
-                            Boolean(next)
+        <Card key={group.id} className="block gap-0 p-3">
+          <FieldSet className="gap-0">
+            <FieldLegend
+              variant="label"
+              className="mb-2 text-xs font-semibold text-muted-foreground"
+            >
+              {group.label}
+            </FieldLegend>
+            <div className="grid grid-cols-1 gap-1">
+              {group.permissions.map((perm) => {
+                const allowed = actorIsOwner || hasPermission(actorPermissions, perm)
+                return (
+                  <Label
+                    key={perm}
+                    className="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-sm leading-snug font-normal hover:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Checkbox
+                        disabled={!allowed}
+                        checked={effective.has(perm)}
+                        onCheckedChange={(next) =>
+                          onChange(
+                            toggleOverridePermission(
+                              perm,
+                              baseSet.has(perm),
+                              overrides,
+                              Boolean(next)
+                            )
                           )
-                        )
-                      }
-                    />
-                    <span>{PERMISSION_LABELS[perm]}</span>
-                  </span>
-                  {overrides.grant.includes(perm) && <Badge variant="default">+Khusus</Badge>}
-                  {overrides.revoke.includes(perm) && <Badge variant="destructive">Dicabut</Badge>}
-                </Label>
-              )
-            })}
-          </div>
-        </FieldSet>
+                        }
+                      />
+                      <span>{PERMISSION_LABELS[perm]}</span>
+                    </span>
+                    {overrides.grant.includes(perm) && (
+                      <Badge variant="secondary">Izin tambahan</Badge>
+                    )}
+                    {overrides.revoke.includes(perm) && (
+                      <Badge variant="destructive">Dicabut</Badge>
+                    )}
+                  </Label>
+                )
+              })}
+            </div>
+          </FieldSet>
+        </Card>
       ))}
     </div>
   )

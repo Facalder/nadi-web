@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { cn } from 'cn'
-import { CaretDownIcon, CheckIcon, CaretUpIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon, CheckCircleIcon } from '@phosphor-icons/react'
 
 const SELECT_ITEM_TAG = 'SelectItem'
 
@@ -110,15 +110,13 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-[var(--control-bg)] bg-clip-padding px-3 py-2 text-sm whitespace-nowrap inset-shadow-btn-surface transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=lg]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:hover:border-white/25 dark:hover:bg-white/[0.07] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-[var(--control-bg)] bg-clip-padding px-3 py-2 text-sm whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=lg]:h-11 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:hover:border-white/25 dark:hover:bg-white/[0.07] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon
-        render={<CaretDownIcon className="pointer-events-none size-4 text-muted-foreground" />}
-      />
+      <SelectPrimitive.Icon render={<CaretDownIcon className="pointer-events-none size-4" />} />
     </SelectPrimitive.Trigger>
   )
 }
@@ -157,7 +155,7 @@ function SelectContent({
           data-align-trigger={alignWithTrigger}
           {...(isEmpty && { role: 'group', 'aria-labelledby': emptyId })}
           className={cn(
-            'relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover/75 bg-clip-padding text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-float)] ring-1 ring-white/50 ring-inset transition-[opacity,scale,translate] duration-220 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:bg-popover/80 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] dark:ring-white/10 data-[align-trigger=false]:data-[side=bottom]:data-ending-style:-translate-y-1 data-[align-trigger=false]:data-[side=bottom]:data-starting-style:-translate-y-1 data-[align-trigger=false]:data-[side=left]:data-ending-style:translate-x-1 data-[align-trigger=false]:data-[side=left]:data-starting-style:translate-x-1 data-[align-trigger=false]:data-[side=right]:data-ending-style:-translate-x-1 data-[align-trigger=false]:data-[side=right]:data-starting-style:-translate-x-1 data-[align-trigger=false]:data-[side=top]:data-ending-style:translate-y-1 data-[align-trigger=false]:data-[side=top]:data-starting-style:translate-y-1 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-accent **:data-[slot$=-item]:data-highlighted:bg-accent **:data-[slot$=-separator]:bg-border/60 **:data-[slot$=-trigger]:focus:bg-accent **:data-[slot$=-trigger]:aria-expanded:bg-accent! **:data-[variant=destructive]:focus:bg-destructive/15! **:data-[variant=destructive]:text-destructive! **:data-[variant=destructive]:**:text-destructive!',
+            'relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover/85 bg-clip-padding text-popover-foreground shadow-[var(--shadow-float)] transition-[opacity,scale,translate] duration-220 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 dark:bg-popover/85 dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)] data-[align-trigger=false]:data-[side=bottom]:data-ending-style:-translate-y-1 data-[align-trigger=false]:data-[side=bottom]:data-starting-style:-translate-y-1 data-[align-trigger=false]:data-[side=left]:data-ending-style:translate-x-1 data-[align-trigger=false]:data-[side=left]:data-starting-style:translate-x-1 data-[align-trigger=false]:data-[side=right]:data-ending-style:-translate-x-1 data-[align-trigger=false]:data-[side=right]:data-starting-style:-translate-x-1 data-[align-trigger=false]:data-[side=top]:data-ending-style:translate-y-1 data-[align-trigger=false]:data-[side=top]:data-starting-style:translate-y-1 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-accent **:data-[slot$=-item]:data-highlighted:bg-accent **:data-[slot$=-separator]:bg-border/60 **:data-[slot$=-trigger]:focus:bg-accent **:data-[slot$=-trigger]:aria-expanded:bg-accent! **:data-[variant=destructive]:focus:bg-destructive/15! **:data-[variant=destructive]:text-destructive! **:data-[variant=destructive]:**:text-destructive!',
             className
           )}
           {...props}
@@ -195,7 +193,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:inset-shadow-btn-surface not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:inset-shadow-btn-surface [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex w-full cursor-pointer items-center gap-2 rounded-[calc(var(--radius-xl)-0.375rem)] py-1.5 pr-8 pl-2.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
@@ -208,7 +206,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
           <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
         }
       >
-        <CheckIcon className="pointer-events-none" />
+        <CheckCircleIcon weight="duotone" className="pointer-events-none text-icon-primary" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   )
@@ -234,7 +232,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpArrow
       data-slot="select-scroll-up-button"
       className={cn(
-        "top-0 z-10 flex w-full cursor-pointer items-center justify-center bg-popover py-1 inset-shadow-ui-surface [&_svg:not([class*='size-'])]:size-4",
+        "top-0 z-10 flex w-full cursor-pointer items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -252,7 +250,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownArrow
       data-slot="select-scroll-down-button"
       className={cn(
-        "bottom-0 z-10 flex w-full cursor-pointer items-center justify-center bg-popover py-1 inset-shadow-ui-surface [&_svg:not([class*='size-'])]:size-4",
+        "bottom-0 z-10 flex w-full cursor-pointer items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

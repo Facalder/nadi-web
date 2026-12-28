@@ -31,7 +31,7 @@ function describeDataSetup(
   if (draft.dataSetup === 'manual_quick') {
     return draft.quickProducts.length > 0
       ? `${draft.quickProducts.length} menu siap dimasukkan`
-      : 'Belum ada menu (bisa ditambah di dashboard)'
+      : 'Belum ada menu, bisa ditambah nanti'
   }
   if (draft.dataSetup === 'import_csv') {
     if (uploadedImportId) {
@@ -40,7 +40,7 @@ function describeDataSetup(
         : 'Berkas sudah diunggah, siap dimasukkan'
     }
     if (!draft.importPreview) {
-      return 'Perlu pilih ulang berkas (atau ubah pilihan)'
+      return 'Pilih ulang berkas atau ganti cara isi menu'
     }
     const detail =
       draft.importPreview.rowCount !== null
@@ -48,7 +48,7 @@ function describeDataSetup(
         : formatFileSize(draft.importPreview.sizeBytes)
     return `${draft.importPreview.fileName} (${detail})`
   }
-  return 'Kosong dulu, isi nanti di dashboard'
+  return 'Kosong dulu, isi nanti dari Menu & Stok'
 }
 
 function SummaryRow({
@@ -117,7 +117,7 @@ function SummaryIssueAlert({ issue }: { issue: OnboardingSubmitIssue }) {
             href={ROUTES.DASHBOARD}
             className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
           >
-            Lanjut ke dashboard
+            Buka Beranda
           </Link>
         </AlertAction>
       )}
@@ -207,8 +207,7 @@ export function SummaryStep({
       )}
       {issue && <SummaryIssueAlert issue={issue} />}
       <p className="text-center text-[13px] text-muted-foreground">
-        Karyawan kasir atau manajer bisa ditambahkan langsung dari menu Tim di dashboard tanpa
-        undangan email.
+        Kasir atau manajer bisa kamu tambahkan langsung lewat menu Tim, tanpa perlu undangan email.
       </p>
       <div className="flex justify-center">
         <Button

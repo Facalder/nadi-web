@@ -132,7 +132,7 @@ export function RolesView() {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold tracking-tight">Jabatan & Izin</h2>
+          <h2 className="text-base font-semibold">Jabatan & Izin</h2>
           <p className="text-sm text-muted-foreground">
             Atur akses dan batas nominal untuk tiap jabatan di tokomu.
           </p>

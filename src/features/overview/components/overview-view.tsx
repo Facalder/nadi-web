@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { ReceiptIcon, StorefrontIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
 import { useQuickActions } from '@/components/layout/quick-action-context'
@@ -75,21 +76,45 @@ export function OverviewView() {
         }
         actions={
           <>
-            <PageHeaderLink href={routes.POS}>Buka Kasir</PageHeaderLink>
+            <PageHeaderLink href={routes.POS} className="gap-1.5">
+              <StorefrontIcon weight="duotone" aria-hidden="true" />
+              <span>Buka Kasir</span>
+            </PageHeaderLink>
             {canCashflow ? (
               <PageHeaderButton
                 variant="outline"
+                className="gap-1.5"
                 onClick={() => openQuickAction({ kind: 'cashflow', entryType: 'expense' })}
               >
-                Catat Pengeluaran
+                <ReceiptIcon weight="duotone" aria-hidden="true" />
+                <span>Catat Pengeluaran</span>
               </PageHeaderButton>
             ) : (
-              <PageHeaderLink href={routes.FINANCE} variant="outline">
-                Catat Pengeluaran
+              <PageHeaderLink href={routes.FINANCE} variant="outline" className="gap-1.5">
+                <ReceiptIcon weight="duotone" aria-hidden="true" />
+                <span>Catat Pengeluaran</span>
               </PageHeaderLink>
             )}
           </>
         }
+      />
+      <OverviewMetricBand
+        today={data.today}
+        insights={data.insights}
+        lowStockCount={
+          data.today.isError
+            ? lowStockItems.length
+            : (data.today.data?.lowStockCount ?? lowStockItems.length)
+        }
+        canForecast={data.canForecast}
+        canProducts={data.canProducts}
+        canAi={data.canAi}
+        productsLoading={data.products.isPending}
+        productsError={data.products.isError}
+        onRetryProducts={() => {
+          void data.today.refetch()
+          void data.products.refetch()
+        }}
       />
       {!actionLoading && data.canAi && unreadInsights[0] && (
         <LatestInsightAlert
@@ -98,52 +123,35 @@ export function OverviewView() {
           showApprovalsLink={pendingProposals.length > 0}
         />
       )}
-      <section aria-label="Hal yang perlu dicek" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="type-title text-foreground">Perlu dicek hari ini</h3>
-          {data.canAi && (
-            <Link href={routes.APPROVALS} className={cn(buttonVariants({ variant: 'ghost' }))}>
-              Lihat semua keputusan
-            </Link>
-          )}
-        </div>
-        <OverviewActionList
-          proposals={pendingProposals}
-          lowStock={lowStockItems}
-          insights={unreadInsights.slice(1)}
-          isLoading={actionLoading}
-          isError={actionError}
-          onRetry={retryActions}
-          canManageStock={hasPermission(permissions, 'products:manage')}
-          canCreateOrder={hasPermission(permissions, 'suppliers:manage')}
-        />
-      </section>
-      {actionLoading ? null : (
-        <>
-          <OverviewMetricBand
-            today={data.today}
-            insights={data.insights}
-            lowStockCount={
-              data.today.isError
-                ? lowStockItems.length
-                : (data.today.data?.lowStockCount ?? lowStockItems.length)
-            }
-            canForecast={data.canForecast}
-            canProducts={data.canProducts}
-            canAi={data.canAi}
-            productsLoading={data.products.isPending}
-            productsError={data.products.isError}
-            onRetryProducts={() => {
-              void data.today.refetch()
-              void data.products.refetch()
-            }}
+      <div
+        className={cn(
+          'grid grid-cols-1 items-start gap-6',
+          (data.canAi || data.canForecast) && '@4xl/main:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]'
+        )}
+      >
+        <section aria-label="Hal yang perlu dicek" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="type-title text-foreground">Perlu dicek hari ini</h3>
+            {data.canAi && (
+              <Link href={routes.APPROVALS} className={cn(buttonVariants({ variant: 'ghost' }))}>
+                Semua keputusan
+              </Link>
+            )}
+          </div>
+          <OverviewActionList
+            proposals={pendingProposals}
+            lowStock={lowStockItems}
+            insights={unreadInsights.slice(1)}
+            isLoading={actionLoading}
+            isError={actionError}
+            onRetry={retryActions}
+            canManageStock={hasPermission(permissions, 'products:manage')}
+            canCreateOrder={hasPermission(permissions, 'suppliers:manage')}
           />
-          {data.canForecast ? (
-            <OverviewInsights insights={data.insights} filters={filters} />
-          ) : null}
-          <AssistantSummary canAi={data.canAi} canForecast={data.canForecast} />
-        </>
-      )}
+        </section>
+        <AssistantSummary canAi={data.canAi} canForecast={data.canForecast} />
+      </div>
+      {data.canForecast ? <OverviewInsights insights={data.insights} filters={filters} /> : null}
     </div>
   )
 }

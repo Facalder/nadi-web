@@ -21,12 +21,22 @@ export const CHAT_WORKFLOW_ACTION_VALUES = [
   'restock_draft',
   'cashflow_recap',
   'dormant_customer_nudge',
-  'custom_prompt'
+  'custom_prompt',
+  'open_shift',
+  'close_shift'
 ] as const
 export type ChatWorkflowActionValue = (typeof CHAT_WORKFLOW_ACTION_VALUES)[number]
 
 export const WORKFLOW_OUTPUT_CHANNELS = ['notification', 'chat', 'proposal'] as const
 export type WorkflowOutputChannel = (typeof WORKFLOW_OUTPUT_CHANNELS)[number]
+
+export const WORKFLOW_EXECUTION_MODES = ['remind', 'auto'] as const
+export type WorkflowExecutionMode = (typeof WORKFLOW_EXECUTION_MODES)[number]
+
+export const WORKFLOW_EXECUTION_MODE_LABELS: Record<WorkflowExecutionMode, string> = {
+  remind: 'Ingatkan saja',
+  auto: 'Jalankan otomatis'
+}
 
 export const WORKFLOW_SEVERITY_VALUES = ['info', 'warning', 'critical'] as const
 export type WorkflowSeverityValue = (typeof WORKFLOW_SEVERITY_VALUES)[number]
@@ -72,7 +82,9 @@ export const WORKFLOW_ACTION_LABELS: Record<ChatWorkflowActionValue, string> = {
   restock_draft: 'Siapkan draf belanja stok',
   cashflow_recap: 'Ringkas arus kas & pengeluaran',
   dormant_customer_nudge: 'Siapkan sapaan pelanggan lama',
-  custom_prompt: 'Jalankan instruksi kustom AI'
+  custom_prompt: 'Jalankan instruksi kustom AI',
+  open_shift: 'Buka shift kasir',
+  close_shift: 'Tutup shift kasir'
 }
 
 const TIME_HH_MM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -100,7 +112,9 @@ export const workflowActionConfigSchema = z.object({
   secondaryActionType: z.enum(CHAT_WORKFLOW_ACTION_VALUES).optional(),
   customPrompt: z.string().trim().max(300).optional(),
   maxDiscountPercent: z.number().int().min(1).max(50).optional(),
-  promoDurationDays: z.number().int().min(1).max(30).optional()
+  promoDurationDays: z.number().int().min(1).max(30).optional(),
+  openingCashIdr: z.number().int().min(0).max(1_000_000_000).optional(),
+  executionMode: z.enum(WORKFLOW_EXECUTION_MODES).optional()
 })
 
 export type WorkflowActionConfig = z.infer<typeof workflowActionConfigSchema>

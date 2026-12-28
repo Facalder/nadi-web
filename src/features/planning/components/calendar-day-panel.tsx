@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { DataEmptyState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -135,9 +136,11 @@ export function CalendarDayPanel({
             </ul>
           </>
         ) : (
-          <p className="text-muted-foreground">
-            {statusMessage ?? 'Belum ada agenda di tanggal ini.'}
-          </p>
+          <DataEmptyState
+            title="Belum ada agenda"
+            description={statusMessage ?? 'Belum ada agenda di tanggal ini.'}
+            className="p-5"
+          />
         )}
         {canManage && (
           <Button type="button" variant="outline" className="w-full" onClick={onAdd}>

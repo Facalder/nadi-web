@@ -20,7 +20,7 @@ function InputGroup({
       data-size={size}
       role="group"
       className={cn(
-        'group/input-group relative flex h-9 w-full min-w-0 items-center overflow-hidden rounded-lg border border-input bg-[var(--control-bg)] bg-clip-padding inset-shadow-ui-input transition-[color,border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 data-[size=lg]:h-11 data-[size=sm]:h-8 dark:hover:border-white/25 in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:border-ring has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-ring/50 has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:border-destructive has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-[3px] has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-2.5 has-[>[data-align=block-start]]:[&>input]:pb-2.5 has-[>[data-align=inline-end]]:[&>input]:pr-2 has-[>[data-align=inline-start]]:[&>input]:pl-2',
+        'group/input-group relative flex h-9 w-full min-w-0 items-center overflow-hidden rounded-lg border border-input bg-[var(--control-bg)] bg-clip-padding transition-[color,border-color,box-shadow] duration-150 outline-none hover:border-zinc-400 data-[size=lg]:h-11 data-[size=sm]:h-8 dark:hover:border-zinc-600 in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:border-ring has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:border-destructive has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-2 has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:[&:not(:has([popover]_[data-slot][aria-invalid=true]))]:ring-destructive/35 has-[>[data-align=block-end]]:[&>input]:pt-2.5 has-[>[data-align=block-start]]:[&>input]:pb-2.5 has-[>[data-align=inline-end]]:[&>input]:pr-2 has-[>[data-align=inline-start]]:[&>input]:pl-2',
         className
       )}
       {...props}
@@ -72,14 +72,15 @@ function InputGroupAddon({
 }
 
 const inputGroupButtonVariants = cva(
-  'flex items-center gap-1.5 rounded-md text-sm shadow-none focus-visible:ring-inset',
+  'flex items-center gap-1.5 rounded-[calc(var(--radius-lg)-0.1875rem)] text-sm shadow-none focus-visible:ring-inset',
   {
     variants: {
       size: {
         xs: "h-6 gap-1 px-2 text-xs [&>svg:not([class*='size-'])]:size-3.5",
         sm: "h-8 gap-1.5 px-3 group-data-[size=sm]/input-group:h-7 [&>svg:not([class*='size-'])]:size-4",
         'icon-xs': 'size-6 p-0 has-[>svg]:p-0',
-        'icon-sm': 'size-8 p-0 group-data-[size=sm]/input-group:size-7 has-[>svg]:p-0'
+        'icon-sm':
+          'relative size-8 p-0 group-data-[size=sm]/input-group:size-7 has-[>svg]:p-0 after:absolute after:-inset-0.5'
       }
     },
     defaultVariants: {

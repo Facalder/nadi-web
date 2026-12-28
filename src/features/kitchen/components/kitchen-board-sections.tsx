@@ -1,7 +1,7 @@
 'use client'
 
+import { DataEmptyState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Item } from '@/components/ui/item'
 import { Panel } from '@/components/ui/panel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -132,19 +132,24 @@ function KitchenStageColumn(props: {
   onChangeStage: (txId: string, nextStatus: KitchenStageStatus) => void
 }) {
   return (
-    <Panel variant="muted" className="flex min-h-72 flex-col gap-3 p-3.5">
-      <div className="sr-only lg:not-sr-only lg:flex lg:items-center lg:justify-between lg:gap-2 lg:px-0.5">
+    <Panel
+      variant="muted"
+      className="flex min-h-72 flex-col gap-2.5 p-3 lg:h-full lg:min-h-0 lg:overflow-hidden"
+    >
+      <div className="sr-only shrink-0 lg:not-sr-only lg:flex lg:items-center lg:justify-between lg:gap-2 lg:px-0.5">
         <h2 className="text-sm font-semibold text-foreground">{props.title}</h2>
         <Badge variant="secondary" className="type-numeric">
           {props.orders.length}
         </Badge>
       </div>
       {props.orders.length === 0 ? (
-        <Empty className="p-6">
-          <EmptyDescription className="max-w-52 text-xs">{props.emptyText}</EmptyDescription>
-        </Empty>
+        <DataEmptyState
+          title={`Belum ada di ${props.title}`}
+          description={props.emptyText}
+          className="py-8"
+        />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 scroll-contain">
           {props.orders.map((order) => (
             <KitchenTicketCard
               key={order.id}
@@ -182,7 +187,7 @@ export function KitchenKanbanBoard(props: {
 
   return (
     <>
-      <div className="hidden grid-cols-3 items-start gap-4 lg:grid">
+      <div className="hidden min-h-0 grid-cols-3 gap-3 lg:grid lg:h-full">
         {STAGE_META.map((stage) => (
           <KitchenStageColumn
             key={stage.key}

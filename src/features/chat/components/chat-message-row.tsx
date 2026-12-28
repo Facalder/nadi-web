@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
-import { ArrowBendDownRightIcon, CheckCircleIcon, CheckIcon, CopyIcon } from '@phosphor-icons/react'
+import { memo, useState } from 'react'
+import { ArrowBendDownRightIcon, CheckCircleIcon, CopyIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   Message,
   MessageAvatar,
@@ -23,8 +24,13 @@ import {
   TraceLine,
   TraceTitle
 } from '@/components/ui/trace'
+import { decodeChatQuestions } from '@/shared/chat-question'
 import { formatDateTimeId } from '@/shared/format'
+import { hasPermission, type Permission } from '@/shared/permissions'
+import { ChatQuestionCard } from './chat-question-card'
+import { detectChatChart } from '../lib/chat-chart-intent'
 import type { ChatMessage, CreateWorkflowPayload } from '../types'
+import { ChatChartCard } from './chat-chart-card'
 import { ChatProposalAlert, ChatWorkflowSuggestionAlert } from './chat-proposal-alert'
 import { FluidMessageText } from './fluid-message-text'
 
@@ -49,7 +55,11 @@ function CopyReplyButton({ text }: { text: string }) {
       aria-label={copied ? 'Jawaban disalin' : 'Salin jawaban asisten'}
       onClick={() => void handleCopy()}
     >
-      {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+      {copied ? (
+        <CheckCircleIcon weight="duotone" aria-hidden="true" />
+      ) : (
+        <CopyIcon weight="duotone" aria-hidden="true" />
+      )}
     </Button>
   )
 }
@@ -64,6 +74,14 @@ function FollowupSuggestions({
   onPick: (prompt: string) => void
 }) {
   if (items.length === 0) return null
+  const questions = decodeChatQuestions(items)
+  if (questions.length > 0) {
+    return (
+      <div className="chat-surface-enter min-w-0 pt-1 @[28rem]/panel:pl-10">
+        <ChatQuestionCard questions={questions} onAnswer={onPick} />
+      </div>
+    )
+  }
   return (
     <div className="chat-surface-enter flex flex-col gap-2 pl-10 pt-1">
       <span className="text-xs font-medium text-muted-foreground">Lanjutkan dengan:</span>
@@ -90,12 +108,14 @@ function ChatMessageBody({
   msg,
   isUser,
   sending,
+  animateReply,
   retryPrompt,
   onPickPrompt
 }: {
   msg: ChatMessage
   isUser: boolean
   sending: boolean
+  animateReply: boolean
   retryPrompt?: string
   onPickPrompt: (prompt: string) => void
 }) {
@@ -103,6 +123,7 @@ function ChatMessageBody({
     return (
       <Trace>
         <TraceLine status="running">
+          <Spinner aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
           <TraceTitle>Asisten sedang menyiapkan jawaban…</TraceTitle>
         </TraceLine>
       </Trace>
@@ -136,7 +157,7 @@ function ChatMessageBody({
           {isUser ? (
             <span className="whitespace-pre-wrap">{msg.content}</span>
           ) : (
-            <FluidMessageText text={msg.content} />
+            <FluidMessageText text={msg.content} animate={animateReply} />
           )}
         </BubbleContent>
       </Bubble>
@@ -148,14 +169,16 @@ function ChatMessageBody({
   )
 }
 
-export function ChatMessageRow({
+export const ChatMessageRow = memo(function ChatMessageRow({
   msg,
   canApprove,
   canManageWorkflows,
   sending,
   isLatestAssistant,
+  animateReply = false,
   suggestedWorkflow,
-  retryPrompt,
+  prompt,
+  permissions,
   onPickPrompt,
   onWorkflowConfirmed,
   onWorkflowDismiss
@@ -165,20 +188,24 @@ export function ChatMessageRow({
   canManageWorkflows: boolean
   sending: boolean
   isLatestAssistant: boolean
+  animateReply?: boolean
   suggestedWorkflow: CreateWorkflowPayload | null
-  retryPrompt?: string
+  prompt?: string
+  permissions: readonly Permission[]
   onPickPrompt: (prompt: string) => void
   onWorkflowConfirmed: () => void
   onWorkflowDismiss: () => void
 }) {
   const isUser = msg.role === 'user'
+  const answered = !isUser && msg.status !== 'processing' && msg.status !== 'failed'
+  const chartKind = answered && !msg.proposal && prompt ? detectChatChart(prompt) : null
 
   return (
     <MessageScrollerItem messageId={msg.id} scrollAnchor={isUser}>
       <div className="flex flex-col gap-2">
         <Message
           align={isUser ? 'end' : 'start'}
-          className={isUser ? undefined : 'chat-surface-enter'}
+          className={!isUser && animateReply ? 'chat-surface-enter' : undefined}
         >
           {!isUser && (
             <MessageAvatar>
@@ -219,18 +246,29 @@ export function ChatMessageRow({
               msg={msg}
               isUser={isUser}
               sending={sending}
-              retryPrompt={retryPrompt}
+              animateReply={animateReply}
+              retryPrompt={prompt}
               onPickPrompt={onPickPrompt}
             />
           </MessageContent>
         </Message>
+        {chartKind && prompt && (
+          <div className="min-w-0 pl-0 @[28rem]/panel:pl-10">
+            <ChatChartCard
+              kind={chartKind}
+              prompt={prompt}
+              canSales={hasPermission(permissions, 'forecast:read')}
+              canCashflow={hasPermission(permissions, 'cashflow:read')}
+            />
+          </div>
+        )}
         {!isUser && msg.proposal && (
-          <div className="pl-10">
+          <div className="min-w-0 pl-0 @[28rem]/panel:pl-10">
             <ChatProposalAlert proposal={msg.proposal} canApprove={canApprove} />
           </div>
         )}
         {!isUser && suggestedWorkflow && canManageWorkflows && (
-          <div className="pl-10">
+          <div className="min-w-0 pl-0 @[28rem]/panel:pl-10">
             <ChatWorkflowSuggestionAlert
               suggestion={suggestedWorkflow}
               onConfirmed={onWorkflowConfirmed}
@@ -244,4 +282,4 @@ export function ChatMessageRow({
       </div>
     </MessageScrollerItem>
   )
-}
+})

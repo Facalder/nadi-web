@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -171,9 +172,9 @@ function PosLineForm({
         event.preventDefault()
         void form.handleSubmit()
       }}
-      className="flex min-h-0 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
+      <DialogBody className="gap-5">
         {groups.map((group) => (
           <form.Field key={group.id} name={`selected.${group.id}`}>
             {(field) => (
@@ -202,7 +203,7 @@ function PosLineForm({
             </Field>
           )}
         </form.Field>
-      </div>
+      </DialogBody>
       <DialogFooter>
         <form.Subscribe selector={(state) => state.values.selected}>
           {(selected) => (
@@ -242,7 +243,7 @@ export function PosLineDialog({
   )
   return (
     <Dialog open={Boolean(target)} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="overflow-hidden">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{target?.product.name}</DialogTitle>
           <DialogDescription>

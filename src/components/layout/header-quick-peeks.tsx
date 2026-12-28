@@ -2,16 +2,17 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { CheckCircleIcon, ClockIcon, SignOutIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, ClockIcon, SignOutIcon, WalletIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { useQuickActions } from '@/components/layout/quick-action-context'
+import { DataEmptyState } from '@/components/layout/state-views'
 import type { HeaderStatus } from '@/components/layout/use-header-status'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDecideProposalMutation, useProposalsQuery } from '@/features/approvals'
-import { useShiftsQuery, useTransactionsQuery } from '@/features/finance'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useShiftsQuery } from '@/features/finance'
 import { formatBadgeCount, formatDateTimeId, formatIdr, formatIdrCompact } from '@/shared/format'
 import { cn } from 'cn'
 
@@ -32,34 +33,50 @@ export function HeaderShiftPeek({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(
-              'gap-2 px-3 font-medium',
-              hideOnSmall && 'hidden @4xl/header:inline-flex'
-            )}
-          />
-        }
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'size-2 shrink-0 rounded-full',
-            hasOpenShift ? 'bg-emerald-600' : 'bg-muted-foreground/50'
-          )}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={`Shift kasir ${label}`}
+                  className={cn(
+                    'relative size-9 gap-1.5 p-0 font-medium @4xl/header:w-auto @4xl/header:px-2.5',
+                    hideOnSmall ? 'hidden @xl/header:inline-flex' : 'hidden @md/header:inline-flex'
+                  )}
+                />
+              }
+            >
+              <ClockIcon weight="duotone" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute top-1.5 right-1.5 size-2 shrink-0 rounded-full ring-2 ring-background @4xl/header:static @4xl/header:ring-0',
+                  hasOpenShift ? 'bg-success' : 'bg-muted-foreground/50'
+                )}
+              />
+              <span className="hidden whitespace-nowrap @4xl/header:inline">{label}</span>
+            </PopoverTrigger>
+          }
         />
-        <span className="whitespace-nowrap">{label}</span>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-4">
-        <div className="flex flex-col gap-3">
+        <TooltipContent>Shift kasir: {label.toLowerCase()}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="w-80 gap-0 overflow-hidden p-0">
+        <div className="flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="font-heading text-sm font-semibold text-foreground">Status Shift Kasir</p>
-            <Badge variant={hasOpenShift ? 'default' : 'secondary'}>
-              {hasOpenShift ? 'Sedang buka' : 'Belum buka'}
-            </Badge>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  hasOpenShift ? 'bg-success' : 'bg-muted-foreground/50'
+                )}
+              />
+              <span>{hasOpenShift ? 'Sedang buka' : 'Belum buka'}</span>
+            </span>
           </div>
           {shiftQuery.isPending ? (
             <Skeleton className="h-12 w-full rounded-lg" />
@@ -74,183 +91,114 @@ export function HeaderShiftPeek({
               </span>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Belum ada shift kasir terbuka hari ini.</p>
+            <DataEmptyState
+              title="Shift belum dibuka"
+              description="Belum ada shift kasir terbuka hari ini."
+              className="p-5"
+            />
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-            <Link
-              href={routes.SHIFTS}
-              onClick={() => setOpen(false)}
-              className={cn(buttonVariants({ variant: 'outline' }))}
-            >
-              Riwayat Shift
-            </Link>
-            <Button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                openQuickAction({ kind: hasOpenShift ? 'shift-close' : 'shift-open' })
-              }}
-            >
-              {hasOpenShift ? (
-                <SignOutIcon weight="duotone" aria-hidden="true" />
-              ) : (
-                <ClockIcon weight="duotone" aria-hidden="true" />
-              )}
-              <span>{hasOpenShift ? 'Tutup Shift' : 'Buka Shift'}</span>
-            </Button>
-          </div>
         </div>
+        <PopoverFooter className="flex-wrap justify-between gap-2">
+          <Link
+            href={routes.SHIFTS}
+            onClick={() => setOpen(false)}
+            className={cn(buttonVariants({ variant: 'outline' }))}
+          >
+            Riwayat Shift
+          </Link>
+          <Button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              openQuickAction({ kind: hasOpenShift ? 'shift-close' : 'shift-open' })
+            }}
+          >
+            {hasOpenShift ? (
+              <SignOutIcon weight="duotone" aria-hidden="true" />
+            ) : (
+              <ClockIcon weight="duotone" aria-hidden="true" />
+            )}
+            <span>{hasOpenShift ? 'Tutup Shift' : 'Buka Shift'}</span>
+          </Button>
+        </PopoverFooter>
       </PopoverContent>
     </Popover>
   )
 }
 
-export function HeaderRevenuePeek({ status }: { status: HeaderStatus }) {
-  const routes = useDashboardRoutes()
-  const [open, setOpen] = useState(false)
-  const txQuery = useTransactionsQuery({ limit: 3 }, open && status.canReadRevenue)
+export function HeaderRevenuePeek({
+  status,
+  open = false,
+  onToggle
+}: {
+  status: HeaderStatus
+  open?: boolean
+  onToggle?: () => void
+}) {
   const revenueText = status.revenueIdr === null ? '…' : formatIdr(status.revenueIdr)
-  const recentTx = txQuery.data?.items ?? []
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <Tooltip>
+      <TooltipTrigger
         render={
           <Button
             type="button"
-            variant="outline"
+            variant={open ? 'secondary' : 'outline'}
             aria-label={`Omzet hari ini ${revenueText}`}
-            className="hidden gap-1.5 px-3 font-medium @md/header:inline-flex"
+            onClick={onToggle}
+            className="hidden gap-1.5 px-2.5 font-medium @2xl/header:inline-flex"
           />
         }
       >
-        <span className="text-muted-foreground">
-          Omzet<span className="hidden @7xl/header:inline"> hari ini</span>
-        </span>
-        <span className="type-numeric whitespace-nowrap @2xl/header:hidden">
+        <WalletIcon weight="duotone" aria-hidden="true" />
+        <span className="type-numeric whitespace-nowrap @4xl/header:hidden">
           {status.revenueIdr === null ? '…' : formatIdrCompact(status.revenueIdr)}
         </span>
-        <span className="type-numeric hidden whitespace-nowrap @2xl/header:inline">
+        <span className="type-numeric hidden whitespace-nowrap @4xl/header:inline">
           {revenueText}
         </span>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-4">
-        <div className="flex flex-col gap-3">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">Omzet bersih hari ini</p>
-            <p className="type-heading type-numeric text-foreground">{revenueText}</p>
-          </div>
-          <div className="flex flex-col gap-2 border-t border-border pt-2.5">
-            <p className="text-xs font-medium text-muted-foreground">Transaksi terakhir</p>
-            {txQuery.isPending ? (
-              <Skeleton className="h-14 w-full rounded-lg" />
-            ) : recentTx.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Belum ada transaksi tercatat.</p>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {recentTx.map((tx) => (
-                  <li key={tx.id} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate text-foreground">
-                      {tx.receiptNo}
-                      {tx.customerName ? ` · ${tx.customerName}` : ''}
-                    </span>
-                    <span className="type-numeric shrink-0 font-medium text-foreground">
-                      {formatIdr(tx.totalIdr)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="flex justify-end border-t border-border pt-3">
-            <Link
-              href={status.revenueHref || routes.TRANSACTIONS}
-              onClick={() => setOpen(false)}
-              className={cn(buttonVariants({ variant: 'outline' }))}
-            >
-              Lihat semua Transaksi
-            </Link>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+      </TooltipTrigger>
+      <TooltipContent>Omzet hari ini</TooltipContent>
+    </Tooltip>
   )
 }
 
-export function HeaderApprovalsPeek({ count }: { count: number }) {
-  const routes = useDashboardRoutes()
-  const { openQuickAction } = useQuickActions()
-  const [open, setOpen] = useState(false)
-  const proposalsQuery = useProposalsQuery({ status: 'pending_approval', limit: 3 }, open)
-  const decideMutation = useDecideProposalMutation()
-  const items = proposalsQuery.data?.items ?? []
-
+export function HeaderApprovalsPeek({
+  count,
+  open = false,
+  onToggle
+}: {
+  count: number
+  open?: boolean
+  onToggle?: () => void
+}) {
+  const label = count > 0 ? `Perlu Keputusan (${formatBadgeCount(count)})` : 'Perlu Keputusan'
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <Tooltip>
+      <TooltipTrigger
         render={
           <Button
             type="button"
-            variant="outline"
-            aria-label={`Perlu Keputusan (${formatBadgeCount(count)})`}
-            className="hidden gap-1.5 px-2.5 @4xl/header:inline-flex @6xl/header:px-3"
+            variant={open ? 'secondary' : 'outline'}
+            size="icon"
+            aria-label={label}
+            onClick={onToggle}
+            className="relative hidden @lg/header:inline-flex"
           />
         }
       >
         <CheckCircleIcon weight="duotone" aria-hidden="true" />
-        <span className="hidden @6xl/header:inline">Perlu Keputusan</span>
-        <Badge variant="default" className="type-numeric h-5 min-w-5 px-1.5">
-          {formatBadgeCount(count)}
-        </Badge>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-88 p-4">
-        <div className="flex flex-col gap-3">
-          <p className="font-heading text-sm font-semibold text-foreground">
-            Saran menunggu keputusanmu
-          </p>
-          {proposalsQuery.isPending ? (
-            <Skeleton className="h-20 w-full rounded-lg" />
-          ) : items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Semua saran sudah ditangani.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {item.rationaleSummary}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={decideMutation.isPending}
-                    onClick={() => {
-                      setOpen(false)
-                      openQuickAction({ kind: 'approval-review', proposalId: item.id })
-                    }}
-                  >
-                    Tinjau
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex justify-end border-t border-border pt-3">
-            <Link
-              href={routes.APPROVALS}
-              onClick={() => setOpen(false)}
-              className={cn(buttonVariants({ variant: 'outline' }))}
-            >
-              Lihat semua keputusan
-            </Link>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        {count > 0 && (
+          <Badge
+            variant="accent"
+            aria-hidden="true"
+            className="type-numeric absolute -top-1 -right-1 h-4.5 min-w-4.5 px-1 text-xs leading-none font-semibold ring-2 ring-background"
+          >
+            {formatBadgeCount(count)}
+          </Badge>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }

@@ -151,7 +151,7 @@ describe('Email templates dan provider Resend', () => {
       url: 'https://nadi.app/verify?t=1&a=2'
     })
     expect(verify.html).toContain('&lt;Bu Sari&gt;')
-    expect(verify.html).toContain('#0055ff')
+    expect(verify.html).toContain('#0043fe')
     expect(verify.html).not.toContain('#2563eb')
     expect(verify.html).not.toContain('—')
 

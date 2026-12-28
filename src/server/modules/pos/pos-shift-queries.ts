@@ -133,7 +133,7 @@ export async function closeShiftBatch(
     workspaceId: string
     actorId: string
     actorRole: string
-    actualCashIdr: number
+    actualCashIdr: number | null
     notes: string | null
     requestId?: string
     now: Date

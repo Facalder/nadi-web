@@ -2,7 +2,7 @@
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
-import { DataErrorState, DataLoadingState } from '@/components/layout/state-views'
+import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -97,9 +97,11 @@ export function ImportDetailSheet({
               </div>
 
               {item.errors.length === 0 ? (
-                <Card className="px-4 py-3 text-sm text-muted-foreground block gap-0">
-                  Tidak ada catatan kesalahan baris pada berkas ini.
-                </Card>
+                <DataEmptyState
+                  title="Tidak ada kesalahan baris"
+                  description="Semua baris pada berkas impor ini berhasil dibaca tanpa catatan error."
+                  className="py-8"
+                />
               ) : (
                 <div className="flex flex-col gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
@@ -109,7 +111,7 @@ export function ImportDetailSheet({
                     {item.errors.map((err, idx) => (
                       <li key={`${err.row}-${idx}`}>
                         <Alert variant="destructive">
-                          <AlertDescription className="py-2 text-xs text-foreground">
+                          <AlertDescription className="py-2 text-xs">
                             <span className="type-mono font-semibold text-destructive">
                               Baris {err.row}:
                             </span>{' '}

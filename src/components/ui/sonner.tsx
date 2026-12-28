@@ -19,19 +19,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CheckCircleIcon
-            weight="duotone"
-            className="size-4 text-emerald-600 dark:text-emerald-400"
-            aria-hidden="true"
-          />
+          <CheckCircleIcon weight="duotone" className="size-4 text-success" aria-hidden="true" />
         ),
-        info: (
-          <InfoIcon
-            weight="duotone"
-            className="size-4 text-primary dark:text-[#7daeff]"
-            aria-hidden="true"
-          />
-        ),
+        info: <InfoIcon weight="duotone" className="size-4 text-icon-primary" aria-hidden="true" />,
         warning: (
           <WarningIcon
             weight="duotone"
@@ -54,7 +44,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: 'cn-toast inset-shadow-ui-overlay'
+          toast: 'cn-toast'
         }
       }}
       {...props}

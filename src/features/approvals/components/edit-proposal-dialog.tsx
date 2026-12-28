@@ -43,9 +43,7 @@ export function EditProposalDialog({
     >
       <DialogContent
         className={
-          kind === 'starter_seed'
-            ? 'max-h-[85dvh] overflow-y-auto sm:max-w-xl'
-            : 'max-h-[85dvh] overflow-y-auto sm:max-w-md'
+          kind === 'starter_seed' ? 'max-h-[85dvh] sm:max-w-xl' : 'max-h-[85dvh] sm:max-w-md'
         }
       >
         <DialogHeader>

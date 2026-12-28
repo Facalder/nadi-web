@@ -51,6 +51,13 @@
 
 [data-slot='table-cell']:last-child:has([data-slot='table-row-actions']),
 [data-slot='table-container']:has([data-slot='table-row-actions'])
+  [data-slot='table-head']:last-child {
+  width: 1%;
+  padding-inline: 0.5rem;
+}
+
+[data-slot='table-cell']:last-child:has([data-slot='table-row-actions']),
+[data-slot='table-container']:has([data-slot='table-row-actions'])
   [data-slot='table-head']:last-child,
 [data-slot='table-head'][data-sticky='right'],
 [data-slot='table-cell'][data-sticky='right'] {

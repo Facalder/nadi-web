@@ -41,6 +41,9 @@ export function makeQueryClient(): QueryClient {
       }
     }),
     mutationCache: new MutationCache({
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ refetchType: 'none' })
+      },
       onError: (error, _variables, _context, mutation) => {
         const normalized = normalizeApiError(error)
         if (isAuthStateInvalidationError(normalized)) {
@@ -59,7 +62,7 @@ export function makeQueryClient(): QueryClient {
         gcTime: 30 * 60 * 1000,
         retry: (failureCount, error) =>
           shouldRetryQuery(failureCount, error, publicEnv.NEXT_PUBLIC_QUERY_RETRY_COUNT),
-        refetchOnWindowFocus: false
+        refetchOnWindowFocus: true
       }
     }
   })

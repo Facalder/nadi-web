@@ -8,8 +8,8 @@ import {
   type OwnerTableSortDef
 } from '@/components/layout/owner-data-table'
 import { TableStatusBadge, type TableStatusTone } from '@/components/layout/owner-table-cells'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Panel } from '@/components/ui/panel'
 import {
   Sheet,
   SheetContent,
@@ -121,19 +121,31 @@ function DecidedDetailSheet({
         </SheetHeader>
         {item && (
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              {outcome && <TableStatusBadge tone={outcome.tone} label={outcome.label} />}
-              {item.decisionReason && (
-                <Badge variant="outline">
-                  Alasan: {PROPOSAL_DECISION_REASON_LABELS[item.decisionReason]}
-                </Badge>
-              )}
-              {item.estimatedImpactIdr > 0 && (
-                <Badge variant="secondary" className="type-numeric">
-                  Perkiraan nilai: {formatIdr(item.estimatedImpactIdr)}
-                </Badge>
-              )}
-            </div>
+            {outcome && (
+              <div>
+                <TableStatusBadge tone={outcome.tone} label={outcome.label} />
+              </div>
+            )}
+            {(item.decisionReason || item.estimatedImpactIdr > 0) && (
+              <Panel variant="muted" className="grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-2">
+                {item.decisionReason && (
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">Alasan</span>
+                    <span className="text-sm font-medium text-foreground">
+                      {PROPOSAL_DECISION_REASON_LABELS[item.decisionReason]}
+                    </span>
+                  </div>
+                )}
+                {item.estimatedImpactIdr > 0 && (
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs text-muted-foreground">Perkiraan nilai</span>
+                    <span className="type-numeric text-sm font-semibold text-foreground">
+                      {formatIdr(item.estimatedImpactIdr)}
+                    </span>
+                  </div>
+                )}
+              </Panel>
+            )}
             <div className="flex flex-col gap-1">
               <p className="text-xs font-medium text-muted-foreground">Alasan asisten</p>
               <p className="text-sm leading-relaxed text-foreground">{item.rationaleSummary}</p>

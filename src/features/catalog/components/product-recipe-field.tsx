@@ -4,6 +4,7 @@ import { NumberStepperInput } from '@/components/layout/number-stepper-field'
 import { Label } from '@/components/ui/label'
 import { TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import {
   Select,
@@ -101,25 +102,27 @@ export function ProductRecipeField({
         menu.
       </FieldDescription>
       {value.length > 0 && (
-        <ul className="rounded-lg border border-border">
-          {value.map((row) => (
-            <RecipeRow
-              key={row.ingredientId}
-              item={row}
-              material={materials.get(row.ingredientId)}
-              onQtyChange={(qtyRequired) =>
-                onChange(
-                  value.map((item) =>
-                    item.ingredientId === row.ingredientId ? { ...item, qtyRequired } : item
+        <Card className="block gap-0 overflow-hidden rounded-lg p-0">
+          <ul className="divide-y divide-border">
+            {value.map((row) => (
+              <RecipeRow
+                key={row.ingredientId}
+                item={row}
+                material={materials.get(row.ingredientId)}
+                onQtyChange={(qtyRequired) =>
+                  onChange(
+                    value.map((item) =>
+                      item.ingredientId === row.ingredientId ? { ...item, qtyRequired } : item
+                    )
                   )
-                )
-              }
-              onRemove={() =>
-                onChange(value.filter((item) => item.ingredientId !== row.ingredientId))
-              }
-            />
-          ))}
-        </ul>
+                }
+                onRemove={() =>
+                  onChange(value.filter((item) => item.ingredientId !== row.ingredientId))
+                }
+              />
+            ))}
+          </ul>
+        </Card>
       )}
       <Select
         value=""

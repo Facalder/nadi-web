@@ -1,23 +1,40 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
+import { ChartLineUpIcon, ListChecksIcon, ShoppingCartIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
-import { Panel } from '@/components/ui/panel'
+import { Card } from '@/components/ui/card'
 import { formatDateId, formatNumberId } from '@/shared/format'
 import { useAssistantWork } from '../hooks/use-overview'
 
-type Cell = { label: string; value: string; detail: string; href: string }
+type SummaryIcon = ComponentType<{
+  weight?: 'duotone'
+  className?: string
+  'aria-hidden'?: boolean
+}>
+type Cell = { label: string; value: string; detail: string; href: string; icon: SummaryIcon }
 
-function SummaryCell({ cell }: { cell: Cell }) {
+function SummaryRow({ cell }: { cell: Cell }) {
+  const Icon = cell.icon
   return (
     <Link
       href={cell.href}
-      className="flex min-w-0 flex-col gap-1 bg-card p-5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex items-start justify-between gap-3 p-4 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <span className="text-sm font-medium text-muted-foreground">{cell.label}</span>
-      <span className="type-heading type-numeric text-foreground">{cell.value}</span>
-      <span className="text-sm break-words text-muted-foreground">{cell.detail}</span>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary"
+        >
+          <Icon weight="duotone" aria-hidden={true} className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-foreground">{cell.label}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{cell.detail}</p>
+        </div>
+      </div>
+      <span className="type-title type-numeric shrink-0 text-foreground">{cell.value}</span>
     </Link>
   )
 }
@@ -28,9 +45,11 @@ export function AssistantSummary({ canAi, canForecast }: { canAi: boolean; canFo
   const [today] = useState(() => formatDateId(new Date()))
   if (!canAi && !canForecast) return null
 
-  const automatic = (executed.data?.items ?? []).filter(
-    (item) => item.decidedBy === null && formatDateId(item.executedAt) === today
+  const executedToday = (executed.data?.items ?? []).filter(
+    (item) => formatDateId(item.executedAt) === today
   )
+  const automatic = executedToday.filter((item) => item.decidedBy === null)
+  const manualTodayCount = executedToday.length - automatic.length
   const toBuy = plan.data?.items ?? []
   const menus = plan.data?.menus ?? []
   const portions = menus.reduce((sum, menu) => sum + menu.tomorrowUnits, 0)
@@ -40,10 +59,15 @@ export function AssistantSummary({ canAi, canForecast }: { canAi: boolean; canFo
   const cells: Cell[] = []
   if (canAi) {
     cells.push({
-      label: 'Dikerjakan otomatis hari ini',
+      label: 'Otomatis hari ini',
       value: executed.data ? formatNumberId(automatic.length) : '…',
-      detail: automatic[0]?.title ?? 'Belum ada yang dibuat sendiri',
-      href: routes.APPROVAL_HISTORY
+      detail:
+        automatic[0]?.title ??
+        (manualTodayCount > 0
+          ? `${formatNumberId(manualTodayCount)} disetujui manual hari ini`
+          : 'Belum ada tugas otomatis'),
+      href: routes.APPROVAL_HISTORY,
+      icon: ListChecksIcon
     })
   }
   if (canForecast) {
@@ -52,36 +76,35 @@ export function AssistantSummary({ canAi, canForecast }: { canAi: boolean; canFo
         label: 'Perlu dibeli',
         value: plan.data ? formatNumberId(toBuy.length) : '…',
         detail: toBuy[0]
-          ? `${toBuy[0].name}, paling lambat ${formatDateId(toBuy[0].orderByDate)}`
+          ? `${toBuy[0].name} · maks ${formatDateId(toBuy[0].orderByDate)}`
           : noSales
             ? 'Belum ada data penjualan'
             : 'Stok masih cukup',
-        href: routes.PLANNING
+        href: routes.PLANNING,
+        icon: ShoppingCartIcon
       },
       {
-        label: 'Perkiraan porsi besok',
-        value: !plan.data ? '…' : noSales ? 'Belum ada' : formatNumberId(portions),
+        label: 'Perkiraan besok',
+        value: !plan.data ? '…' : noSales ? '–' : `${formatNumberId(portions)} porsi`,
         detail: busiest ? `Terbanyak: ${busiest.name}` : 'Muncul setelah ada penjualan',
-        href: routes.PLANNING
+        href: routes.PLANNING,
+        icon: ChartLineUpIcon
       }
     )
   }
 
-  const gridCols =
-    cells.length === 1
-      ? 'grid-cols-1'
-      : cells.length === 2
-        ? 'grid-cols-1 sm:grid-cols-2'
-        : 'grid-cols-1 sm:grid-cols-3'
-
   return (
-    <section aria-label="Kerja asisten" className="flex flex-col gap-3">
-      <h3 className="type-title text-foreground">Kerja asisten</h3>
-      <Panel variant="muted" className={`grid gap-px bg-border ${gridCols}`}>
-        {cells.map((cell) => (
-          <SummaryCell key={cell.label} cell={cell} />
-        ))}
-      </Panel>
+    <section aria-label="Kerja asisten" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-h-9 items-center">
+        <h3 className="type-title text-foreground">Kerja asisten</h3>
+      </div>
+      <Card className="block gap-0 overflow-hidden rounded-2xl p-0">
+        <div className="flex flex-col divide-y divide-border">
+          {cells.map((cell) => (
+            <SummaryRow key={cell.label} cell={cell} />
+          ))}
+        </div>
+      </Card>
     </section>
   )
 }

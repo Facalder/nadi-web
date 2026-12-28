@@ -16,12 +16,11 @@ function Tabs({ className, orientation = 'horizontal', ...props }: TabsPrimitive
 }
 
 const tabsListVariants = cva(
-  'group/tabs-list relative inline-flex min-h-9 w-fit max-w-full items-stretch justify-center rounded-lg p-0.5 text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:min-h-0 data-[variant=line]:rounded-none data-[variant=line]:border-b data-[variant=line]:border-border data-[variant=line]:p-0 group-data-vertical/tabs:data-[variant=line]:border-r group-data-vertical/tabs:data-[variant=line]:border-b-0',
+  'group/tabs-list relative inline-flex min-h-9 w-fit max-w-full items-stretch justify-center rounded-lg p-1 text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:min-h-0 data-[variant=line]:rounded-none data-[variant=line]:border-b data-[variant=line]:border-border data-[variant=line]:p-0 group-data-vertical/tabs:data-[variant=line]:border-r group-data-vertical/tabs:data-[variant=line]:border-b-0',
   {
     variants: {
       variant: {
-        default:
-          'gap-0.5 border border-border/70 bg-black/[0.03] inset-shadow-ui-input dark:bg-white/[0.04]',
+        default: 'gap-0.5 bg-secondary',
         line: 'gap-4 bg-transparent'
       }
     },
@@ -32,7 +31,7 @@ const tabsListVariants = cva(
 )
 
 const tabsTriggerVariants = cva(
-  "relative z-1 inline-flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color,scale,transform] duration-220 ease-[var(--ease-fluid)] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-3 group-data-vertical/tabs:py-1.5 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:duration-75 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:text-foreground group-data-[variant=line]/tabs-list:rounded-none group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:px-0.5 group-data-[variant=line]/tabs-list:pb-2"
+  "relative z-1 inline-flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-[calc(var(--radius-lg)-0.25rem)] border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color,scale,transform] duration-220 ease-[var(--ease-fluid)] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-3 group-data-vertical/tabs:py-1.5 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:duration-75 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:text-foreground group-data-[variant=line]/tabs-list:rounded-none group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:px-0.5 group-data-[variant=line]/tabs-list:pb-2"
 )
 
 function TabsList({
@@ -54,7 +53,7 @@ function TabsList({
           'pointer-events-none absolute top-0 left-0 z-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) transition-[translate,transform,width,height] duration-300 ease-[var(--ease-fluid)]',
           variant === 'line'
             ? 'top-auto bottom-0 h-0.5 translate-y-0 bg-primary'
-            : 'rounded-md border border-border/80 bg-background inset-shadow-btn-surface dark:border-white/[0.08] dark:bg-white/[0.09]'
+            : 'rounded-[calc(var(--radius-lg)-0.25rem)] border border-border/60 bg-background shadow-xs dark:border-white/10 dark:bg-zinc-950'
         )}
       />
       {children}

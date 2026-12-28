@@ -84,7 +84,7 @@ function PosCatalogSearchBar({
         <Tabs value={activeCategory} onValueChange={(next) => onCategoryChange(String(next))}>
           <TabsList
             aria-label="Filter kategori menu"
-            className="w-full justify-start overflow-x-auto sm:w-fit"
+            className="w-fit max-w-full justify-start overflow-x-auto"
           >
             <TabsTrigger value={ALL_CATEGORY} className="min-h-9 flex-none px-3">
               Semua ({totalCount})
@@ -125,11 +125,11 @@ function PosProductCard({
         'h-auto shrink items-stretch justify-start gap-0 p-0 font-normal whitespace-normal',
         'group flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-spring)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98] active:duration-75 disabled:cursor-not-allowed disabled:opacity-55',
         inCart > 0
-          ? 'border-primary/50 bg-primary/[0.04] inset-shadow-ui-surface dark:bg-primary/10'
-          : 'border-border bg-card inset-shadow-ui-surface hover:border-primary/35'
+          ? 'border-primary/60 bg-primary/[0.04] ring-1 ring-primary/30 dark:bg-primary/10'
+          : 'border-border bg-card hover:border-primary/35'
       )}
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border/60">
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60">
         <ProductImage
           src={product.imageUrl}
           alt={product.name}
@@ -145,13 +145,13 @@ function PosProductCard({
         ) : (
           <span
             aria-hidden="true"
-            className="absolute top-2 right-2 inline-flex size-6 items-center justify-center rounded-md border border-border/80 bg-background/90 inset-shadow-btn-surface backdrop-blur-xs transition-[background-color,border-color,color,box-shadow] duration-150 group-hover:border-primary group-hover:bg-primary group-hover:inset-shadow-btn-default group-hover:[&_svg]:text-primary-foreground"
+            className="absolute top-2 right-2 inline-flex size-6 items-center justify-center rounded-md border border-border/80 bg-background/90 backdrop-blur-xs transition-[background-color,border-color,color,box-shadow] duration-150 group-hover:border-primary group-hover:bg-primary group-hover:[&_svg]:text-primary-foreground"
           >
             <PlusIcon className="size-3.5" aria-hidden="true" />
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+      <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
         <div className="min-w-0">
           <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">
             {product.name}
@@ -267,12 +267,12 @@ export function PosCatalogPane({
                   setCategory(ALL_CATEGORY)
                 }}
               >
-                Reset Pencarian
+                Hapus Pencarian
               </Button>
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 pb-2 @md:grid-cols-3 @xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 pb-2 @md:grid-cols-3 @xl:grid-cols-4 @3xl:grid-cols-5">
             {filtered.map((product) => (
               <PosProductCard
                 key={product.id}

@@ -97,7 +97,7 @@ function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>)
     <Label
       data-slot="field-label"
       className={cn(
-        'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/50 has-data-checked:bg-primary/[0.07] has-data-checked:hover:border-primary/65 has-data-checked:hover:bg-primary/[0.11] has-[>[data-slot=field]]:rounded-xl has-[>[data-slot=field]]:border has-[>[data-slot=field]]:border-border has-[>[data-slot=field]]:bg-[var(--control-bg)] has-[>[data-slot=field]]:inset-shadow-btn-surface has-[>[data-slot=field]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=field]]:duration-150 has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:border-foreground/20 has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:active:inset-shadow-btn-surface-active has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-[3px] has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-3 dark:has-data-checked:border-primary/60 dark:has-data-checked:bg-primary/15 dark:has-data-checked:hover:bg-primary/22 dark:has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:border-white/25 dark:has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-white/[0.07]',
+        'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/50 has-data-checked:bg-primary/[0.07] has-data-checked:hover:border-primary/65 has-data-checked:hover:bg-primary/[0.11] has-[>[data-slot=field]]:rounded-xl has-[>[data-slot=field]]:border has-[>[data-slot=field]]:border-border has-[>[data-slot=field]]:bg-[var(--control-bg)] has-[>[data-slot=field]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=field]]:duration-150 has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:border-foreground/20 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-[3px] has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-3 dark:has-data-checked:border-primary/60 dark:has-data-checked:bg-primary/15 dark:has-data-checked:hover:bg-primary/22 dark:has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:border-white/25 dark:has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-white/[0.07]',
         'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
         className
       )}
@@ -126,7 +126,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
       className={cn(
         'text-left text-sm leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5',
         'last:mt-0 nth-last-2:-mt-1',
-        '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary dark:[&>a:hover]:text-[#6699FF]',
+        '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary dark:[&>a:hover]:text-[#5c8aff]',
         className
       )}
       {...props}

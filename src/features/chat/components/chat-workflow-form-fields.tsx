@@ -12,6 +12,10 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { readDraftJson } from '@/lib/draft-storage'
 import {
+  WORKFLOW_EXECUTION_MODES,
+  WORKFLOW_EXECUTION_MODE_LABELS,
+  WORKFLOW_OUTPUT_CHANNEL_LABELS,
+  type WorkflowExecutionMode,
   WORKFLOW_DAY_LABELS,
   type ChatWorkflowActionValue,
   type ChatWorkflowTriggerValue,
@@ -40,6 +44,8 @@ export type WorkflowFormValues = {
   customPrompt: string
   maxDiscountPercent: number
   promoDurationDays: number
+  openingCashIdr: number
+  executionMode: WorkflowExecutionMode
 }
 
 const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 0] as const
@@ -75,6 +81,38 @@ export function WorkflowSelectField<T extends string>({
         </SelectContent>
       </Select>
     </Field>
+  )
+}
+
+export function WorkflowDeliveryFields({
+  values,
+  channels,
+  onFieldChange
+}: {
+  values: Pick<WorkflowFormValues, 'executionMode' | 'outputChannel'>
+  channels: readonly WorkflowOutputChannel[]
+  onFieldChange: <K extends 'executionMode' | 'outputChannel'>(
+    name: K,
+    next: WorkflowFormValues[K]
+  ) => void
+}) {
+  return (
+    <>
+      <WorkflowSelectField
+        label="Cara jalan"
+        value={values.executionMode}
+        options={WORKFLOW_EXECUTION_MODES}
+        labels={WORKFLOW_EXECUTION_MODE_LABELS}
+        onChange={(next) => onFieldChange('executionMode', next)}
+      />
+      <WorkflowSelectField
+        label="Kirim hasil ke"
+        value={values.outputChannel}
+        options={channels}
+        labels={WORKFLOW_OUTPUT_CHANNEL_LABELS}
+        onChange={(next) => onFieldChange('outputChannel', next)}
+      />
+    </>
   )
 }
 
@@ -136,6 +174,7 @@ export function buildWorkflowPayload(value: WorkflowFormValues): CreateWorkflowP
     actionConfig: {
       outputChannel: value.outputChannel,
       notificationSeverity: value.notificationSeverity,
+      executionMode: value.executionMode,
       ...(value.secondaryActionType ? { secondaryActionType: value.secondaryActionType } : {}),
       ...(value.actionType === 'custom_prompt' && value.customPrompt.trim()
         ? { customPrompt: value.customPrompt.trim() }
@@ -145,6 +184,9 @@ export function buildWorkflowPayload(value: WorkflowFormValues): CreateWorkflowP
             maxDiscountPercent: value.maxDiscountPercent,
             promoDurationDays: value.promoDurationDays
           }
+        : {}),
+      ...(value.actionType === 'open_shift' || value.secondaryActionType === 'open_shift'
+        ? { openingCashIdr: value.openingCashIdr }
         : {})
     }
   }
@@ -174,7 +216,9 @@ export function resolveInitialWorkflowValues(
       notificationSeverity: editing.actionConfig.notificationSeverity ?? 'info',
       customPrompt: editing.actionConfig.customPrompt ?? '',
       maxDiscountPercent: editing.actionConfig.maxDiscountPercent ?? 10,
-      promoDurationDays: editing.actionConfig.promoDurationDays ?? 7
+      promoDurationDays: editing.actionConfig.promoDurationDays ?? 7,
+      openingCashIdr: editing.actionConfig.openingCashIdr ?? 0,
+      executionMode: editing.actionConfig.executionMode ?? 'auto'
     }
   }
   const saved = readDraftJson<Partial<WorkflowFormValues>>(draftKey, {})
@@ -200,6 +244,8 @@ export function resolveInitialWorkflowValues(
     customPrompt: typeof saved.customPrompt === 'string' ? saved.customPrompt : '',
     maxDiscountPercent:
       typeof saved.maxDiscountPercent === 'number' ? saved.maxDiscountPercent : 10,
-    promoDurationDays: typeof saved.promoDurationDays === 'number' ? saved.promoDurationDays : 7
+    promoDurationDays: typeof saved.promoDurationDays === 'number' ? saved.promoDurationDays : 7,
+    openingCashIdr: typeof saved.openingCashIdr === 'number' ? saved.openingCashIdr : 0,
+    executionMode: saved.executionMode ?? 'remind'
   }
 }

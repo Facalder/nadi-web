@@ -1,6 +1,7 @@
 import 'server-only'
 import { formatIdr, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import type { ChatStoreContext } from './chat-context'
+import { buildForecastReply, isForecastQuestion } from './chat-forecast'
 
 function findMentionedProducts(lower: string, products: ChatStoreContext['products']) {
   return products
@@ -132,6 +133,10 @@ export function buildDeterministicChatReply(
       reply: `Ini info menu/bahan yang kamu tanyakan di ${ctx.workspaceName}:\n${details}`,
       followups: ['Cek stok yang hampir habis', 'Ringkas toko hari ini']
     }
+  }
+
+  if (ctx.outlook && !options?.hasAction && isForecastQuestion(lower)) {
+    return buildForecastReply(ctx.outlook, ctx.workspaceName)
   }
 
   if (

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import {
   CheckCircleIcon,
+  CookingPotIcon,
   HouseIcon,
   ListIcon,
   PackageIcon,
@@ -15,6 +16,41 @@ import { formatBadgeCount } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import { buildDashboardRoutes } from '@/shared/routes'
 import { cn } from 'cn'
+
+type NavTabItem = {
+  label: string
+  href: string
+  icon: typeof HouseIcon
+  badge: number
+}
+
+function BottomNavTab({ item, active }: { item: NavTabItem; active: boolean }) {
+  const Icon = item.icon
+  return (
+    <Link
+      href={item.href}
+      prefetch
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-none font-medium transition-colors duration-150 active:scale-[0.97]',
+        active ? 'font-semibold text-icon-primary' : 'text-muted-foreground hover:text-foreground'
+      )}
+    >
+      <span className="relative flex items-center justify-center">
+        <Icon weight="duotone" className="size-5" aria-hidden="true" />
+        {item.badge > 0 && (
+          <Badge
+            variant="accent"
+            className="type-numeric absolute -top-1.5 -right-2.5 h-4.5 min-w-4.5 px-1 text-xs leading-none ring-2 ring-popover"
+          >
+            {formatBadgeCount(item.badge)}
+          </Badge>
+        )}
+      </span>
+      <span className="max-w-full truncate whitespace-nowrap">{item.label}</span>
+    </Link>
+  )
+}
 
 export function MobileBottomNav({
   pathname,
@@ -31,71 +67,67 @@ export function MobileBottomNav({
   if (!roleSlug) return null
   const routes = buildDashboardRoutes(roleSlug)
 
-  const items = [
-    { label: 'Hari Ini', href: routes.DASHBOARD, icon: HouseIcon, show: true, badge: 0 },
-    {
-      label: 'Kasir',
-      href: routes.POS,
-      icon: StorefrontIcon,
-      show: hasPermission(permissions, 'pos:transact'),
-      badge: 0
-    },
-    {
-      label: 'Keputusan',
-      href: routes.APPROVALS,
-      icon: CheckCircleIcon,
-      show: hasPermission(permissions, 'ai:read'),
-      badge: pendingApprovalsCount
-    },
-    {
-      label: 'Stok',
-      href: routes.PRODUCTS,
-      icon: PackageIcon,
-      show: hasPermission(permissions, 'products:read'),
-      badge: 0
-    }
-  ].filter((item) => item.show)
+  const canPos = hasPermission(permissions, 'pos:transact')
+  const canKitchen = hasPermission(permissions, 'pos:kitchen')
+  const centerItem = canPos
+    ? { label: 'Kasir', href: routes.POS, icon: StorefrontIcon }
+    : canKitchen
+      ? { label: 'Dapur', href: routes.KITCHEN, icon: CookingPotIcon }
+      : null
+
+  const leftItems: NavTabItem[] = [
+    { label: 'Hari Ini', href: routes.DASHBOARD, icon: HouseIcon, badge: 0 },
+    ...(hasPermission(permissions, 'ai:read')
+      ? [
+          {
+            label: 'Keputusan',
+            href: routes.APPROVALS,
+            icon: CheckCircleIcon,
+            badge: pendingApprovalsCount
+          }
+        ]
+      : [])
+  ]
+
+  const rightItems: NavTabItem[] = hasPermission(permissions, 'products:read')
+    ? [{ label: 'Stok', href: routes.PRODUCTS, icon: PackageIcon, badge: 0 }]
+    : []
+
+  const CenterIcon = centerItem?.icon
 
   return (
     <nav
+      data-slot="mobile-bottom-nav"
       aria-label="Navigasi cepat ponsel"
-      className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-border bg-popover/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col items-center gap-0.5 border-t border-border bg-popover/95 px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
     >
-      {items.map((item) => {
-        const Icon = item.icon
-        const active = pathname === item.href
-        return (
+      {leftItems.map((item) => (
+        <BottomNavTab key={item.href} item={item} active={pathname === item.href} />
+      ))}
+      {centerItem && CenterIcon && (
+        <div className="flex items-center justify-center">
           <Link
-            key={item.href}
-            href={item.href}
+            href={centerItem.href}
             prefetch
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'relative flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors',
-              active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            )}
+            aria-label={centerItem.label}
+            aria-current={pathname === centerItem.href ? 'page' : undefined}
+            className="flex size-13 -translate-y-3 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[var(--shadow-float)] ring-4 ring-popover transition-transform duration-150 hover:bg-primary/90 active:scale-95 active:duration-75"
           >
-            <Icon weight="duotone" className="size-5" aria-hidden="true" />
-            <span>{item.label}</span>
-            {item.badge > 0 && (
-              <Badge
-                variant="default"
-                className="type-numeric absolute top-0.5 right-1 h-4 min-w-4 px-1 text-[10px]"
-              >
-                {formatBadgeCount(item.badge)}
-              </Badge>
-            )}
+            <CenterIcon weight="duotone" className="size-6" aria-hidden="true" />
           </Link>
-        )
-      })}
+        </div>
+      )}
+      {rightItems.map((item) => (
+        <BottomNavTab key={item.href} item={item} active={pathname === item.href} />
+      ))}
       <Button
         type="button"
         variant="ghost"
         onClick={() => setOpenMobile(true)}
-        className="flex h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground"
+        className="flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-none font-medium text-muted-foreground hover:text-foreground"
       >
         <ListIcon weight="duotone" className="size-5" aria-hidden="true" />
-        <span>Menu lain</span>
+        <span className="max-w-full truncate whitespace-nowrap">Menu lain</span>
       </Button>
     </nav>
   )

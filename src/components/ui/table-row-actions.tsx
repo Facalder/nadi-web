@@ -35,34 +35,39 @@ function TableRowActions({
   onMore,
   className
 }: TableRowActionsProps) {
+  const hasMoreMenu = Boolean(moreActions && moreActions.length > 0)
+  if (!onEdit && !onDelete && !hasMoreMenu && !onMore) return null
+
   return (
     <div
       data-slot="table-row-actions"
-      className={cn('flex items-center justify-end gap-0.5', className)}
+      className={cn('inline-flex items-center justify-end gap-0.5', className)}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Edit ${rowLabel}`}
-        disabled={!onEdit}
-        onClick={onEdit}
-        className="text-primary hover:bg-primary/10 hover:text-primary disabled:opacity-35 dark:text-[#6699FF]"
-      >
-        <PencilSimpleIcon aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Hapus ${rowLabel}`}
-        disabled={!onDelete}
-        onClick={onDelete}
-        className="text-primary hover:bg-destructive/10 hover:text-destructive disabled:opacity-35 dark:text-[#6699FF] dark:hover:text-destructive"
-      >
-        <TrashIcon aria-hidden="true" />
-      </Button>
-      {moreActions && moreActions.length > 0 ? (
+      {onEdit && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Edit ${rowLabel}`}
+          onClick={onEdit}
+          className="size-8 text-icon-primary hover:bg-primary/10 hover:text-icon-primary"
+        >
+          <PencilSimpleIcon aria-hidden="true" />
+        </Button>
+      )}
+      {onDelete && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Hapus ${rowLabel}`}
+          onClick={onDelete}
+          className="size-8 text-icon-primary hover:bg-destructive/10 hover:text-destructive"
+        >
+          <TrashIcon aria-hidden="true" />
+        </Button>
+      )}
+      {hasMoreMenu ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -71,7 +76,7 @@ function TableRowActions({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Aksi lainnya untuk ${rowLabel}`}
-                className="text-primary hover:bg-accent hover:text-foreground dark:text-[#6699FF] dark:hover:text-foreground"
+                className="size-8 text-icon-primary hover:bg-accent hover:text-foreground"
               />
             }
           >
@@ -79,7 +84,7 @@ function TableRowActions({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuGroup>
-              {moreActions.map((item) => (
+              {moreActions?.map((item) => (
                 <DropdownMenuItem key={item.label} variant={item.variant} onClick={item.onSelect}>
                   {item.label}
                 </DropdownMenuItem>
@@ -87,19 +92,18 @@ function TableRowActions({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      ) : (
+      ) : onMore ? (
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           aria-label={`Aksi lainnya untuk ${rowLabel}`}
-          disabled={!onMore}
           onClick={onMore}
-          className="text-primary hover:bg-accent hover:text-foreground disabled:opacity-35 dark:text-[#6699FF] dark:hover:text-foreground"
+          className="size-8 text-icon-primary hover:bg-accent hover:text-foreground"
         >
           <DotsThreeIcon aria-hidden="true" />
         </Button>
-      )}
+      ) : null}
     </div>
   )
 }

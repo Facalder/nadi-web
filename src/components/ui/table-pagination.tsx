@@ -1,6 +1,6 @@
 'use client'
 
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, RowsIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 type TablePaginationProps = {
   page: number
@@ -55,22 +56,29 @@ function PageNumberGroup({
   const pages = getVisiblePages(safePage, totalPages)
   return (
     <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        aria-label="Halaman sebelumnya"
-        disabled={safePage <= 1}
-        onClick={() => onPageChange(safePage - 1)}
-      >
-        <CaretLeftIcon aria-hidden="true" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Halaman sebelumnya"
+              disabled={safePage <= 1}
+              onClick={() => onPageChange(safePage - 1)}
+            />
+          }
+        >
+          <CaretLeftIcon weight="duotone" aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>Halaman sebelumnya</TooltipContent>
+      </Tooltip>
       {pages.map((entry, index) =>
         entry === 'ellipsis' ? (
           <span
             key={`ellipsis-${index}`}
             aria-hidden="true"
-            className="flex size-8 items-center justify-center text-sm text-muted-foreground"
+            className="flex size-9 items-center justify-center text-sm text-muted-foreground"
           >
             …
           </span>
@@ -79,7 +87,7 @@ function PageNumberGroup({
             key={entry}
             type="button"
             variant={entry === safePage ? 'outline' : 'ghost'}
-            size="icon-sm"
+            size="icon"
             aria-current={entry === safePage ? 'page' : undefined}
             aria-label={`Halaman ${entry}`}
             onClick={() => onPageChange(entry)}
@@ -89,16 +97,23 @@ function PageNumberGroup({
           </Button>
         )
       )}
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        aria-label="Halaman berikutnya"
-        disabled={safePage >= totalPages}
-        onClick={() => onPageChange(safePage + 1)}
-      >
-        <CaretRightIcon aria-hidden="true" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Halaman berikutnya"
+              disabled={safePage >= totalPages}
+              onClick={() => onPageChange(safePage + 1)}
+            />
+          }
+        >
+          <CaretRightIcon weight="duotone" aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>Halaman berikutnya</TooltipContent>
+      </Tooltip>
     </div>
   )
 }
@@ -133,63 +148,47 @@ function TablePagination({
       <PageNumberGroup safePage={safePage} totalPages={totalPages} onPageChange={onPageChange} />
 
       <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span>Baris per halaman</span>
-          <Select
-            value={String(effectivePageSize)}
-            onValueChange={(next) => {
-              if (next) onPageSizeChange(Number(next))
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Jumlah baris per halaman"
-              className="h-9 min-w-16 rounded-lg border-border px-2.5"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              <SelectGroup>
-                {sortedOptions.map((option, index) => (
-                  <SelectItem
-                    key={option}
-                    value={String(option)}
-                    disabled={isOptionDisabled(index)}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div className="inline-flex">
+                <Select
+                  value={String(effectivePageSize)}
+                  onValueChange={(next) => {
+                    if (next) onPageSizeChange(Number(next))
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    aria-label="Jumlah baris per halaman"
+                    className="h-9 min-w-20 rounded-lg border-border px-2.5"
                   >
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
+                    <span className="flex items-center gap-1.5">
+                      <RowsIcon weight="duotone" aria-hidden="true" className="size-4 shrink-0" />
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent align="end" alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {sortedOptions.map((option, index) => (
+                        <SelectItem
+                          key={option}
+                          value={String(option)}
+                          disabled={isOptionDisabled(index)}
+                        >
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            }
+          />
+          <TooltipContent>Baris per halaman</TooltipContent>
+        </Tooltip>
 
         <span className="type-numeric whitespace-nowrap">{totalItems} data</span>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={safePage <= 1}
-            onClick={() => onPageChange(safePage - 1)}
-            className="min-h-9 gap-1"
-          >
-            <CaretLeftIcon aria-hidden="true" />
-            <span>Sebelumnya</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={safePage >= totalPages}
-            onClick={() => onPageChange(safePage + 1)}
-            className="min-h-9 gap-1"
-          >
-            <span>Berikutnya</span>
-            <CaretRightIcon aria-hidden="true" />
-          </Button>
-        </div>
       </div>
     </nav>
   )
@@ -226,29 +225,41 @@ function TableCursorPagination({
       <span className="type-numeric text-sm text-muted-foreground">
         Menampilkan {itemCount} data
       </span>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!hasPrevious || isLoading}
-          onClick={onPrevious}
-          className="min-h-9 gap-1"
-        >
-          <CaretLeftIcon aria-hidden="true" />
-          <span>Sebelumnya</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!hasMore || isLoading}
-          onClick={onNext}
-          className="min-h-9 gap-1"
-        >
-          <span>Berikutnya</span>
-          <CaretRightIcon aria-hidden="true" />
-        </Button>
+      <div className="flex items-center gap-1.5">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Halaman sebelumnya"
+                disabled={!hasPrevious || isLoading}
+                onClick={onPrevious}
+              />
+            }
+          >
+            <CaretLeftIcon weight="duotone" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Sebelumnya</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Halaman berikutnya"
+                disabled={!hasMore || isLoading}
+                onClick={onNext}
+              />
+            }
+          >
+            <CaretRightIcon weight="duotone" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Berikutnya</TooltipContent>
+        </Tooltip>
       </div>
     </nav>
   )

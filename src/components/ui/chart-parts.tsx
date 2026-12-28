@@ -77,7 +77,7 @@ function ChartTooltipItemRow({
   return (
     <div
       className={cn(
-        'flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground',
+        'flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5',
         indicator === 'dot' && 'items-center'
       )}
     >
@@ -181,7 +181,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'grid min-w-32 items-start gap-1.5 rounded-xl border border-border bg-popover bg-clip-padding px-3 py-2 text-xs text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-float)] dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
+        'grid min-w-32 items-start gap-1.5 rounded-xl border border-border bg-popover bg-clip-padding px-3 py-2 text-xs text-popover-foreground shadow-[var(--shadow-float)] dark:shadow-[0_8px_28px_-6px_rgb(0_0_0/0.55)]',
         className
       )}
     >
@@ -240,12 +240,7 @@ function ChartLegendContent({
           const itemConfig = getPayloadConfigFromPayload(config, item, key)
 
           return (
-            <div
-              key={index}
-              className={cn(
-                'flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground'
-              )}
-            >
+            <div key={index} className={cn('flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3')}>
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
               ) : (

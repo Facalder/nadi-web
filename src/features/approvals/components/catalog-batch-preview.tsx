@@ -2,7 +2,6 @@
 
 import { WarningIcon } from '@phosphor-icons/react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Panel } from '@/components/ui/panel'
 import { catalogBatchPayloadSchema, type CatalogBatchPayload } from '@/shared/catalog-batch-schemas'
@@ -14,7 +13,7 @@ function buildSummaryText(summary: CatalogBatchPayload['summary']): string {
   return [
     summary.newMenus > 0 ? `${summary.newMenus} menu baru` : '',
     summary.newIngredients > 0 ? `${summary.newIngredients} bahan baru` : '',
-    summary.reusedIngredients > 0 ? `${summary.reusedIngredients} dipakai lagi` : '',
+    summary.reusedIngredients > 0 ? `${summary.reusedIngredients} bahan dipakai lagi` : '',
     summary.updates > 0 ? `${summary.updates} diubah` : '',
     summary.archives > 0 ? `${summary.archives} diarsipkan` : '',
     summary.deletes > 0 ? `${summary.deletes} dihapus` : ''
@@ -25,18 +24,25 @@ function buildSummaryText(summary: CatalogBatchPayload['summary']): string {
 
 function formatUpdateDiff(upd: CatalogBatchPayload['updates'][number]): string[] {
   const diffs: string[] = []
-  if (upd.after.name) diffs.push(`Nama: ${upd.before.name} → ${upd.after.name}`)
-  if (upd.after.category) diffs.push(`Kategori: ${upd.before.category} → ${upd.after.category}`)
-  if (upd.after.sellPriceIdr !== undefined) {
+  if (upd.after.name && upd.after.name !== upd.before.name) {
+    diffs.push(`Nama: ${upd.before.name} → ${upd.after.name}`)
+  }
+  if (upd.after.category && upd.after.category !== upd.before.category) {
+    diffs.push(`Kategori: ${upd.before.category} → ${upd.after.category}`)
+  }
+  if (upd.after.sellPriceIdr !== undefined && upd.after.sellPriceIdr !== upd.before.sellPriceIdr) {
     diffs.push(
       `Harga: ${formatIdr(upd.before.sellPriceIdr)} → ${formatIdr(upd.after.sellPriceIdr)}`
     )
   }
-  if (upd.after.qtyDelta !== undefined) {
+  if (upd.after.qtyDelta !== undefined && upd.after.qtyDelta !== 0) {
     const next = upd.before.stockQty + upd.after.qtyDelta
     diffs.push(`Stok: ${formatNumberId(upd.before.stockQty)} → ${formatNumberId(next)}`)
   }
-  if (upd.after.minStockThreshold !== undefined) {
+  if (
+    upd.after.minStockThreshold !== undefined &&
+    upd.after.minStockThreshold !== upd.before.minStockThreshold
+  ) {
     diffs.push(
       `Batas minimum: ${formatNumberId(upd.before.minStockThreshold)} → ${formatNumberId(upd.after.minStockThreshold)}`
     )
@@ -44,7 +50,7 @@ function formatUpdateDiff(upd: CatalogBatchPayload['updates'][number]): string[]
   if (upd.replaceIngredients && upd.replaceIngredients.length > 0) {
     diffs.push(`Resep diperbarui (${upd.replaceIngredients.length} bahan)`)
   }
-  return diffs
+  return diffs.length > 0 ? diffs : ['Tidak ada perubahan nilai']
 }
 
 function BatchMutationsSection({
@@ -119,7 +125,7 @@ function BatchMutationsSection({
         <Alert variant="destructive">
           <WarningIcon weight="duotone" aria-hidden="true" />
           <AlertDescription className="space-y-1.5">
-            <p className="font-medium">Pindahkan ke Sampah ({data.deletes.length} barang):</p>
+            <p className="font-medium">Pindahkan ke Sampah ({data.deletes.length} menu/bahan):</p>
             {data.deletes.map((del) => {
               const isExcluded = excluded.has(del.id)
               return (
@@ -171,17 +177,13 @@ export function CatalogBatchPreview({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {summaryText && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary">{summaryText}</Badge>
-        </div>
-      )}
+      {summaryText && <p className="text-xs font-medium text-muted-foreground">{summaryText}</p>}
       {excludedUsed.length > 0 && (
         <Alert variant="warning">
           <WarningIcon weight="duotone" aria-hidden="true" />
           <AlertDescription>
-            Bahan {excludedUsed.map((item) => item.name).join(', ')} dikeluarkan, jadi tidak masuk
-            ke resep menu terkait.
+            Bahan {excludedUsed.map((item) => item.name).join(', ')} tidak ikut disimpan, sehingga
+            tidak dimasukkan ke resep menu terkait.
           </AlertDescription>
         </Alert>
       )}
@@ -227,7 +229,7 @@ export function CatalogBatchPreview({
         <Alert variant="warning">
           <WarningIcon weight="duotone" aria-hidden="true" />
           <AlertDescription className="space-y-1 text-xs">
-            <p className="font-medium">Perlu diperiksa ({data.issues.length}):</p>
+            <p className="font-medium">Perlu kamu cek ({data.issues.length}):</p>
             {data.issues.map((issue) => (
               <p key={`${issue.itemName}-${issue.reason}`}>
                 {issue.itemName}: {issue.reason}

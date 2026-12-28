@@ -10,6 +10,7 @@ import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import { buildChatActionArtifacts } from './chat-artifacts'
 import { buildDeterministicChatReply, type ChatStoreContext } from './chat-context'
+import { inferInventoryIntent, mergeInventoryIntent } from './chat-inventory-intent'
 import {
   buildOutOfScopeReply,
   CHAT_SYSTEM_PROMPT,
@@ -224,7 +225,8 @@ export async function resolveAssistantReply(
         env.AI_TIMEOUT_MS
       )
       if (answer) {
-        if (!answer.parsed.inScope) {
+        const merged = mergeInventoryIntent(answer.parsed, cleanMessage, ctx, recentConversation)
+        if (!merged.inScope) {
           const refused = buildOutOfScopeReply(ctx.workspaceName)
           return {
             inScope: false,
@@ -239,10 +241,10 @@ export async function resolveAssistantReply(
         }
         return {
           inScope: true,
-          reply: answer.parsed.reply,
-          followups: answer.parsed.followups,
-          action: answer.parsed.action,
-          actionNote: answer.parsed.actionError ? INVALID_ACTION_NOTE : null,
+          reply: merged.reply,
+          followups: merged.followups,
+          action: merged.action,
+          actionNote: merged.actionError ? INVALID_ACTION_NOTE : null,
           grounding: { ...grounding, sources: webResults, modelSearched: answer.usedWebSearch },
           modelId: answer.modelId,
           traces: buildTraces(attachments.length, webResults.length > 0 || answer.usedWebSearch)
@@ -255,7 +257,8 @@ export async function resolveAssistantReply(
     }
   }
 
-  const fallbackAction = inferFallbackAction(cleanMessage)
+  const inventory = inferInventoryIntent(cleanMessage, ctx, recentConversation)
+  const fallbackAction = inferFallbackAction(cleanMessage) ?? inventory?.action ?? null
   const fallback = buildDeterministicChatReply(cleanMessage, ctx, {
     llmUnavailable: llmFailed || !llmFn,
     hasAction: Boolean(fallbackAction),
@@ -263,8 +266,8 @@ export async function resolveAssistantReply(
   })
   return {
     inScope: true,
-    reply: fallback.reply,
-    followups: fallback.followups,
+    reply: inventory?.reply ?? fallback.reply,
+    followups: inventory?.followups ?? fallback.followups,
     action: fallbackAction,
     actionNote: null,
     grounding,

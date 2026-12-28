@@ -38,7 +38,7 @@ export function WorkspaceLogoRow({
           src={profile.logoUrl}
           alt={`Logo ${profile.name}`}
           sizes="80px"
-          className="size-20 shrink-0 rounded-xl border border-border bg-background inset-shadow-ui-surface"
+          className="size-20 shrink-0 rounded-xl border border-border bg-background"
           imageClassName="object-contain p-1.5"
         />
         {canEdit ? (

@@ -45,7 +45,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          'group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-popover-foreground inset-shadow-ui-overlay shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-300 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] data-[size=default]:sm:max-w-md data-[size=sm]:max-w-xs dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:ring-1 dark:ring-white/10 dark:ring-inset dark:supports-backdrop-filter:backdrop-blur-xl dark:supports-backdrop-filter:backdrop-saturate-150',
+          'group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl border border-border bg-popover bg-clip-padding p-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] transition-[opacity,scale,transform] duration-300 ease-[var(--ease-fluid)] outline-none data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:[transform:translate3d(0,8px,0)] data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-starting-style:[transform:translate3d(0,8px,0)] data-[size=default]:sm:max-w-md data-[size=sm]:max-w-xs dark:bg-popover/88 dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.7)] dark:supports-backdrop-filter:backdrop-blur-xl dark:supports-backdrop-filter:backdrop-saturate-150',
           className
         )}
         {...props}
@@ -69,7 +69,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>)
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        'flex flex-col-reverse gap-2 border-t border-border bg-[var(--surface-footer)] px-5 py-3.5 inset-shadow-ui-surface group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end',
+        'flex flex-col-reverse gap-2 border-t border-border bg-[var(--surface-footer)] px-5 py-3.5 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end',
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<'div'>) 
     <div
       data-slot="alert-dialog-media"
       className={cn(
-        "mb-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground inset-shadow-ui-input *:[svg:not([class*='size-'])]:size-5",
+        "mb-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground *:[svg:not([class*='size-'])]:size-5",
         className
       )}
       {...props}

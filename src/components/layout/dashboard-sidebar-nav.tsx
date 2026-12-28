@@ -111,7 +111,7 @@ function SidebarNavGroup({
                   <NavPendingIndicator />
                 </SidebarMenuButton>
                 {item.showPendingBadge && pendingApprovalsCount > 0 && (
-                  <SidebarMenuBadge className="type-numeric bg-primary text-primary-foreground inset-shadow-btn-default">
+                  <SidebarMenuBadge variant="accent" className="type-numeric">
                     {formatBadgeCount(pendingApprovalsCount)}
                   </SidebarMenuBadge>
                 )}

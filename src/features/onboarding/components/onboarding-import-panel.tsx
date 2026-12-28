@@ -36,7 +36,7 @@ function ImportPreviewCard({
         <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
           <FileCsvIcon
             weight="duotone"
-            className="size-4 shrink-0 text-primary dark:text-[#7daeff]"
+            className="size-4 shrink-0 text-icon-primary"
             aria-hidden="true"
           />
           <span className="truncate">{preview.fileName}</span>

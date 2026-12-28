@@ -101,14 +101,14 @@ export function AccountSessionsSection() {
                       <span className="truncate text-sm font-medium text-foreground">
                         {formatUserAgent(sess.userAgent)}
                       </span>
-                      {isCurrent && <Badge variant="default">Perangkat ini</Badge>}
+                      {isCurrent && <Badge variant="secondary">Perangkat ini</Badge>}
                     </div>
                     <span className="text-xs font-medium text-foreground">
                       {formatActivity(sess)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {sess.ipAddress ? `IP ${sess.ipAddress} · ` : ''}
-                      Masuk {formatDateTimeId(sess.createdAt)} · Berlaku hingga{' '}
+                      Masuk {formatDateTimeId(sess.createdAt)} · Aktif sampai{' '}
                       {formatDateTimeId(sess.expiresAt)}
                     </span>
                   </div>
