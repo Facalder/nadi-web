@@ -42,6 +42,17 @@ _Law of Proximity, Law of Common Region, Law of Uniform Connectedness, Law of Pr
 - Kartu atau border hanya untuk isi yang memang satu kelompok. Coba whitespace dan judul lebih dulu.
 - Letakkan hal terpenting di awal daftar atau menu, dan aksi penutup di akhir.
 
+### 4.1 Anti-Crowded dan Hierarki Informasi
+
+Berlaku di semua komponen dan halaman agar pengguna (termasuk usia 60+) dapat memindai layar dalam 3 detik tanpa kelelahan visual:
+
+- **Judul dulu, metadata menyusul:** Dilarang menumpuk deretan `<Badge>` di atas judul kartu ("badge soup"). Tampilkan judul/nilai utama di baris pertama, lalu gabungkan metadata pendukung dalam satu baris teks tenang (`text-muted-foreground`) dipisahkan titik tengah `·` (contoh: `Meja 4 · Di Tempat · 14:20`).
+- **Maksimal 1 status pill per kartu atau baris:** Letakkan indikator status konsisten di sisi kanan sejajar judul menggunakan `TableStatusBadge`, dot semantik (`bg-success`), atau `Badge variant="secondary"`/`"outline"`.
+- **Biru solid primer eksklusif untuk aksi & counter kritis:** Dilarang memakai `Badge variant="default"` (`#0043FE`) untuk label status pasif (`Shift Buka`, `Draf`, `Aktif`, nama pelanggan). Pertahankan warna primer solid khusus untuk tombol CTA utama dan counter notifikasi aktif (sidebar, keranjang, tertahan).
+- **Visual intuitif dibanding teks bertumpuk:** Gunakan ikon `@phosphor-icons/react` (`duotone`) dalam kotak tint lembut untuk membedakan kategori item, serta mini-meter atau grafik ringkas (`ConfidenceMeter`, `ChartRanked`, `ColumnPlot`) untuk keyakinan, proporsi, atau tren angka.
+- **Maksimal 1 `<Alert>` dominan per seksi:** Prioritaskan satu pesan paling kritis (`destructive` → `warning` → `info`). Keterangan tambahan cukup berupa teks biasa di dekat konteksnya tanpa kotak peringatan berlapis.
+- **Keterbacaan & sudut konsentris:** Basis body text `18px` (`106.25%` mobile → `112.5%` desktop) dengan lantai minimum teks `>= 14px` (`--text-xs: 0.8125rem`), dan seluruh komponen bersarang wajib menjaga sudut konsentris (`R_inner = R_outer - padding`).
+
 ## 5. Beban Ingatan
 
 _Cognitive Load, Working Memory, Miller's Law, Selective Attention_
@@ -107,6 +118,7 @@ Jika perubahan menyentuh salah satu alur ini, selesaikan alurnya dari awal sampa
 ## Checklist Review
 
 - [ ] Hanya ada satu aksi primer.
+- [ ] Tidak ada tumpukan badge/alert (maksimal 1 status pill per kartu/baris, metadata digabung dengan `·`, biru primer khusus CTA & counter).
 - [ ] Istilah dan komponennya sama dengan halaman lain.
 - [ ] Semua tombol minimal 36px, dan tombol hapus terpisah.
 - [ ] Data untuk memutuskan terlihat tanpa pindah layar.
