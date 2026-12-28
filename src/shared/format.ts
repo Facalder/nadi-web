@@ -222,7 +222,11 @@ export const AI_ACTION_TYPE_LABELS: Record<AiActionType, string> = {
   role_create: 'Buat Jabatan Baru',
   customer_create: 'Catat Pelanggan',
   cashflow_create: 'Catat Arus Kas',
-  calendar_event_create: 'Tambah Agenda Kalender'
+  calendar_event_create: 'Tambah Agenda Kalender',
+  record_change_apply: 'Ubah atau Hapus Data',
+  store_operation_apply: 'Operasional Toko',
+  access_operation_apply: 'Tim, Jabatan, atau Transaksi',
+  sales_order_apply: 'Pesanan Pelanggan'
 }
 
 export const AI_PROPOSAL_STATUS_LABELS: Record<AiProposalStatus, string> = {

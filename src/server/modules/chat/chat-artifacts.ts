@@ -7,6 +7,8 @@ import {
 import type { GeneratedProposalDraft } from '@/server/modules/hitl/hitl.types'
 import {
   WORKFLOW_ACTION_LABELS,
+  WORKFLOW_EXECUTION_MODE_LABELS,
+  type WorkflowActionConfig,
   WORKFLOW_TRIGGER_LABELS,
   type ChatWorkflowActionValue,
   type ChatWorkflowTriggerValue
@@ -146,6 +148,42 @@ function buildPromoArtifact(
   }
 }
 
+function buildWorkflowSuggestion(
+  action: Extract<ParsedChatAction, { kind: 'workflow' }>,
+  permissions: ChatStoreContext['permissions']
+) {
+  if (!hasPermission(permissions, 'ai:approve_draft')) {
+    return { extraNote: 'Jabatanmu belum memiliki izin membuat pengingat otomatis.' }
+  }
+  const mode = action.executionMode ?? 'auto'
+  const description = `${WORKFLOW_EXECUTION_MODE_LABELS[mode]}: ${
+    action.description.trim() ||
+    `${WORKFLOW_ACTION_LABELS[action.actionType]} (${WORKFLOW_TRIGGER_LABELS[action.triggerType]}).`
+  }`
+  return {
+    suggestedWorkflow: {
+      name: redactFreeTextPii(action.name).slice(0, 80),
+      description: redactFreeTextPii(description).slice(0, 240),
+      triggerType: action.triggerType,
+      actionType: action.actionType,
+      actionConfig: {
+        outputChannel: 'notification' as const,
+        notificationSeverity: 'info' as const,
+        executionMode: mode
+      },
+      ...(action.triggerType === 'custom_schedule'
+        ? {
+            condition: {
+              scheduleTime: action.scheduleTime ?? '08:00',
+              daysOfWeek: [0, 1, 2, 3, 4, 5, 6]
+            }
+          }
+        : {})
+    },
+    extraNote: `Draf otomasi "${action.name}" (${action.scheduleTime ? `pukul ${action.scheduleTime}` : WORKFLOW_TRIGGER_LABELS[action.triggerType]}) siap diaktifkan. Klik tombol Aktifkan Pengingat di bawah jika sudah sesuai.`
+  }
+}
+
 export function buildChatActionArtifacts(
   action: ParsedChatAction | null,
   ctx: ChatStoreContext,
@@ -157,6 +195,8 @@ export function buildChatActionArtifacts(
     description: string
     triggerType: ChatWorkflowTriggerValue
     actionType: ChatWorkflowActionValue
+    condition?: { scheduleTime: string; daysOfWeek: number[] }
+    actionConfig?: WorkflowActionConfig
   }
   extraNote?: string
   replyOverride?: string
@@ -198,23 +238,7 @@ export function buildChatActionArtifacts(
     }
     return { proposal: { ...draft, id: crypto.randomUUID() } }
   }
-  if (action.kind === 'workflow') {
-    if (!hasPermission(ctx.permissions, 'ai:approve_draft')) {
-      return { extraNote: 'Jabatanmu belum memiliki izin membuat pengingat otomatis.' }
-    }
-    const description =
-      action.description.trim() ||
-      `${WORKFLOW_ACTION_LABELS[action.actionType]} secara otomatis (${WORKFLOW_TRIGGER_LABELS[action.triggerType]}).`
-    return {
-      suggestedWorkflow: {
-        name: redactFreeTextPii(action.name).slice(0, 80),
-        description: redactFreeTextPii(description).slice(0, 240),
-        triggerType: action.triggerType,
-        actionType: action.actionType
-      },
-      extraNote: `Draf pengingat "${action.name}" (${WORKFLOW_TRIGGER_LABELS[action.triggerType]}) siap diaktifkan. Klik tombol Aktifkan Pengingat di bawah jika sudah sesuai.`
-    }
-  }
+  if (action.kind === 'workflow') return buildWorkflowSuggestion(action, ctx.permissions)
   if (action.kind === 'recommend_suppliers') {
     return buildSupplierRecommendationArtifact(action, ctx, grounding)
   }

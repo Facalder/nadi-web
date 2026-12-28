@@ -5,11 +5,38 @@ import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { parseJsonObjectSafe } from '@/server/modules/hitl/hitl-analyzer'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import type { Permission } from '@/shared/permissions'
+import { buildAccessArtifact } from './chat-access-artifact'
 import { buildChatActionArtifacts, resolveAssistantReply } from './chat-actions'
 import { loadChatStoreContext } from './chat-context'
+import { buildRecordChangeArtifact } from './chat-record-artifact'
+import { buildSalesArtifact } from './chat-sales-artifact'
+import { buildStoreOperationArtifact } from './chat-store-artifact'
 import { completeChatTurnBatch, failProcessingChatMessage } from './chat-turn.repository'
 import { findPendingProposalByDedupe, listThreadMessagesWithProposals } from './chat.repository'
 import type { ChatServiceDeps, ChatTraceStep, SendChatMessageResultDto } from './chat.types'
+
+async function buildTurnArtifacts(
+  resolved: Awaited<ReturnType<typeof resolveAssistantReply>>,
+  ctx: Awaited<ReturnType<typeof loadChatStoreContext>>,
+  scope: { db: AppDatabase; workspaceId: string; userId: string }
+): Promise<ReturnType<typeof buildChatActionArtifacts>> {
+  if (resolved.action?.kind === 'change_record') {
+    return buildRecordChangeArtifact(resolved.action, ctx, scope.db, scope.workspaceId)
+  }
+  if (resolved.action?.kind === 'operate') {
+    return buildStoreOperationArtifact(resolved.action, {
+      ...scope,
+      permissions: ctx.permissions
+    })
+  }
+  if (resolved.action?.kind === 'manage_access') {
+    return buildAccessArtifact(resolved.action, { ...scope, permissions: ctx.permissions })
+  }
+  if (resolved.action?.kind === 'sales_order') {
+    return buildSalesArtifact(resolved.action, { ...scope, permissions: ctx.permissions })
+  }
+  return buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
+}
 
 const AWAITING_APPROVAL_NOTE = 'Ini masih saran dan belum dijalankan. Setujui dulu agar berlaku.'
 const PROCESSING_FAILED_TEXT = 'Gagal menyiapkan jawaban asisten. Tekan Coba lagi untuk mengulang.'
@@ -159,7 +186,11 @@ export async function executeChatTurnWork(params: {
     const traces: ChatTraceStep[] = resolved.inScope
       ? [{ title: `Memeriksa data ${ctx.workspaceName}`, status: 'done' }, ...resolved.traces]
       : []
-    const artifacts = buildChatActionArtifacts(resolved.action, ctx, resolved.grounding)
+    const artifacts = await buildTurnArtifacts(resolved, ctx, {
+      db,
+      workspaceId: workspace.workspaceId,
+      userId: actor.userId
+    })
     const pending = await reusePendingProposal(db, workspace.workspaceId, artifacts)
     if (artifacts.proposal) {
       traces.push({ title: `Menyiapkan saran: ${artifacts.proposal.title}`, status: 'done' })

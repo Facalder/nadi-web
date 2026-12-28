@@ -174,6 +174,53 @@ describe('buildCatalogBatchArtifact guardrails & web search', () => {
     expect(payload.issues[0]?.itemName).toBe('Teh Tawar')
   })
 
+  it('strips no-op diffs and blocks direct stock delta on recipe-backed menus', () => {
+    const ctx = makeCtx([
+      {
+        id: 'p-croissant',
+        sku: 'MENU-CROISSANT',
+        name: 'Butter Croissant',
+        category: 'Pastry',
+        itemType: 'finished_good',
+        unit: 'porsi',
+        sellPriceIdr: 20000,
+        costPriceIdr: 8000,
+        stockQty: 0,
+        minStockThreshold: 5,
+        catalogVersion: 2,
+        hasRecipe: true
+      }
+    ])
+    const noOp = buildCatalogBatchArtifact(
+      {
+        kind: 'catalog_batch',
+        updates: [
+          {
+            productName: 'Butter Croissant',
+            newName: 'Butter Croissant',
+            newCategory: 'Pastry',
+            newSellPriceIdr: 20000,
+            qtyDelta: 0,
+            newMinStockThreshold: 5
+          }
+        ]
+      },
+      ctx
+    )
+    expect(noOp.proposal).toBeUndefined()
+    expect(noOp.replyOverride).toContain('Tidak ada perubahan')
+
+    const recipeStock = buildCatalogBatchArtifact(
+      {
+        kind: 'catalog_batch',
+        updates: [{ productName: 'Butter Croissant', qtyDelta: 10 }]
+      },
+      ctx
+    )
+    expect(recipeStock.proposal).toBeUndefined()
+    expect(recipeStock.replyOverride).toContain('bahan resep')
+  })
+
   it('does not enable web search for plain menu creation without supplier keywords', () => {
     expect(shouldEnableChatWebSearch('Tambahkan 3 menu kopi baru beserta bahannya')).toBe(false)
     expect(shouldEnableChatWebSearch('Carikan pemasok susu oat murah')).toBe(true)

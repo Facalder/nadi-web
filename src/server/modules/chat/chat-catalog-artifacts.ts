@@ -5,6 +5,7 @@ import { formatIdr, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
 import type { ParsedChatAction } from './chat-action-schema'
 import type { ChatStoreContext } from './chat-context'
+import { pickSupplier, resolveProductMention } from './chat-inventory-intent'
 
 type ArtifactResult = {
   proposal?: GeneratedProposalDraft & { id: string }
@@ -27,6 +28,25 @@ function findByName<T extends { name: string }>(rows: readonly T[], raw: string)
 const notFound = (name: string): ArtifactResult => ({
   extraNote: `Saya belum menemukan "${name}" di data tokomu. Sebutkan namanya persis seperti di daftar.`
 })
+
+function lookupProduct(
+  ctx: ChatStoreContext,
+  raw: string
+): { product: Product } | { result: ArtifactResult } {
+  const exact = findByName(ctx.products, raw)
+  if (exact) return { product: exact }
+  const fuzzy = resolveProductMention(raw, ctx.products, /\b(bahan|baku)\b/i.test(raw))
+  if (fuzzy.kind === 'found') return { product: fuzzy.product }
+  if (fuzzy.kind === 'ambiguous') {
+    const names = fuzzy.candidates.map((item) => item.name).join(', ')
+    return {
+      result: {
+        extraNote: `"${raw}" cocok dengan beberapa barang: ${names}. Sebutkan salah satunya.`
+      }
+    }
+  }
+  return { result: notFound(raw) }
+}
 
 function buildProposal(
   draft: Pick<
@@ -65,8 +85,9 @@ export function buildStockAdjustArtifact(
   if (!canPropose(ctx, 'products:manage')) {
     return { extraNote: 'Jabatanmu belum memiliki izin mengubah stok.' }
   }
-  const product = findByName(ctx.products, action.productName)
-  if (!product) return notFound(action.productName)
+  const found = lookupProduct(ctx, action.productName)
+  if ('result' in found) return found.result
+  const product = found.product
   if (product.hasRecipe) {
     return { extraNote: `Stok ${product.name} dihitung dari resep. Ubah stok bahan bakunya.` }
   }
@@ -96,8 +117,9 @@ export function buildPriceChangeArtifact(
   if (!canPropose(ctx, 'products:manage')) {
     return { extraNote: 'Jabatanmu belum memiliki izin mengubah harga.' }
   }
-  const product = findByName(ctx.products, action.productName)
-  if (!product) return notFound(action.productName)
+  const found = lookupProduct(ctx, action.productName)
+  if ('result' in found) return found.result
+  const product = found.product
   if (!isSafePriceChange(product, action.newSellPriceIdr)) {
     return {
       extraNote: `Lewat asisten, harga ${product.name} hanya boleh berubah paling banyak 20% dan tidak di bawah modal. Ubah di halaman Produk kalau perlu lebih.`
@@ -125,12 +147,27 @@ export function buildPurchaseOrderArtifact(
   if (!canPropose(ctx, 'suppliers:manage')) {
     return { extraNote: 'Jabatanmu belum memiliki izin membuat pesanan beli.' }
   }
-  const supplier = findByName(ctx.suppliers, action.supplierName)
-  if (!supplier) return notFound(action.supplierName)
+  const first = lookupProduct(ctx, action.items[0]!.productName)
+  const named = action.supplierName ? findByName(ctx.suppliers, action.supplierName) : null
+  const picked =
+    named ??
+    pickSupplier(
+      ctx.suppliers,
+      action.supplierName ?? '',
+      'product' in first ? first.product : undefined
+    )?.supplier
+  if (!picked) {
+    return {
+      extraNote:
+        'Belum ada pemasok di tokomu. Tambahkan pemasok dulu, atau minta asisten mencarikan pemasok.'
+    }
+  }
+  const supplier = picked
   const items = new Map<string, Record<string, unknown> & { subtotal: number }>()
   for (const line of action.items) {
-    const product = findByName(ctx.products, line.productName)
-    if (!product) return notFound(line.productName)
+    const found = lookupProduct(ctx, line.productName)
+    if ('result' in found) return found.result
+    const product = found.product
     const unitCostIdr = line.unitCostIdr ?? product.costPriceIdr
     items.set(product.id, {
       productId: product.id,

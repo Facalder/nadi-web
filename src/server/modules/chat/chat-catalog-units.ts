@@ -3,6 +3,19 @@ import type { ProductUnit } from '@/shared/enums'
 
 export type UnitConversionResult = { ok: true; qty: number } | { ok: false; reason: string }
 
+const DRY_PATTERN = /\b(bubuk|tepung|serbuk|kering|biji)\b/
+const PIECE_PATTERN =
+  /\b(telur|cup|gelas|sedotan|botol|kemasan|bungkus|kotak|roti|tutup|lid|sachet|lembar|kantong|mangkuk|sendok|tusuk)\b/
+const LIQUID_PATTERN =
+  /\b(air|susu|sirup|syrup|minyak|kecap|saus|santan|kuah|kaldu|cuka|espresso|creamer cair|sari)\b/
+
+export function inferIngredientUnit(name: string): ProductUnit {
+  const lower = name.toLowerCase()
+  if (DRY_PATTERN.test(lower)) return 'gram'
+  if (PIECE_PATTERN.test(lower)) return 'pcs'
+  return LIQUID_PATTERN.test(lower) ? 'ml' : 'gram'
+}
+
 export function convertRecipeUnit(
   qty: number,
   fromUnit: ProductUnit,

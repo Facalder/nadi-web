@@ -57,7 +57,7 @@ export type OpenShiftInput = {
 }
 
 export type CloseShiftInput = {
-  actualCashIdr: number
+  actualCashIdr: number | null
   notes?: string | null
 }
 

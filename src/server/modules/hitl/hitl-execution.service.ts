@@ -75,10 +75,11 @@ async function executeApprovedProposalPlan(
   existing: ProposalRow,
   policy: PolicyRow,
   input: DecideProposalInput,
-  actorId: string,
+  runtime: { actor: AuthActor; bindings: RuntimeBindings },
   requestId: string | undefined,
   now: Date
 ): Promise<void> {
+  const actorId = runtime.actor.userId
   const proposedPayload = parseJsonObjectSafe(existing.proposedPayloadJson)
   if (!proposedPayload) throw new BadRequestError('Isi saran tidak valid')
   const effectivePayload = input.modifiedPayload
@@ -97,7 +98,8 @@ async function executeApprovedProposalPlan(
     decisionNote: input.decisionNote,
     idempotencyKey: input.idempotencyKey,
     requestId,
-    now
+    now,
+    runtime
   })
 
   if (plan.kind === 'stale_conflict') {
@@ -283,7 +285,7 @@ export async function decidePendingProposal(
     existing,
     policy,
     input,
-    actor.userId,
+    { actor, bindings },
     requestId,
     now
   )
