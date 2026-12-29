@@ -5,6 +5,7 @@ import { requestId } from 'hono/request-id'
 import { BadRequestError } from '@/server/api/errors'
 import { csrfProtectionMiddleware } from '@/server/api/middleware/csrf'
 import { globalErrorHandler } from '@/server/api/middleware/error-handler'
+import { maintenanceMiddleware } from '@/server/api/middleware/maintenance'
 import { apiRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
 import { requestLoggerMiddleware } from '@/server/api/middleware/request-logger'
 import { securityHeadersMiddleware } from '@/server/api/middleware/security-headers'
@@ -26,6 +27,8 @@ import { createImportsController } from '@/server/modules/imports/imports.contro
 import { createMediaController } from '@/server/modules/media/media.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
 import { createNotificationsController } from '@/server/modules/notifications/notifications.controller'
+import { createPlatformController } from '@/server/modules/platform/platform.controller'
+import { createTelemetryController } from '@/server/modules/platform/platform-telemetry.controller'
 import { createPosController } from '@/server/modules/pos/pos.controller'
 import { createPulseController } from '@/server/modules/pulse/pulse.controller'
 import { createRolesController } from '@/server/modules/roles/roles.controller'
@@ -95,6 +98,7 @@ export function createApiApp() {
   })
   app.use('*', csrfProtectionMiddleware())
   app.use('*', apiRateLimitMiddleware())
+  app.use('*', maintenanceMiddleware())
 
   app.onError(globalErrorHandler)
   app.notFound((c) =>
@@ -126,6 +130,8 @@ export function createApiApp() {
     .route(API_ROUTES.CHAT, createChatController())
     .route(API_ROUTES.SEARCH, createSearchController())
     .route(API_ROUTES.ADMIN, createAdminController())
+    .route(API_ROUTES.PLATFORM, createPlatformController())
+    .route(API_ROUTES.TELEMETRY, createTelemetryController())
     .route(API_ROUTES.INTERNAL, createCronController())
 }
 

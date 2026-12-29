@@ -13,108 +13,24 @@ import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { verifyAdminReauthPassword } from '@/server/modules/platform/platform.service'
 import type { CursorPage } from '@/shared/api-contract'
+import { updateWorkspaceStatusBatch } from './admin-mutations.repository'
+import { aggregateSummaryDto } from './admin-summary'
 import {
   findWorkspaceDetailNonPii,
   listWorkspacesCursor,
   loadPlatformSummaryCounts,
-  loadWorkspaceStatsMap,
-  updateWorkspaceStatusBatch
+  loadWorkspaceStatsMap
 } from './admin.repository'
 import type {
   AdminPlatformSummaryDto,
   AdminWorkspaceDetailDto,
   AdminWorkspaceListItemDto,
   ListAdminWorkspacesQuery,
-  RawSummaryCounts,
   UpdateWorkspaceStatusInput,
   UpdateWorkspaceStatusResultDto
 } from './admin.types'
-
-function aggregateSummaryDto(raw: RawSummaryCounts, now: Date): AdminPlatformSummaryDto {
-  let activeUsers = 0
-  let deletedUsers = 0
-  for (const row of raw.userRows) {
-    if (row.deletedAt === null) {
-      activeUsers += Number(row.count)
-    } else {
-      deletedUsers += Number(row.count)
-    }
-  }
-
-  let activeWorkspaces = 0
-  let suspendedWorkspaces = 0
-  const byBusinessType: Record<string, number> = {}
-  for (const row of raw.wsRows) {
-    const cnt = Number(row.count)
-    if (row.status === 'active') activeWorkspaces += cnt
-    if (row.status === 'suspended') suspendedWorkspaces += cnt
-    byBusinessType[row.businessType] = (byBusinessType[row.businessType] ?? 0) + cnt
-  }
-
-  let posTotal = 0
-  let posVoided = 0
-  for (const row of raw.txRows) {
-    const cnt = Number(row.count)
-    posTotal += cnt
-    if (row.status === 'voided') posVoided += cnt
-  }
-
-  let importsRealCount = 0
-  let importsSyntheticCount = 0
-  let totalR2Bytes = 0
-  for (const row of raw.importRows) {
-    const cnt = Number(row.count)
-    totalR2Bytes += Number(row.totalBytes)
-    if (row.isSynthetic) {
-      importsSyntheticCount += cnt
-    } else {
-      importsRealCount += cnt
-    }
-  }
-
-  let totalRunsCount = 0
-  let totalInputTokens = 0
-  let totalOutputTokens = 0
-  const runsByStatus: Record<string, number> = {}
-  for (const row of raw.runRows) {
-    const cnt = Number(row.count)
-    totalRunsCount += cnt
-    totalInputTokens += Number(row.inputTokens)
-    totalOutputTokens += Number(row.outputTokens)
-    runsByStatus[row.status] = cnt
-  }
-
-  const proposalsByStatus: Record<string, number> = {}
-  for (const row of raw.proposalRows) {
-    proposalsByStatus[row.status] = Number(row.count)
-  }
-
-  return {
-    users: { activeCount: activeUsers, deletedCount: deletedUsers },
-    workspaces: {
-      totalActiveCount: activeWorkspaces,
-      suspendedCount: suspendedWorkspaces,
-      byBusinessType
-    },
-    operations: {
-      activeProductsCount: raw.productsCount,
-      posTransactionsCount: posTotal,
-      posVoidedCount: posVoided,
-      importsRealCount,
-      importsSyntheticCount,
-      totalR2Bytes
-    },
-    ai: {
-      totalRunsCount,
-      totalInputTokens,
-      totalOutputTokens,
-      runsByStatus,
-      proposalsByStatus
-    },
-    generatedAt: now.toISOString()
-  }
-}
 
 function computeStuckIndicators(
   productsCount: number,
@@ -274,8 +190,11 @@ export async function updatePlatformWorkspaceStatus(
   if (!detail) {
     throw new NotFoundError('Toko tidak ditemukan')
   }
-  if (input.status === 'suspended' && !input.suspendedReason?.trim()) {
-    throw new BadRequestError('Alasan penangguhan toko wajib diisi')
+  if (input.status === 'suspended') {
+    if (!input.suspendedReason?.trim()) {
+      throw new BadRequestError('Alasan penangguhan toko wajib diisi')
+    }
+    await verifyAdminReauthPassword(bindings, actor.userId, input.currentPassword)
   }
   const now = new Date()
   const reason = input.status === 'suspended' ? (input.suspendedReason?.trim() ?? null) : null

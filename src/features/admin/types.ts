@@ -1,4 +1,43 @@
 import type { AiAgentRunStatus, BusinessType, WorkspaceStatus } from '@/shared/enums'
+import type {
+  BroadcastContentInput,
+  BroadcastDto,
+  BroadcastKind,
+  BroadcastOverviewDto,
+  CreateBroadcastInput
+} from '@/shared/broadcast-schemas'
+import type {
+  AdminPlatformControlsDto,
+  AdminStuckFilter,
+  UpdatePlatformControlsInput
+} from '@/shared/platform-schemas'
+
+export type {
+  AdminAlertPulseDto,
+  AdminAuditDto,
+  AdminUserDto,
+  AdminUserFilter,
+  IncidentDto,
+  IncidentScope,
+  IncidentSeverity,
+  IncidentViewFilter,
+  ListAdminAuditQuery,
+  ListAdminUsersQuery,
+  ListIncidentsQuery,
+  MonitoringOverviewDto,
+  MonitoringSystemDto,
+  MonitoringTrendsDto,
+  TrendDays,
+  UpdateUserAccessInput
+} from '@/shared/monitoring-schemas'
+export type { AdminPlatformControlsDto, AdminStuckFilter, UpdatePlatformControlsInput }
+export type {
+  BroadcastContentInput,
+  BroadcastDto,
+  BroadcastKind,
+  BroadcastOverviewDto,
+  CreateBroadcastInput
+}
 
 export type AdminPlatformSummary = {
   users: {
@@ -84,4 +123,12 @@ export type AdminWorkspaceDetail = AdminWorkspaceItem & {
 export type UpdateAdminWorkspaceStatusPayload = {
   status: WorkspaceStatus
   suspendedReason?: string | null
+  currentPassword?: string
+}
+
+export type WatchOutcome = {
+  runId: string | null
+  opened: number
+  resolved: number
+  active: number
 }

@@ -1,31 +1,82 @@
 'use client'
 
-import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
-import { NadiLogo } from '@/components/layout/nadi-logo'
+import { useEffect } from 'react'
+import { ArrowsClockwiseIcon, IconContext } from '@phosphor-icons/react'
+import { SystemStateScreen } from '@/components/layout/system-state-screen'
 import { Button } from '@/components/ui/button'
-import { ROUTES } from '@/shared/routes'
+import {
+  extractErrorDigest,
+  isChunkLoadFailure,
+  reportClientErrorSafe
+} from '@/lib/platform-status'
+import './css/globals.css'
 
-export default function GlobalErrorPage({ reset }: { reset: () => void }) {
+export default function GlobalErrorPage({
+  error,
+  reset,
+  retry
+}: {
+  error?: unknown
+  reset?: () => void
+  retry?: () => void
+}) {
+  const digest = extractErrorDigest(error)
+  const isChunkError = isChunkLoadFailure(error)
+
+  useEffect(() => {
+    const prefersDark =
+      typeof window !== 'undefined' &&
+      (window.localStorage?.getItem('theme') === 'dark' ||
+        (window.localStorage?.getItem('theme') !== 'light' &&
+          window.matchMedia?.('(prefers-color-scheme: dark)').matches))
+    document.documentElement.classList.toggle('dark', Boolean(prefersDark))
+    reportClientErrorSafe({
+      code: isChunkError ? 'CHUNK_LOAD_ERROR' : 'GLOBAL_ERROR',
+      routePattern: typeof window !== 'undefined' ? window.location.pathname : '/',
+      digest
+    })
+  }, [digest, isChunkError])
+
+  function handleReload() {
+    if (!isChunkError && (retry || reset)) {
+      ;(retry ?? reset)?.()
+      return
+    }
+    window.location.reload()
+  }
+
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
       <head>
         <title>Gangguan Aplikasi | Nadi Web</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
       </head>
-      <body className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
-        <main className="flex max-w-md flex-col items-start gap-4">
-          <a href={ROUTES.HOME} className="mb-2 inline-flex min-h-9 items-center rounded-lg">
-            <NadiLogo />
-          </a>
-          <h1 className="type-heading">Aplikasi mengalami gangguan</h1>
-          <p className="type-body text-muted-foreground">
-            Muat ulang aplikasi untuk melanjutkan pekerjaanmu.
-          </p>
-          <Button type="button" onClick={() => reset()}>
-            <ArrowsClockwiseIcon weight="duotone" data-icon="inline-start" aria-hidden="true" />
-            <span>Muat Ulang</span>
-          </Button>
-        </main>
+      <body className="min-h-dvh bg-background text-foreground antialiased">
+        <IconContext.Provider value={{ weight: 'duotone', size: 16 }}>
+          <main>
+            <SystemStateScreen
+              layout="page"
+              tone={isChunkError ? 'info' : 'destructive'}
+              icon={isChunkError ? 'update' : 'error'}
+              title={isChunkError ? 'Ada versi baru Nadi Web' : 'Aplikasi mengalami gangguan'}
+              description={
+                isChunkError
+                  ? 'Versi terbaru aplikasi sudah tersedia. Muat ulang aplikasi untuk melanjutkan.'
+                  : 'Halaman utama belum bisa dimuat saat ini. Muat ulang aplikasi untuk mencoba lagi.'
+              }
+              dataSafeNote="Datamu tetap aman."
+              referenceCode={digest}
+              usePlainBrandLink
+              primaryAction={
+                <Button type="button" onClick={handleReload}>
+                  <ArrowsClockwiseIcon data-icon="inline-start" aria-hidden="true" />
+                  <span>Muat Ulang Aplikasi</span>
+                </Button>
+              }
+            />
+          </main>
+        </IconContext.Provider>
       </body>
     </html>
   )

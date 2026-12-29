@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { resolveSafeNextPath } from '@/shared/auth-schemas'
 import { SYSTEM_ROLE_SLUGS } from '@/shared/permissions'
 import {
+  buildAdminPath,
   buildDashboardEntryHref,
   buildDashboardPath,
   isLegacyDashboardPath,
@@ -13,6 +14,7 @@ import {
 } from '@/shared/routes'
 import {
   isQueryParamsEqual,
+  sanitizeAdminSubpathQuery,
   sanitizeAuthPageQuery,
   sanitizeDashboardSubpathQuery
 } from '@/shared/url-hygiene'
@@ -52,7 +54,10 @@ function sanitizeProtectedUrl(pathname: string, searchParams: URLSearchParams): 
     return formatUrlWithParams(ROUTES.DASHBOARD, clean)
   }
   const parsed = parseDashboardPath(pathname)
-  if (parsed.isAdmin) return ROUTES.ADMIN
+  if (parsed.isAdmin) {
+    const cleanParams = sanitizeAdminSubpathQuery(parsed.subpath, searchParams)
+    return formatUrlWithParams(buildAdminPath(parsed.subpath), cleanParams)
+  }
   if (parsed.roleSlug) {
     const mappedRole = LEGACY_ROLE_SLUG_MAP[parsed.roleSlug] ?? parsed.roleSlug
     const cleanParams = sanitizeDashboardSubpathQuery(parsed.subpath, searchParams)
@@ -98,15 +103,21 @@ export function proxy(request: NextRequest) {
   }
 
   if (isLegacyDashboardPath(pathname)) {
-    const legacyTarget =
-      pathname === '/admin' || pathname.startsWith('/admin/')
-        ? ROUTES.ADMIN
-        : buildDashboardEntryHref(
-            formatUrlWithParams(
-              normalizeDashboardSubpath(pathname),
-              sanitizeDashboardSubpathQuery(normalizeDashboardSubpath(pathname), searchParams)
-            )
+    const isLegacyAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
+    const legacyAdminSubpath = isLegacyAdmin
+      ? normalizeDashboardSubpath(pathname.slice('/admin'.length))
+      : ''
+    const legacyTarget = isLegacyAdmin
+      ? formatUrlWithParams(
+          buildAdminPath(legacyAdminSubpath),
+          sanitizeAdminSubpathQuery(legacyAdminSubpath, searchParams)
+        )
+      : buildDashboardEntryHref(
+          formatUrlWithParams(
+            normalizeDashboardSubpath(pathname),
+            sanitizeDashboardSubpathQuery(normalizeDashboardSubpath(pathname), searchParams)
           )
+        )
     return hasSessionCookie
       ? NextResponse.redirect(new URL(legacyTarget, request.url))
       : redirectToLogin(request, legacyTarget)

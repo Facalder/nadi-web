@@ -11,12 +11,12 @@ import {
   CookingPotIcon,
   FileArrowUpIcon,
   FolderSimpleIcon,
+  ForkKnifeIcon,
   GearSixIcon,
   ListChecksIcon,
   ListMagnifyingGlassIcon,
   PackageIcon,
   ReceiptIcon,
-  ShieldCheckIcon,
   SquaresFourIcon,
   TagIcon,
   TruckIcon,
@@ -24,7 +24,14 @@ import {
   WalletIcon
 } from '@phosphor-icons/react'
 import { hasPermission, type Permission } from '@/shared/permissions'
-import { buildDashboardPath, DASHBOARD_SUBPATHS, ROUTES } from '@/shared/routes'
+import {
+  buildDashboardPath,
+  DASHBOARD_SUBPATHS,
+  parseDashboardPath,
+  resolveDashboardSubpath,
+  resolveDefaultDashboardSubpath,
+  ROUTES
+} from '@/shared/routes'
 
 export type NavIcon = ComponentType<{
   weight?: 'duotone' | 'regular' | 'bold'
@@ -40,6 +47,7 @@ export type DashboardNavItem = {
   requireSuperAdmin?: boolean
   isAbsoluteHref?: boolean
   showPendingBadge?: boolean
+  showUnseenAlerts?: boolean
 }
 
 export type DashboardNavGroup = {
@@ -88,7 +96,13 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     items: [
       {
         href: DASHBOARD_SUBPATHS.PRODUCTS,
-        label: 'Menu & Stok',
+        label: 'Menu Jual',
+        icon: ForkKnifeIcon,
+        anyPermissions: ['products:read']
+      },
+      {
+        href: DASHBOARD_SUBPATHS.RAW_MATERIALS,
+        label: 'Bahan Baku',
         icon: PackageIcon,
         anyPermissions: ['products:read']
       },
@@ -198,13 +212,10 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
 export const PINNED_NAV_GROUP: DashboardNavGroup = {
   label: 'Pengaturan',
   items: [
-    { href: DASHBOARD_SUBPATHS.SETTINGS, label: 'Pengaturan', icon: GearSixIcon },
     {
-      href: ROUTES.ADMIN,
-      label: 'Panel Platform',
-      icon: ShieldCheckIcon,
-      requireSuperAdmin: true,
-      isAbsoluteHref: true
+      href: DASHBOARD_SUBPATHS.SETTINGS,
+      label: 'Pengaturan',
+      icon: GearSixIcon
     }
   ]
 }
@@ -222,4 +233,31 @@ export function canAccessPermissions(
   if (!required || required.length === 0) return true
   if (!effectivePermissions || effectivePermissions.length === 0) return false
   return required.some((perm) => hasPermission(effectivePermissions, perm))
+}
+
+export function canOpenDashboardPage(
+  subpath: string,
+  effectivePermissions: readonly Permission[] | undefined
+): boolean {
+  const item = DASHBOARD_NAV_GROUPS.flatMap((group) => group.items).find((i) => i.href === subpath)
+  return canAccessPermissions(effectivePermissions, item?.anyPermissions)
+}
+
+export function resolveWorkspaceLanding(
+  roleSlug: string,
+  permissions: readonly Permission[],
+  requested?: string | null
+): string {
+  const home = buildDashboardPath(roleSlug, resolveDefaultDashboardSubpath(permissions))
+  if (!requested) return home
+  const url = new URL(requested, 'https://nadi.invalid')
+  if (url.pathname === ROUTES.DASHBOARD) {
+    const target = resolveDashboardSubpath(url.searchParams.get('tujuan'))
+    const [subpath] = target.split('?')
+    const isUsable = target !== '' && canOpenDashboardPage(subpath, permissions)
+    return isUsable ? buildDashboardPath(roleSlug) + target : home
+  }
+  const parsed = parseDashboardPath(url.pathname)
+  const isUsable = parsed.roleSlug === roleSlug && canOpenDashboardPage(parsed.subpath, permissions)
+  return isUsable ? `${url.pathname}${url.search}` : home
 }

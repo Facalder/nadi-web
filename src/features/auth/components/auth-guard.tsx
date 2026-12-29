@@ -93,7 +93,9 @@ function useAuthGuardEffects(params: {
         predicate: (query) => query.queryKey[0] !== authQueryKeys.all[0]
       })
       const safeNext = resolveSafeNextPath(`${pathname}${window.location.search}`, ROUTES.DASHBOARD)
-      router.replace(`${ROUTES.LOGIN}?${new URLSearchParams({ tujuan: safeNext }).toString()}`)
+      router.replace(
+        `${ROUTES.LOGIN}?${new URLSearchParams({ sesi: 'berakhir', tujuan: safeNext }).toString()}`
+      )
       return
     }
     router.replace(redirectTo)

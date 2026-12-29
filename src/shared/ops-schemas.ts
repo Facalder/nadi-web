@@ -276,17 +276,4 @@ export const closeShiftFormSchema = z.object({
   notes: z.string().trim().max(240)
 })
 
-export const adminWorkspaceStatusFormSchema = z
-  .object({
-    status: z.enum(['active', 'suspended']),
-    suspendedReason: z.string().trim().max(300)
-  })
-  .superRefine((value, ctx) => {
-    if (value.status === 'suspended' && value.suspendedReason.length < 3) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['suspendedReason'],
-        message: 'Tulis alasan penonaktifan minimal 3 karakter.'
-      })
-    }
-  })
+export { adminWorkspaceStatusFormSchema } from './platform-schemas'

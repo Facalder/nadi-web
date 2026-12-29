@@ -5,13 +5,19 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
-import { EnvelopeSimpleIcon, GearSixIcon, SignOutIcon } from '@phosphor-icons/react'
+import {
+  EnvelopeSimpleIcon,
+  GearSixIcon,
+  SignOutIcon,
+  WhatsappLogoIcon
+} from '@phosphor-icons/react'
 import {
   useDashboardRoleSlug,
   useDashboardRoutes
 } from '@/components/layout/dashboard-route-context'
 import { THEME_OPTIONS } from '@/components/layout/theme-options'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -36,7 +42,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarFooter } from '@/components/ui/sidebar'
 import { useSignOutMutation } from '@/features/auth'
+import { usePlatformStatusQuery } from '@/lib/platform-status'
 import { getInitials } from '@/shared/format'
+import { normalizeWhatsappHref } from '@/shared/platform-schemas'
 import { ROUTES } from '@/shared/routes'
 
 const emptySubscribe = () => () => {}
@@ -85,6 +93,11 @@ function SupportContactDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const statusQuery = usePlatformStatusQuery({ enabled: open })
+  const contact = statusQuery.data?.supportContact
+  const waHref = normalizeWhatsappHref(contact?.whatsapp)
+  const email = contact?.email?.trim() || null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -95,7 +108,30 @@ function SupportContactDialog({
             kejadiannya agar mudah ditelusuri.
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="flex flex-col gap-4">
+          {(waHref || email) && (
+            <div className="flex flex-wrap gap-2">
+              {waHref && (
+                <Button
+                  nativeButton={false}
+                  render={<a href={waHref} target="_blank" rel="noopener noreferrer" />}
+                >
+                  <WhatsappLogoIcon data-icon="inline-start" aria-hidden="true" />
+                  <span>WhatsApp ({contact?.whatsapp})</span>
+                </Button>
+              )}
+              {email && (
+                <Button
+                  variant={waHref ? 'outline' : 'default'}
+                  nativeButton={false}
+                  render={<a href={`mailto:${email}`} />}
+                >
+                  <EnvelopeSimpleIcon data-icon="inline-start" aria-hidden="true" />
+                  <span>{email}</span>
+                </Button>
+              )}
+            </div>
+          )}
           <Card className="block gap-0 p-4 text-sm leading-relaxed text-foreground">
             <p className="font-medium">Hal yang membantu saat melapor:</p>
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
@@ -113,15 +149,18 @@ function SupportContactDialog({
 export function SidebarAccountMenu({
   userName,
   userEmail,
-  roleName
+  roleName,
+  accountHref = null
 }: {
   userName: string
   userEmail: string
   roleName: string | null
+  accountHref?: string | null
 }) {
   const router = useRouter()
   const roleSlug = useDashboardRoleSlug()
   const routes = useDashboardRoutes()
+  const settingsHref = accountHref ?? (roleSlug ? routes.SETTINGS_ACCOUNT : null)
   const { theme, setTheme } = useTheme()
   const signOutMutation = useSignOutMutation()
   const [contactOpen, setContactOpen] = useState(false)
@@ -172,19 +211,18 @@ export function SidebarAccountMenu({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <ThemeSubMenu activeTheme={activeTheme} onSelect={setTheme} />
-              {roleSlug && (
-                <DropdownMenuItem
-                  render={<Link href={routes.SETTINGS_ACCOUNT} />}
-                  className="min-h-9"
-                >
+              {settingsHref && (
+                <DropdownMenuItem render={<Link href={settingsHref} />} className="min-h-9">
                   <GearSixIcon aria-hidden="true" />
                   <span>Pengaturan akun</span>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => setContactOpen(true)}>
-                <EnvelopeSimpleIcon aria-hidden="true" />
-                <span>Hubungi bantuan</span>
-              </DropdownMenuItem>
+              {!accountHref && (
+                <DropdownMenuItem onClick={() => setContactOpen(true)}>
+                  <EnvelopeSimpleIcon aria-hidden="true" />
+                  <span>Hubungi bantuan</span>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

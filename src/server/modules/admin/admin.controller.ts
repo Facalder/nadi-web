@@ -9,10 +9,16 @@ import {
   requireAuth,
   requirePlatformRole
 } from '@/server/api/middleware/auth'
+import { authRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
+import {
+  getAdminPlatformControls,
+  updateAdminPlatformControls
+} from '@/server/modules/platform/platform.service'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { BUSINESS_TYPES, WORKSPACE_STATUSES } from '@/shared/enums'
+import { ADMIN_STUCK_FILTERS, updatePlatformControlsSchema } from '@/shared/platform-schemas'
 import { globalSearchQuerySchema } from '@/shared/search-query'
 import { searchPlatform } from './admin-search.service'
 import {
@@ -26,6 +32,7 @@ const listWorkspacesQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
   status: z.enum(WORKSPACE_STATUSES).optional(),
   businessType: z.enum(BUSINESS_TYPES).optional(),
+  stuck: z.enum(ADMIN_STUCK_FILTERS).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional()
 })
@@ -37,7 +44,8 @@ const workspaceIdParamSchema = z.object({
 const updateStatusSchema = z
   .object({
     status: z.enum(WORKSPACE_STATUSES),
-    suspendedReason: z.string().trim().max(300).nullable().optional()
+    suspendedReason: z.string().trim().max(300).nullable().optional(),
+    currentPassword: z.string().max(128).optional()
   })
   .strict()
 
@@ -78,6 +86,7 @@ export function createAdminController() {
 
   app.post(
     '/workspaces/:workspaceId/status',
+    authRateLimitMiddleware(),
     zValidator('param', workspaceIdParamSchema, zodValidationHook),
     zValidator('json', updateStatusSchema, zodValidationHook),
     async (c) => {
@@ -88,6 +97,26 @@ export function createAdminController() {
         c.req.valid('json'),
         getBindings(c),
         c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER)
+      )
+      return jsonOk(c, result)
+    }
+  )
+
+  app.get('/controls', async (c) => {
+    const result = await getAdminPlatformControls(getBindings(c))
+    return jsonOk(c, result)
+  })
+
+  app.patch(
+    '/controls',
+    authRateLimitMiddleware(),
+    zValidator('json', updatePlatformControlsSchema, zodValidationHook),
+    async (c) => {
+      const result = await updateAdminPlatformControls(
+        getActorOrThrow(c),
+        c.req.valid('json'),
+        getBindings(c),
+        c.req.header(APP_CONSTANTS.REQUEST_ID_HEADER) ?? c.get('requestId')
       )
       return jsonOk(c, result)
     }

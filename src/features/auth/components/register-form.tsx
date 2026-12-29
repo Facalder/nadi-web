@@ -17,13 +17,14 @@ import {
   TextFieldItem
 } from '@/features/auth/components/register-fields'
 import { useSignUpMutation } from '@/features/auth/hooks/use-auth'
+import { usePlatformStatusQuery } from '@/lib/platform-status'
 import { safeStorage } from '@/lib/safe-storage'
 import { registerFormSchema } from '@/shared/auth-schemas'
+import { getPublicEnv } from '@/shared/env'
 import { ROUTES } from '@/shared/routes'
 
 const PENDING_VERIFY_EMAIL_KEY = 'pending_verify_email'
 const OTP_COOLDOWN_PREFIX = 'otp_cooldown:'
-const RESEND_COOLDOWN_MS = 60000
 
 function RegisterFieldsForm({
   isSubmitting,
@@ -143,7 +144,16 @@ function RegisterFieldsForm({
 export function RegisterForm() {
   const router = useRouter()
   const signUpMutation = useSignUpMutation()
+  const statusQuery = usePlatformStatusQuery()
+  const registrationClosed = statusQuery.data?.registrationEnabled === false
   const [notice, setNotice] = useState<AuthNoticeState | null>(null)
+  const effectiveNotice: AuthNoticeState | null = registrationClosed
+    ? {
+        variant: 'warning',
+        title: 'Pendaftaran sedang ditutup sementara',
+        message: 'Pembuatan akun baru sedang dijeda oleh pengelola. Coba lagi beberapa saat lagi.'
+      }
+    : notice
 
   async function handleSubmit(value: { name: string; email: string; password: string }) {
     setNotice(null)
@@ -184,7 +194,7 @@ export function RegisterForm() {
     safeStorage.set(PENDING_VERIFY_EMAIL_KEY, trimmedEmail, 'session')
     safeStorage.set(
       `${OTP_COOLDOWN_PREFIX}${trimmedEmail}`,
-      String(Date.now() + RESEND_COOLDOWN_MS),
+      String(Date.now() + getPublicEnv().NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS * 1000),
       'session'
     )
     router.push(ROUTES.VERIFY_EMAIL)
@@ -205,10 +215,10 @@ export function RegisterForm() {
             </Link>
           </p>
         </div>
-        <AuthNoticeAlert notice={notice} onDismiss={() => setNotice(null)} />
+        <AuthNoticeAlert notice={effectiveNotice} onDismiss={() => setNotice(null)} />
       </div>
       <RegisterFieldsForm
-        isSubmitting={signUpMutation.isPending}
+        isSubmitting={signUpMutation.isPending || registrationClosed}
         onClearNotice={() => setNotice(null)}
         onSubmit={handleSubmit}
       />

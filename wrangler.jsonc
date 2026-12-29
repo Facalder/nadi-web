@@ -15,6 +15,9 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -41,6 +44,9 @@
   "env": {
     "staging": {
       "name": "nadi-web-staging",
+      "version_metadata": {
+        "binding": "CF_VERSION_METADATA"
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -58,6 +64,9 @@
     },
     "production": {
       "name": "nadi-web-production",
+      "version_metadata": {
+        "binding": "CF_VERSION_METADATA"
+      },
       "d1_databases": [
         {
           "binding": "DB",

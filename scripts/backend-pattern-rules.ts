@@ -4,7 +4,8 @@ import type { RuleViolation } from './complexity-rules'
 const ENV_ALLOWLIST = new Set(['src/server/env.ts', 'src/shared/env.ts', 'src/instrumentation.ts'])
 const HARD_DELETE_REPOS = new Set(['trash', 'session', 'auth', 'verification'])
 const HARD_DELETE_REPO_FILES = new Set([
-  'src/server/modules/workspace/workspace-deletion.repository.ts'
+  'src/server/modules/workspace/workspace-deletion.repository.ts',
+  'src/server/modules/platform/platform-telemetry.repository.ts'
 ])
 
 function checkGlobalServerRules(facts: FileAstFacts): RuleViolation[] {
