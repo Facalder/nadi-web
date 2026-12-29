@@ -174,6 +174,14 @@ export function assertMemberUpdateAllowed(params: {
     throw new BadRequestError('Kamu tidak dapat menonaktifkan keanggotaan diri sendiri')
   }
   if (
+    params.actorSystemKey !== 'owner' &&
+    params.existingUserId === params.actorUserId &&
+    params.input.roleId &&
+    params.input.roleId !== params.existingRoleId
+  ) {
+    throw new ForbiddenError('Kamu tidak dapat mengubah jabatanmu sendiri', 'SELF_ROLE_EDIT_DENIED')
+  }
+  if (
     params.workspaceOwnerId === params.existingUserId &&
     (params.input.isActive === false ||
       (params.input.roleId && params.input.roleId !== params.existingRoleId))

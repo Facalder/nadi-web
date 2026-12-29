@@ -1,12 +1,61 @@
 import 'server-only'
 import { RateLimitError } from '@/server/api/errors'
-import { buildOtpCooldownKey, OTP_RESEND_COOLDOWN_SECONDS } from '@/server/auth/better-auth-hooks'
-import type { OtpEmailPurpose } from '@/server/mail/templates'
+import { buildOtpCooldownKey, getOtpResendCooldownSeconds } from '@/server/auth/better-auth-hooks'
 import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getLogger } from '@/server/logging/logger'
+import type { OtpEmailPurpose } from '@/server/mail/templates'
+import { acquireAtomicCooldown, releaseAtomicCooldown } from '@/server/rate-limit/d1-store'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { forwardBetterAuthJson } from './auth.service'
+
+async function claimEmailCooldown(
+  cooldownKey: string,
+  bindings: RuntimeBindings,
+  message: string
+): Promise<void> {
+  const cooldownSeconds = getOtpResendCooldownSeconds()
+  const cooldownMs = cooldownSeconds * 1000
+  if (bindings.DB) {
+    try {
+      const acquired = await acquireAtomicCooldown(bindings.DB, cooldownKey, cooldownMs)
+      if (!acquired) {
+        throw new RateLimitError(message)
+      }
+      return
+    } catch (error) {
+      if (error instanceof RateLimitError) throw error
+      getLogger().warn({ err: error }, 'Gagal memeriksa cooldown email di D1, fallback ke cache')
+    }
+  }
+
+  const cache = getCacheStore(bindings.CACHE_KV, bindings)
+  try {
+    const cooldownUntil = await cache.get<number>(cooldownKey)
+    if (cooldownUntil && cooldownUntil > Date.now()) {
+      throw new RateLimitError(message)
+    }
+    await cache.set(cooldownKey, Date.now() + cooldownMs, cooldownSeconds)
+  } catch (error) {
+    if (error instanceof RateLimitError) throw error
+    getLogger().warn({ err: error }, 'Gagal memeriksa cooldown email di cache')
+  }
+}
+
+async function releaseEmailCooldown(cooldownKey: string, bindings: RuntimeBindings): Promise<void> {
+  if (bindings.DB) {
+    try {
+      await releaseAtomicCooldown(bindings.DB, cooldownKey)
+    } catch (error) {
+      getLogger().warn({ err: error }, 'Gagal membersihkan cooldown email di D1')
+    }
+  }
+  try {
+    await getCacheStore(bindings.CACHE_KV, bindings).delete(cooldownKey)
+  } catch (error) {
+    getLogger().warn({ err: error }, 'Gagal membersihkan cooldown email di cache')
+  }
+}
 
 export async function guardAndForwardSendVerificationOtp(
   request: Request,
@@ -15,26 +64,14 @@ export async function guardAndForwardSendVerificationOtp(
 ): Promise<Response> {
   const normalizedEmail = input.email.trim().toLowerCase()
   const isSynthetic = normalizedEmail.endsWith(APP_CONSTANTS.SYNTHETIC_LOGIN_DOMAIN)
-  const cache = getCacheStore(bindings.CACHE_KV, bindings)
   const cooldownKey = buildOtpCooldownKey(input.type, normalizedEmail)
 
   if (!isSynthetic) {
-    try {
-      const cooldownUntil = await cache.get<number>(cooldownKey)
-      if (cooldownUntil && cooldownUntil > Date.now()) {
-        throw new RateLimitError('Tunggu sebentar sebelum meminta kode verifikasi baru.')
-      }
-      await cache.set(
-        cooldownKey,
-        Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000,
-        OTP_RESEND_COOLDOWN_SECONDS
-      )
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        throw error
-      }
-      getLogger().warn({ err: error }, 'Gagal memeriksa cooldown OTP di cache')
-    }
+    await claimEmailCooldown(
+      cooldownKey,
+      bindings,
+      'Tunggu sebentar sebelum meminta kode verifikasi baru.'
+    )
   }
 
   const response = await forwardBetterAuthJson(
@@ -44,11 +81,40 @@ export async function guardAndForwardSendVerificationOtp(
   )
 
   if (!response.ok && !isSynthetic) {
-    try {
-      await cache.delete(cooldownKey)
-    } catch (error) {
-      getLogger().warn({ err: error }, 'Gagal membersihkan cooldown OTP pasca error')
-    }
+    await releaseEmailCooldown(cooldownKey, bindings)
+  }
+
+  return response
+}
+
+export async function guardAndForwardPasswordReset(
+  request: Request,
+  input: { email: string; redirectTo?: string },
+  bindings: RuntimeBindings
+): Promise<Response> {
+  const normalizedEmail = input.email.trim().toLowerCase()
+  const isSynthetic = normalizedEmail.endsWith(APP_CONSTANTS.SYNTHETIC_LOGIN_DOMAIN)
+  const cooldownKey = `pwd-reset-cooldown:${normalizedEmail}`
+
+  if (!isSynthetic) {
+    await claimEmailCooldown(
+      cooldownKey,
+      bindings,
+      'Tunggu sebentar sebelum meminta tautan atur ulang kata sandi lagi.'
+    )
+  }
+
+  const response = await forwardBetterAuthJson(
+    request,
+    {
+      email: normalizedEmail,
+      ...(input.redirectTo ? { redirectTo: input.redirectTo } : {})
+    },
+    bindings
+  )
+
+  if (!response.ok && !isSynthetic) {
+    await releaseEmailCooldown(cooldownKey, bindings)
   }
 
   return response

@@ -2,6 +2,7 @@ import 'server-only'
 import { ConflictError, NotFoundError } from '@/server/api/errors'
 import { requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
+import { getServerEnv } from '@/server/env'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
 import { isWorkspaceKillSwitchActive } from './chat.repository'
@@ -16,6 +17,7 @@ import {
   parseWorkflowActionConfig,
   parseWorkflowCondition
 } from './chat-workflow-runner'
+import { assertWorkflowPermissions } from './chat-workflow-permissions'
 import {
   countWorkspaceWorkflows,
   findWorkspaceWorkflow,
@@ -24,8 +26,6 @@ import {
   softDeleteWorkflowBatch,
   updateWorkflowBatch
 } from './chat-workflows.repository'
-
-const MAX_WORKSPACE_WORKFLOWS = 20
 
 function mapWorkflow(row: {
   id: string
@@ -69,6 +69,12 @@ export async function createWorkflow(
   requestId?: string
 ): Promise<ChatWorkflowDto> {
   const workspace = requireActiveWorkspace(actor)
+  assertWorkflowPermissions(
+    workspace.effectivePermissions,
+    input.triggerType,
+    input.actionType,
+    input.actionConfig?.secondaryActionType
+  )
   const db = requireDb(bindings)
   if (await isWorkspaceKillSwitchActive(db, workspace.workspaceId)) {
     throw new ConflictError(
@@ -76,10 +82,11 @@ export async function createWorkflow(
       'KILL_SWITCH_ACTIVE'
     )
   }
+  const maxWorkflows = getServerEnv(bindings).AI_MAX_WORKFLOWS_PER_WORKSPACE
   const currentTotal = await countWorkspaceWorkflows(db, workspace.workspaceId)
-  if (currentTotal >= MAX_WORKSPACE_WORKFLOWS) {
+  if (currentTotal >= maxWorkflows) {
     throw new ConflictError(
-      `Batas maksimum ${MAX_WORKSPACE_WORKFLOWS} pengingat otomatis per toko sudah tercapai`,
+      `Batas maksimum ${maxWorkflows} pengingat otomatis per toko sudah tercapai`,
       'WORKFLOW_LIMIT_REACHED'
     )
   }
@@ -139,6 +146,12 @@ export async function updateWorkflow(
   if (!existing) {
     throw new NotFoundError('Pengingat otomatis tidak ditemukan')
   }
+  assertWorkflowPermissions(
+    workspace.effectivePermissions,
+    existing.triggerType,
+    existing.actionType,
+    parseWorkflowActionConfig(existing.actionConfigJson).secondaryActionType
+  )
   const nextPatch = {
     name:
       input.name !== undefined ? redactFreeTextPii(input.name.trim()).slice(0, 80) : existing.name,
@@ -164,6 +177,13 @@ export async function updateWorkflow(
     input.actionType === undefined &&
     input.condition === undefined &&
     input.actionConfig === undefined
+
+  assertWorkflowPermissions(
+    workspace.effectivePermissions,
+    nextPatch.triggerType,
+    nextPatch.actionType,
+    parseWorkflowActionConfig(nextPatch.actionConfigJson).secondaryActionType
+  )
 
   await updateWorkflowBatch(db, {
     workspaceId: workspace.workspaceId,
@@ -197,6 +217,12 @@ export async function runWorkflowNow(
   if (!existing) {
     throw new NotFoundError('Pengingat otomatis tidak ditemukan')
   }
+  assertWorkflowPermissions(
+    workspace.effectivePermissions,
+    existing.triggerType,
+    existing.actionType,
+    parseWorkflowActionConfig(existing.actionConfigJson).secondaryActionType
+  )
   const result = await executeWorkflowNow({
     db,
     bindings,

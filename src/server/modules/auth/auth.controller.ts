@@ -3,14 +3,16 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zodValidationHook } from '@/server/api/async-handler'
+import { ForbiddenError } from '@/server/api/errors'
 import { getActorOrThrow, getBindings, requireAuth } from '@/server/api/middleware/auth'
 import { authRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
 import { jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { getEffectivePlatformControls } from '@/server/modules/platform/platform.service'
 import { sendVerificationOtpRequestSchema } from '@/shared/auth-schemas'
+import { APP_CONSTANTS } from '@/shared/constants'
 import { accountProfileFormSchema } from '@/shared/ops-schemas'
-import { guardAndForwardSendVerificationOtp } from './auth-otp-guard'
+import { guardAndForwardPasswordReset, guardAndForwardSendVerificationOtp } from './auth-otp-guard'
 import {
   listAccountDevices,
   revokeAccountDevice,
@@ -38,8 +40,18 @@ const firstPasswordSchema = z
       .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH),
     newPassword: z
       .string()
-      .min(APP_CONSTANTS.MIN_PASSWORD_LENGTH, 'Password baru minimal 8 karakter')
+      .min(
+        APP_CONSTANTS.MIN_PASSWORD_LENGTH,
+        `Password baru minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter`
+      )
       .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH)
+  })
+  .strict()
+
+const requestPasswordResetSchema = z
+  .object({
+    email: z.string().trim().email('Format email tidak valid').max(255),
+    redirectTo: z.string().trim().url('URL tujuan tidak valid').max(500).optional()
   })
   .strict()
 
@@ -62,6 +74,70 @@ function registerDeviceRoutes(router: Hono<AppEnv>) {
     )
     return jsonOk(c, result)
   })
+}
+
+function registerBetterAuthAllowlist(router: Hono<AppEnv>) {
+  router.post('/sign-up/email', authRateLimitMiddleware(), async (c) => {
+    const bindings = getBindings(c)
+    const controls = await getEffectivePlatformControls(bindings)
+    if (!controls.registrationEnabled) {
+      throw new ForbiddenError(
+        'Pendaftaran akun baru sedang ditutup sementara.',
+        'REGISTRATION_DISABLED'
+      )
+    }
+    return forwardBetterAuthRequest(c.req.raw, bindings)
+  })
+
+  router.post('/sign-in/email', authRateLimitMiddleware(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post('/sign-in/email-otp', authRateLimitMiddleware(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post('/sign-out', authRateLimitMiddleware(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post(
+    '/email-otp/send-verification-otp',
+    authRateLimitMiddleware(),
+    zValidator('json', sendVerificationOtpRequestSchema, zodValidationHook),
+    async (c) => guardAndForwardSendVerificationOtp(c.req.raw, c.req.valid('json'), getBindings(c))
+  )
+
+  router.post('/email-otp/verify-email', authRateLimitMiddleware(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post(
+    '/request-password-reset',
+    authRateLimitMiddleware(),
+    zValidator('json', requestPasswordResetSchema, zodValidationHook),
+    async (c) => guardAndForwardPasswordReset(c.req.raw, c.req.valid('json'), getBindings(c))
+  )
+
+  router.get('/reset-password/:token', async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post('/reset-password', authRateLimitMiddleware(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post('/change-password', authRateLimitMiddleware(), requireAuth(), async (c) =>
+    forwardBetterAuthRequest(c.req.raw, getBindings(c))
+  )
+
+  router.post(
+    '/update-user',
+    authRateLimitMiddleware(),
+    requireAuth(),
+    zValidator('json', accountProfileFormSchema.strict(), zodValidationHook),
+    async (c) => forwardBetterAuthJson(c.req.raw, c.req.valid('json'), getBindings(c))
+  )
 }
 
 export function createAuthController() {
@@ -110,27 +186,7 @@ export function createAuthController() {
     }
   )
 
-  router.post(
-    '/email-otp/send-verification-otp',
-    authRateLimitMiddleware(),
-    zValidator('json', sendVerificationOtpRequestSchema, zodValidationHook),
-    async (c) => {
-      const input = c.req.valid('json')
-      return guardAndForwardSendVerificationOtp(c.req.raw, input, getBindings(c))
-    }
-  )
-
-  router.post(
-    '/update-user',
-    authRateLimitMiddleware(),
-    requireAuth(),
-    zValidator('json', accountProfileFormSchema.strict(), zodValidationHook),
-    async (c) => forwardBetterAuthJson(c.req.raw, c.req.valid('json'), getBindings(c))
-  )
-
-  router.all('/*', authRateLimitMiddleware(), async (c) => {
-    return forwardBetterAuthRequest(c.req.raw, getBindings(c))
-  })
+  registerBetterAuthAllowlist(router)
 
   return router
 }

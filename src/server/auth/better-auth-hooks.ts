@@ -5,6 +5,7 @@ import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { user, verification, workspaceMembers, workspaces } from '@/server/db/schema'
+import { getServerEnv } from '@/server/env'
 import { getLogger } from '@/server/logging/logger'
 import { sendEmailWithResend } from '@/server/mail/resend'
 import {
@@ -12,11 +13,14 @@ import {
   buildPasswordChangedEmail,
   type OtpEmailPurpose
 } from '@/server/mail/templates'
+import { acquireAtomicCooldown } from '@/server/rate-limit/d1-store'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { ROUTES } from '@/shared/routes'
-import { getPublicEnv } from '@/shared/env'
+import { formatDurationLabelId, getPublicEnv } from '@/shared/env'
 
-export const OTP_RESEND_COOLDOWN_SECONDS = 60
+export function getOtpResendCooldownSeconds(): number {
+  return getPublicEnv().NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS
+}
 
 export function buildOtpCooldownKey(type: OtpEmailPurpose, email: string): string {
   return `otp-cooldown:${type}:${email.trim().toLowerCase()}`
@@ -134,22 +138,33 @@ export async function handleSendVerificationOtp(params: {
     return
   }
 
+  const serverEnv = getServerEnv(params.bindings)
+  const cooldownSeconds = getOtpResendCooldownSeconds()
   await sendEmailWithResend(
     await buildOtpEmail({
       to: normalizedEmail,
       name: record.name,
       otp: params.otp,
       type: params.type,
-      appUrl: getPublicEnv().NEXT_PUBLIC_APP_URL
+      appUrl: getPublicEnv().NEXT_PUBLIC_APP_URL,
+      expiresInLabel: formatDurationLabelId(serverEnv.AUTH_OTP_EXPIRES_IN_SECONDS)
     }),
     params.bindings
   )
 
+  const cooldownKey = buildOtpCooldownKey(params.type, normalizedEmail)
+  if (params.bindings.DB) {
+    try {
+      await acquireAtomicCooldown(params.bindings.DB, cooldownKey, cooldownSeconds * 1000)
+    } catch (error) {
+      getLogger().warn({ err: error }, 'Gagal menulis cooldown OTP ke D1')
+    }
+  }
   try {
     await getCacheStore(params.bindings.CACHE_KV, params.bindings).set(
-      buildOtpCooldownKey(params.type, normalizedEmail),
-      Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000,
-      OTP_RESEND_COOLDOWN_SECONDS
+      cooldownKey,
+      Date.now() + cooldownSeconds * 1000,
+      cooldownSeconds
     )
   } catch (error) {
     getLogger().warn({ err: error }, 'Gagal menulis cooldown OTP ke cache')
