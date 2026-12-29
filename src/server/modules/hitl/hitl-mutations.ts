@@ -10,7 +10,7 @@ import {
   auditLogs,
   workspaceAiPolicies
 } from '@/server/db/schema'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeProposalExpiryDate } from '@/server/api/module-helpers'
 import type {
   AiAgentRunStatus,
   AiAgentTriggerType,
@@ -88,7 +88,7 @@ export async function persistScanResultBatch(
     now: Date
   }
 ) {
-  const expiresAt = new Date(options.now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
+  const expiresAt = computeProposalExpiryDate(options.now)
   const validUntil = new Date(options.now.getTime() + 7 * 86_400_000)
   const stamps = { createdAt: options.now, updatedAt: options.now }
 

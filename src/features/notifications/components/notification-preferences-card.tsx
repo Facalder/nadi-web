@@ -60,6 +60,13 @@ const CATEGORY_OPTIONS: ReadonlyArray<{
     category: 'system',
     label: 'Keamanan dan sistem toko',
     description: 'Saat akses akunmu berubah atau asisten toko dijeda.'
+  },
+  {
+    category: 'product_update',
+    label: 'Email kabar fitur baru',
+    description:
+      'Khusus pemilik toko. Kabar pemeliharaan dan info penting layanan tetap dikirim lewat email.',
+    permission: 'workspace:manage'
   }
 ]
 

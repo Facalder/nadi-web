@@ -5,6 +5,7 @@ import {
   EmailParagraph
 } from '../components/email-blocks'
 import { EmailLayout } from '../components/email-layout'
+import { getPublicEnv } from '../../../shared/env'
 import { formatEmailDateTime } from '../../../shared/email-theme'
 
 export type WorkspaceDeletedEmailProps = {
@@ -12,6 +13,7 @@ export type WorkspaceDeletedEmailProps = {
   workspaceName: string
   restoreUntil: string
   dashboardUrl: string
+  retentionDays?: number
   appUrl?: string
   logoUrl?: string
 }
@@ -21,6 +23,7 @@ export function WorkspaceDeletedEmail({
   workspaceName = '',
   restoreUntil = '',
   dashboardUrl = '#',
+  retentionDays = getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS,
   appUrl,
   logoUrl
 }: WorkspaceDeletedEmailProps) {
@@ -28,7 +31,7 @@ export function WorkspaceDeletedEmail({
 
   return (
     <EmailLayout
-      preview={`Toko ${workspaceName} bisa dipulihkan dalam 30 hari.`}
+      preview={`Toko ${workspaceName} bisa dipulihkan dalam ${retentionDays} hari.`}
       appUrl={appUrl}
       logoUrl={logoUrl}
       footerNote="Pesan ini dikirim ke pemilik toko setiap kali toko dihapus."
@@ -36,8 +39,8 @@ export function WorkspaceDeletedEmail({
       <EmailHeading>Toko sudah dihapus</EmailHeading>
       <EmailParagraph>Halo {displayName},</EmailParagraph>
       <EmailParagraph>
-        Toko {workspaceName} sudah dihapus. Kamu masih bisa memulihkannya dalam 30 hari, lengkap
-        dengan menu, stok, transaksi, dan karyawannya.
+        Toko {workspaceName} sudah dihapus. Kamu masih bisa memulihkannya dalam {retentionDays}{' '}
+        hari, lengkap dengan menu, stok, transaksi, dan karyawannya.
       </EmailParagraph>
       <EmailKeyValuePanel
         items={[{ label: 'Batas pemulihan', value: formatEmailDateTime(restoreUntil) }]}

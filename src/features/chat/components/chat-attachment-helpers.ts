@@ -1,3 +1,4 @@
+import { createRandomUuid } from '@/shared/random-id'
 import type { ChatAttachmentDraft } from '../types'
 
 const MAX_CSV_BYTES = 500_000
@@ -56,7 +57,7 @@ export async function readChatAttachmentFile(file: File): Promise<ChatAttachment
     }
     const { dataUrl, mimeType } = await compressImageToDataUrl(file)
     return {
-      id: crypto.randomUUID(),
+      id: createRandomUuid(),
       kind: 'image',
       name,
       mimeType,
@@ -79,7 +80,7 @@ export async function readChatAttachmentFile(file: File): Promise<ChatAttachment
     }
     const rowCount = Math.max(0, content.split(/\r?\n/).filter((line) => line.trim()).length - 1)
     return {
-      id: crypto.randomUUID(),
+      id: createRandomUuid(),
       kind: 'csv',
       name,
       mimeType: 'text/csv',

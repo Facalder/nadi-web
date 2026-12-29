@@ -6,7 +6,7 @@ import { buildInsertStatements, inIds } from '@/server/db/bulk-statements'
 import { buildEnsureCategoryStatements } from '@/server/db/product-category-helpers'
 import { productIngredients, products, stockMovements, trash } from '@/server/db/schema'
 import type { CatalogBatchPayload } from '@/shared/catalog-batch-schemas'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeTrashPurgeDate } from '@/server/api/module-helpers'
 import type { BuildExecutionContext } from './hitl-execution-ops'
 
 const MAX_PRICE_DELTA_PERCENT = 20
@@ -195,7 +195,7 @@ export async function appendBatchArchiveAndDeleteStatements(
       `"${targetName}" masih dipakai oleh resep menu aktif. Hapus atau ubah resep menunya dulu.`
     )
   }
-  const purgeAfter = new Date(ctx.now.getTime() + APP_CONSTANTS.TRASH_RETENTION_DAYS * 86_400_000)
+  const purgeAfter = computeTrashPurgeDate(ctx.now)
   stmts.push(
     ctx.db
       .update(products)

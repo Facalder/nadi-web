@@ -1,9 +1,9 @@
 import 'server-only'
-import { and, count, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { aiWorkflows, auditLogs, trash, workspaces } from '@/server/db/schema'
 import type { ChatWorkflowActionValue, ChatWorkflowTriggerValue } from '@/shared/chat-schemas'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeTrashPurgeDate } from '@/server/api/module-helpers'
 export { recordWorkflowRunBatch } from './chat-workflows-run.repository'
 
 const WORKFLOW_COLUMNS = {
@@ -50,9 +50,18 @@ export async function listActiveWorkflowsForCron(db: AppDatabase, limit = 50) {
     .from(aiWorkflows)
     .innerJoin(
       workspaces,
-      and(eq(workspaces.id, aiWorkflows.workspaceId), isNull(workspaces.deletedAt))
+      and(
+        eq(workspaces.id, aiWorkflows.workspaceId),
+        eq(workspaces.status, 'active'),
+        isNull(workspaces.deletedAt)
+      )
     )
     .where(and(eq(aiWorkflows.isActive, true), isNull(aiWorkflows.deletedAt)))
+    .orderBy(
+      sql`CASE WHEN ${aiWorkflows.lastRunAt} IS NULL THEN 0 ELSE 1 END`,
+      asc(aiWorkflows.lastRunAt),
+      asc(aiWorkflows.createdAt)
+    )
     .limit(limit)
 }
 
@@ -180,9 +189,7 @@ export async function softDeleteWorkflowBatch(
     now: Date
   }
 ) {
-  const purgeAfter = new Date(
-    params.now.getTime() + APP_CONSTANTS.TRASH_RETENTION_DAYS * 86_400_000
-  )
+  const purgeAfter = computeTrashPurgeDate(params.now)
   await db.batch([
     db
       .update(aiWorkflows)

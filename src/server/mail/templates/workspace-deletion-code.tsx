@@ -5,6 +5,7 @@ export type WorkspaceDeletionCodeEmailProps = {
   name: string
   workspaceName: string
   code: string
+  expiresInLabel?: string
   appUrl?: string
   logoUrl?: string
 }
@@ -13,6 +14,7 @@ export function WorkspaceDeletionCodeEmail({
   name = '',
   workspaceName = '',
   code = '000000',
+  expiresInLabel = '10 menit',
   appUrl,
   logoUrl
 }: WorkspaceDeletionCodeEmailProps) {
@@ -20,7 +22,7 @@ export function WorkspaceDeletionCodeEmail({
 
   return (
     <EmailLayout
-      preview={`Kode hapus toko: ${code} (berlaku 10 menit).`}
+      preview={`Kode hapus toko: ${code} (berlaku ${expiresInLabel}).`}
       appUrl={appUrl}
       logoUrl={logoUrl}
       footerNote="Toko tidak akan dihapus tanpa kode ini."
@@ -30,7 +32,7 @@ export function WorkspaceDeletionCodeEmail({
       <EmailParagraph>
         Ada permintaan menghapus toko {workspaceName}. Masukkan kode ini di layar hapus toko:
       </EmailParagraph>
-      <EmailOtpBox code={code} expiryNote="Berlaku selama 10 menit" />
+      <EmailOtpBox code={code} expiryNote={`Berlaku selama ${expiresInLabel}`} />
       <EmailCallout tone="destructive" title="Bukan kamu yang meminta?">
         Jangan bagikan kode ini. Segera ganti kata sandi, lalu keluarkan perangkat yang tidak kamu
         kenal di Pengaturan, bagian Perangkat Aktif.

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { getPublicEnv } from '@/shared/env'
 import { formatIdr } from '@/shared/format'
 import type { PurchaseOrderEntry } from '../types'
 
@@ -40,7 +41,7 @@ export function PoDeleteDialog({
         if (!next) onClose()
       }}
       title="Pindahkan belanja stok ke Sampah?"
-      description="Catatan belanja draf ini dapat dikembalikan selama 30 hari."
+      description={`Catatan belanja draf ini dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
       confirmLabel="Pindahkan ke Sampah"
       destructive
       pending={pending}

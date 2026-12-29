@@ -10,6 +10,7 @@ import {
   DataLoadingState
 } from '@/components/layout/state-views'
 import { Button } from '@/components/ui/button'
+import { getPublicEnv } from '@/shared/env'
 import { Item } from '@/components/ui/item'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuthMeQuery } from '@/features/auth'
@@ -32,7 +33,7 @@ function buildDeleteDescription(item: ProductCategory | null): string {
   const noun = isMaterial ? 'bahan' : 'menu'
   const moved =
     item.productCount > 0 ? `${item.productCount} ${noun} di dalamnya pindah ke ${fallback}. ` : ''
-  return `${moved}Kategori ${item.name} dapat dikembalikan selama 30 hari, tetapi ${noun}nya tidak ikut pindah kembali.`
+  return `${moved}Kategori ${item.name} dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari, tetapi ${noun}nya tidak ikut pindah kembali.`
 }
 
 function CategoryListBody({

@@ -2,7 +2,12 @@ import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq, gte, sum } from 'drizzle-orm'
 import { ConflictError, NotFoundError } from '@/server/api/errors'
-import { formatBusinessDate, requireActiveWorkspace, requireDb } from '@/server/api/module-helpers'
+import {
+  computeProposalExpiryDate,
+  formatBusinessDate,
+  requireActiveWorkspace,
+  requireDb
+} from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { activeProductFilter } from '@/server/db/product-filters'
@@ -19,7 +24,6 @@ import {
 } from '@/server/db/schema'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import { addDaysToDateKey } from '@/shared/calendar-dates'
-import { APP_CONSTANTS } from '@/shared/constants'
 import { formatNumberId } from '@/shared/format'
 import { buildPendingTaskGuard, listStockCountTaskRows } from './hitl-field-check.repository'
 
@@ -138,7 +142,7 @@ function buildDiscrepancyStatements(
   const { workspaceId, actorId, task, countedQty, note, proposalId, now } = params
   const delta = countedQty - task.expectedQty
   const runId = crypto.randomUUID()
-  const expiresAt = new Date(now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
+  const expiresAt = computeProposalExpiryDate(now)
   return [
     db.insert(aiAgentRuns).values({
       id: runId,

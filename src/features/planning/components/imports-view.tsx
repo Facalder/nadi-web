@@ -223,7 +223,7 @@ export function ImportsView() {
           if (!n) setDeleting(null)
         }}
         title="Pindahkan riwayat impor ke Sampah?"
-        description="Catatan berkas ini dapat dikembalikan selama 30 hari."
+        description={`Catatan berkas ini dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.removeImport.isPending}

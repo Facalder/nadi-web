@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { getPublicEnv } from '@/shared/env'
 import { ROUTES } from '@/shared/routes'
 import { buildPageSocialMetadata, SITE_METADATA } from '@/shared/site-metadata'
 
@@ -39,7 +40,7 @@ const PRIVACY_SECTIONS = [
     items: [
       'Data aplikasi disimpan pada layanan Cloudflare (basis data D1, cache sementara KV, dan penyimpanan berkas R2). Email transaksional dikirim melalui layanan Resend.',
       'Saat kamu memakai fitur asisten atau pemindaian teks, teks bebas disamarkan dari informasi pribadi dasar sebelum dikirim ke layanan pemrosesan bahasa.',
-      'Data toko yang kamu hapus dipindahkan ke Sampah terlebih dahulu dan disimpan sementara selama 30 hari sebelum dapat dibersihkan permanen.'
+      `Data toko yang kamu hapus dipindahkan ke Sampah terlebih dahulu dan disimpan sementara selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari sebelum dapat dibersihkan permanen.`
     ]
   },
   {

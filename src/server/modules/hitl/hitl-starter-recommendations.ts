@@ -44,20 +44,16 @@ export function assessStoreDataGaps(catalog: ExistingStoreCatalog): StoreDataGap
   const missingMenus = finishedGoodCount === 0
   const missingMaterials = rawMaterialCount === 0
   const missingSuppliers = supplierCount === 0
-  const missingParts: string[] = []
-  const missingLabels: string[] = []
-  if (missingMenus) {
-    missingParts.push('menus')
-    missingLabels.push('menu jual')
-  }
-  if (missingMaterials) {
-    missingParts.push('materials')
-    missingLabels.push('bahan baku')
-  }
-  if (missingSuppliers) {
-    missingParts.push('suppliers')
-    missingLabels.push('pemasok')
-  }
+  const missingParts = [
+    missingMenus && 'menus',
+    missingMaterials && 'materials',
+    missingSuppliers && 'suppliers'
+  ].filter((x): x is string => Boolean(x))
+  const missingLabels = [
+    missingMenus && 'menu jual',
+    missingMaterials && 'bahan baku',
+    missingSuppliers && 'pemasok'
+  ].filter((x): x is string => Boolean(x))
   const needsStarterSeed =
     isCatalogEmpty && catalog.salesDaysCount === 0 && catalog.customerCount === 0
   return {
@@ -74,12 +70,31 @@ export function assessStoreDataGaps(catalog: ExistingStoreCatalog): StoreDataGap
   }
 }
 
-function redactProduct(item: StarterSeedProduct): StarterSeedProduct {
-  return {
-    ...item,
-    name: redactFreeTextPii(item.name).slice(0, 100),
-    category: redactFreeTextPii(item.category).slice(0, 60)
-  }
+function normalizeStarterProduct(item: StarterSeedProduct): StarterSeedProduct {
+  const name = redactFreeTextPii(item.name).slice(0, 100)
+  const rawCat = redactFreeTextPii(item.category).slice(0, 60)
+  const catLower = rawCat.trim().toLowerCase()
+  const isRaw =
+    item.itemType === 'raw_material' ||
+    catLower === 'bahan baku' ||
+    item.sku.toUpperCase().startsWith('BHN-') ||
+    item.sellPriceIdr <= 0
+  return isRaw
+    ? {
+        ...item,
+        name,
+        category: 'Bahan Baku',
+        itemType: 'raw_material',
+        requiresKitchen: false,
+        sellPriceIdr: 0
+      }
+    : {
+        ...item,
+        name,
+        category: catLower === 'bahan baku' || rawCat.trim().length < 2 ? 'Menu' : rawCat,
+        itemType: 'finished_good',
+        sellPriceIdr: Math.max(1000, item.sellPriceIdr)
+      }
 }
 
 export function sanitizeStarterSeedPayload(
@@ -103,7 +118,7 @@ export function sanitizeStarterSeedPayload(
 
   const seenSkus = new Set<string>()
   const seenNames = new Set<string>()
-  const products = parsed.data.products.map(redactProduct).filter((item) => {
+  const products = parsed.data.products.map(normalizeStarterProduct).filter((item) => {
     const skuKey = item.sku.toUpperCase()
     const nameKey = item.name.toLowerCase()
     if (
@@ -142,28 +157,23 @@ export function sanitizeStarterSeedPayload(
 
   const seenSup = new Set<string>()
   const suppliers = parsed.data.suppliers
-    .map((sup) => ({
-      name: redactFreeTextPii(sup.name).slice(0, 100),
-      leadTimeDays: sup.leadTimeDays,
-      ...(sup.notes ? { notes: redactFreeTextPii(sup.notes).slice(0, 240) } : {})
+    .map((s) => ({
+      name: redactFreeTextPii(s.name).slice(0, 100),
+      leadTimeDays: s.leadTimeDays,
+      ...(s.notes ? { notes: redactFreeTextPii(s.notes).slice(0, 240) } : {})
     }))
-    .filter((sup) => {
-      const key = sup.name.toLowerCase()
+    .filter((s) => {
+      const key = s.name.toLowerCase()
       if (existingSuppliers.has(key) || seenSup.has(key)) return false
       seenSup.add(key)
       return true
     })
-
   if (products.length === 0 && suppliers.length === 0) return null
-  return {
-    businessLabel: redactFreeTextPii(parsed.data.businessLabel || fallbackBusinessLabel).slice(
-      0,
-      80
-    ),
-    products,
-    recipes,
-    suppliers
-  }
+  const businessLabel = redactFreeTextPii(parsed.data.businessLabel || fallbackBusinessLabel).slice(
+    0,
+    80
+  )
+  return { businessLabel, products, recipes, suppliers }
 }
 
 export function describeStarterCounts(payload: StarterDataSeedPayload): string {

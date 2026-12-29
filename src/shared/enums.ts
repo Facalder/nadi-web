@@ -286,14 +286,4 @@ export const MEDIA_ASSET_CATEGORIES = [
 ] as const
 export type MediaAssetCategory = (typeof MEDIA_ASSET_CATEGORIES)[number]
 
-export const NOTIFICATION_CATEGORIES = [
-  'pos_kitchen',
-  'ai_approval',
-  'stock_alert',
-  'import',
-  'system'
-] as const
-export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
-
-export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'critical'] as const
-export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number]
+export * from './notification-enums'

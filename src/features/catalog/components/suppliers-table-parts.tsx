@@ -7,6 +7,7 @@ import type {
 } from '@/components/layout/owner-data-table'
 import { TableStatusBadge } from '@/components/layout/owner-table-cells'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult
@@ -164,7 +165,9 @@ export function SupplierModals(props: {
         }}
         title="Pindahkan pemasok ke Sampah?"
         description={
-          props.deleting ? `${props.deleting.name} dapat dikembalikan selama 30 hari.` : ''
+          props.deleting
+            ? `${props.deleting.name} dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
+            : ''
         }
         confirmLabel="Pindahkan ke Sampah"
         destructive

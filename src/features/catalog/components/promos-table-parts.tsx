@@ -7,6 +7,7 @@ import type {
 } from '@/components/layout/owner-data-table'
 import { TableCodeChip, TableStatusBadge } from '@/components/layout/owner-table-cells'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult
@@ -172,7 +173,7 @@ export function PromoModals(props: {
           if (!n) props.setDeleting(null)
         }}
         title="Pindahkan promo ke Sampah?"
-        description="Promo dapat dikembalikan selama 30 hari."
+        description={`Promo dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={props.mutations.removePromo.isPending}

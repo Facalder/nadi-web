@@ -23,7 +23,8 @@ export const CATEGORY_LABELS: Record<NotificationCategory, string> = {
   ai_approval: 'Asisten',
   stock_alert: 'Stok',
   import: 'Impor',
-  system: 'Sistem'
+  system: 'Sistem',
+  product_update: 'Kabar Nadi'
 }
 
 const timeOnlyFormatter = new Intl.DateTimeFormat('id-ID', {

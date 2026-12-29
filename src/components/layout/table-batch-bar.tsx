@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
 import { Badge } from '@/components/ui/badge'
+import { getPublicEnv } from '@/shared/env'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -261,7 +262,7 @@ export function BatchDeleteConfirmDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Pindahkan ${count} ${entityLabel} ke Sampah?`}
-      description={`${sample ? `${sample}${extra}. ` : ''}Data masih bisa dipulihkan dari halaman Sampah selama 30 hari.`}
+      description={`${sample ? `${sample}${extra}. ` : ''}Data masih bisa dipulihkan dari halaman Sampah selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
       confirmLabel={`Pindahkan ${count} ke Sampah`}
       destructive
       pending={pending}

@@ -3,6 +3,7 @@ import { NotFoundError } from '@/server/api/errors'
 import { formatBusinessDate } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
+import { getServerEnv } from '@/server/env'
 import { loadWorkspacePurchasePlan } from '@/server/modules/forecast/purchase-plan.service'
 import { addDaysToDateKey } from '@/shared/calendar-dates'
 import { APP_CONSTANTS } from '@/shared/constants'
@@ -94,8 +95,9 @@ async function analyzeStore(
     customerCount: inputs.customers.length
   }
   const gaps = assessStoreDataGaps(existingCatalog)
+  const serverEnv = getServerEnv(bindings)
   const mayAskModel =
-    options.triggerType !== 'proactive_scan' && modelRuns < APP_CONSTANTS.AI_MAX_MODEL_RUNS_PER_DAY
+    options.triggerType !== 'proactive_scan' && modelRuns < serverEnv.AI_MAX_MODEL_RUNS_PER_DAY
   const { findings, ...model } = await askModel(
     bindings,
     buildMaskedContext(inputs, sales, ownerPrefs),
@@ -123,7 +125,8 @@ async function analyzeStore(
     restockAdjustments,
     starterProposal,
     modelProposals: findings?.proposals ?? [],
-    salesDaysCount
+    salesDaysCount,
+    maxPriceChangePercent: serverEnv.AI_MAX_PRICE_CHANGE_PERCENT
   })
   const taken = new Set(suppressed)
   const proposals = candidates

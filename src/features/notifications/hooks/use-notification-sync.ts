@@ -18,7 +18,8 @@ const TOAST_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   ai_approval: 'Notifikasi Asisten',
   stock_alert: 'Peringatan Stok',
   import: 'Impor Data',
-  system: 'Sistem Toko'
+  system: 'Sistem Toko',
+  product_update: 'Kabar Nadi'
 }
 
 export function useNotificationSync(workspaceId: string | undefined): void {

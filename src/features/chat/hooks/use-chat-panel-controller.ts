@@ -5,6 +5,7 @@ import { useUnloadWarning } from '@/hooks/use-unload-warning'
 import { readDraftJson, writeDraftJson } from '@/lib/draft-storage'
 import { normalizeOperationalError } from '@/shared/api-error'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
+import { createRandomUuid } from '@/shared/random-id'
 import type { ChatAttachmentDraft, CreateWorkflowPayload } from '../types'
 import { useChatThreadsQuery, useSendChatMessageMutation, useThreadMessagesQuery } from './use-chat'
 
@@ -156,7 +157,7 @@ export function useChatPanelController(
       text.trim() || (attachments.length > 0 ? 'Tolong baca dan proses lampiran ini.' : '')
     if (!clean || isBusy) return
     const currentAttachments = options?.keepDraft ? [] : attachments
-    const targetThreadId = activeThreadId ?? crypto.randomUUID()
+    const targetThreadId = activeThreadId ?? createRandomUuid()
     setSendError(null)
     if (!options?.keepDraft) {
       setDraft('')
@@ -170,7 +171,7 @@ export function useChatPanelController(
       const result = await sendMutation.mutateAsync({
         message: clean,
         threadId: targetThreadId,
-        clientMessageId: crypto.randomUUID(),
+        clientMessageId: createRandomUuid(),
         ...(currentAttachments.length > 0
           ? { attachments: toAttachmentInputs(currentAttachments) }
           : {})

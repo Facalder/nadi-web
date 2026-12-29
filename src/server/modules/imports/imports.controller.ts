@@ -13,7 +13,7 @@ import {
 } from '@/server/api/middleware/auth'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import { IMPORT_STATUSES, IMPORT_TYPES } from '@/shared/enums'
 import { commitWorkspaceImport } from './imports-commit.service'
 import { IMPORT_SAMPLE_TEMPLATES } from './imports-file-parser'
@@ -101,12 +101,18 @@ export function createImportsController() {
   router.post(
     '/upload',
     requireWorkspacePermission('imports:manage'),
-    bodyLimit({
-      maxSize: APP_CONSTANTS.MAX_IMPORT_FILE_BYTES,
-      onError: () => {
-        throw new BadRequestError('Ukuran berkas impor melebihi batas 5 MiB', 'PAYLOAD_TOO_LARGE')
-      }
-    }),
+    async (c, next) => {
+      const maxImportMb = getPublicEnv().NEXT_PUBLIC_MAX_IMPORT_FILE_MB
+      return bodyLimit({
+        maxSize: mbToBytes(maxImportMb),
+        onError: () => {
+          throw new BadRequestError(
+            `Ukuran berkas impor melebihi batas ${maxImportMb} MB`,
+            'PAYLOAD_TOO_LARGE'
+          )
+        }
+      })(c, next)
+    },
     async (c) => {
       const body = await c.req.parseBody()
       const file = body['file']

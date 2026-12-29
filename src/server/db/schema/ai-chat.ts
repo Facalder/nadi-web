@@ -1,5 +1,5 @@
 import 'server-only'
-import { isNull } from 'drizzle-orm'
+import { isNotNull, isNull } from 'drizzle-orm'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { primaryIdColumn, softDeleteColumns, timestampColumns } from '../columns'
 import { aiActionProposals } from './ai-action-proposals'
@@ -104,6 +104,9 @@ export const aiChatMessages = sqliteTable(
       onDelete: 'set null'
     }),
     workflowId: text('workflow_id').references(() => aiWorkflows.id, { onDelete: 'set null' }),
+    modelId: text('model_id'),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
     traceJson: text('trace_json').notNull().default('[]'),
     followupsJson: text('followups_json').notNull().default('[]'),
     ...timestampColumns(),
@@ -112,6 +115,7 @@ export const aiChatMessages = sqliteTable(
   (t) => [
     index('idx_ai_chat_messages_thread_created')
       .on(t.threadId, t.createdAt)
-      .where(isNull(t.deletedAt))
+      .where(isNull(t.deletedAt)),
+    index('idx_ai_chat_messages_model_created').on(t.createdAt).where(isNotNull(t.modelId))
   ]
 )

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import { authQueryKeys } from '@/features/auth'
+import { getPublicEnv } from '@/shared/env'
 import {
   deleteCurrentWorkspace,
   fetchDeletedWorkspaces,
@@ -23,7 +24,9 @@ export function useDeleteWorkspace() {
     mutationFn: deleteCurrentWorkspace,
     meta: INLINE_ERROR,
     onSuccess: async () => {
-      toast.success('Toko dihapus. Bisa dipulihkan dalam 30 hari.')
+      toast.success(
+        `Toko dihapus. Bisa dipulihkan dalam ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
+      )
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' })
       await queryClient.invalidateQueries({ queryKey: authQueryKeys.all })
     }

@@ -22,6 +22,7 @@ import {
 } from '@/features/onboarding/components/onboarding-import-helpers'
 import { formatFileSize } from '@/features/onboarding/components/onboarding-preview'
 import type { ImportFilePreview, OnboardingDraft } from '@/features/onboarding/types'
+import { getPublicEnv } from '@/shared/env'
 
 function ImportPreviewCard({
   preview,
@@ -126,7 +127,7 @@ function ImportDropzone({
       <p className="text-[13px] text-muted-foreground">
         {dragging
           ? 'Lepaskan berkas di sini untuk memproses.'
-          : 'Terima format Excel (.xlsx) atau CSV hingga 5 MB.'}
+          : `Terima format Excel (.xlsx) atau CSV hingga ${getPublicEnv().NEXT_PUBLIC_MAX_IMPORT_FILE_MB} MB.`}
       </p>
       <Input
         ref={fileInputRef}

@@ -17,7 +17,7 @@ import {
   suppliers,
   workspaceAiPolicies
 } from '@/server/db/schema'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeProposalExpiryDate } from '@/server/api/module-helpers'
 import type { GeneratedProposalDraft } from './hitl.types'
 
 const DAY_MS = 86_400_000
@@ -229,7 +229,7 @@ export async function insertScreeningProposal(
         targetEntityType: draft.targetEntityType ?? null,
         targetEntityId: draft.targetEntityId ?? null,
         expectedTargetVersion: draft.expectedTargetVersion ?? null,
-        expiresAt: new Date(now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000),
+        expiresAt: computeProposalExpiryDate(now),
         createdAt: now,
         updatedAt: now
       })

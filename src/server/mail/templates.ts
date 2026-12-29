@@ -1,5 +1,6 @@
 import 'server-only'
 import { createElement } from 'react'
+import { getPublicEnv } from '@/shared/env'
 import { renderEmailMessage, resolveEmailBrandUrls } from './ops-templates'
 import type { EmailMessage } from './resend'
 import { EmailChangedEmail, type EmailChangedEmailProps } from './templates/email-changed'
@@ -32,11 +33,12 @@ export async function buildWorkspaceDeletedEmail(
   params: { to: string } & Omit<WorkspaceDeletedEmailProps, 'logoUrl'>
 ): Promise<EmailMessage> {
   const { to, appUrl, ...rest } = params
+  const retentionDays = rest.retentionDays ?? getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS
   const brand = resolveEmailBrandUrls(appUrl)
   return renderEmailMessage({
     to,
-    subject: `Toko ${rest.workspaceName} dihapus, bisa dipulihkan 30 hari`,
-    element: createElement(WorkspaceDeletedEmail, { ...rest, ...brand })
+    subject: `Toko ${rest.workspaceName} dihapus, bisa dipulihkan ${retentionDays} hari`,
+    element: createElement(WorkspaceDeletedEmail, { ...rest, retentionDays, ...brand })
   })
 }
 
@@ -65,6 +67,7 @@ export async function buildVerificationEmail(params: {
   name: string
   url: string
   appUrl?: string
+  expiresInLabel?: string
 }): Promise<EmailMessage> {
   const brand = resolveEmailBrandUrls(params.appUrl)
   return renderEmailMessage({
@@ -73,7 +76,7 @@ export async function buildVerificationEmail(params: {
     element: createElement(VerifyEmail, {
       name: params.name,
       url: params.url,
-      expiresInLabel: '24 jam',
+      expiresInLabel: params.expiresInLabel ?? '24 jam',
       ...brand
     })
   })
@@ -84,6 +87,7 @@ export async function buildResetPasswordEmail(params: {
   name: string
   url: string
   appUrl?: string
+  expiresInLabel?: string
 }): Promise<EmailMessage> {
   const brand = resolveEmailBrandUrls(params.appUrl)
   return renderEmailMessage({
@@ -92,7 +96,7 @@ export async function buildResetPasswordEmail(params: {
     element: createElement(ResetPasswordEmail, {
       name: params.name,
       url: params.url,
-      expiresInLabel: '4 jam',
+      expiresInLabel: params.expiresInLabel ?? '4 jam',
       ...brand
     })
   })
@@ -104,6 +108,7 @@ export async function buildOtpEmail(params: {
   otp: string
   type: OtpEmailPurpose
   appUrl?: string
+  expiresInLabel?: string
 }): Promise<EmailMessage> {
   const brand = resolveEmailBrandUrls(params.appUrl)
   const copy = OTP_EMAIL_COPY[params.type]
@@ -114,7 +119,7 @@ export async function buildOtpEmail(params: {
       name: params.name,
       otp: params.otp,
       purpose: params.type,
-      expiresInLabel: '10 menit',
+      expiresInLabel: params.expiresInLabel ?? '10 menit',
       ...brand
     })
   })

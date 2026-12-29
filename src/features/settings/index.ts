@@ -1,3 +1,6 @@
+export { AccountSecuritySection } from './components/account-password-card'
+export { AccountProfileSection } from './components/account-profile-section'
+export { AccountSessionsSection } from './components/account-sessions-card'
 export { DeletedWorkspacesCard } from './components/deleted-workspaces-card'
 export { useWorkspaceProfileQuery } from './hooks/use-settings'
 export type { WorkspaceProfile } from './types'

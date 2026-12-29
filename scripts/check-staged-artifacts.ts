@@ -3,7 +3,7 @@ import fs from 'node:fs'
 
 const MAX_STAGED_BYTES = 512 * 1024
 const ALLOWED_LARGE_FILES = new Set(['bun.lock'])
-const ALLOWED_ENV_FILES = new Set(['.env.example', '.dev.vars.example'])
+const ALLOWED_ENV_FILES = new Set(['.env.example', '.env.remote.example', '.dev.vars.example'])
 
 const FORBIDDEN_PREFIXES = [
   '.next/',

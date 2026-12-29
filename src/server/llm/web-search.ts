@@ -4,7 +4,6 @@ import { getLogger } from '@/server/logging/logger'
 import type { LlmWebSearchResult } from './types'
 
 const TAVILY_ENDPOINT = 'https://api.tavily.com/search'
-const WEB_SEARCH_TIMEOUT_MS = 5000
 
 type TavilyResponse = {
   results?: Array<{
@@ -54,7 +53,7 @@ export async function searchWebGrounding(
         max_results: 5,
         include_answer: false
       }),
-      signal: AbortSignal.timeout(WEB_SEARCH_TIMEOUT_MS)
+      signal: AbortSignal.timeout(env.AI_WEB_SEARCH_TIMEOUT_MS)
     })
     if (!response.ok) {
       getLogger().warn({ status: response.status }, 'Pencarian web Tavily gagal')

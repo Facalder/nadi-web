@@ -1,5 +1,6 @@
 import { safeStorage } from '@/lib/safe-storage'
 import type { PosOrderType, PosPaymentMethod } from '@/shared/enums'
+import { createRandomUuid } from '@/shared/random-id'
 import type {
   PosCartLine,
   PosLineSelection,
@@ -54,7 +55,7 @@ function createCartDraft(): PosCartDraft {
     paymentReference: '',
     cashReceivedIdr: null,
     notes: '',
-    draftKey: crypto.randomUUID()
+    draftKey: createRandomUuid()
   }
 }
 
@@ -133,10 +134,10 @@ export function holdCurrentCart(cartKey: string, label?: string): PosHeldOrder |
     (current.tableLabel.trim() ? `Meja ${current.tableLabel.trim()}` : '') ||
     `Pesanan ${readHeldOrders(cartKey).length + 1}`
   const held: PosHeldOrder = {
-    id: crypto.randomUUID(),
+    id: createRandomUuid(),
     label: autoLabel,
     savedAt: new Date().toISOString(),
-    draft: { ...current, draftKey: crypto.randomUUID() }
+    draft: { ...current, draftKey: createRandomUuid() }
   }
   const existing = [...readHeldOrders(cartKey)]
   writeHeldOrders(cartKey, [held, ...existing].slice(0, 20))
@@ -152,16 +153,16 @@ export function restoreHeldOrder(cartKey: string, heldId: string): boolean {
   const remaining = existing.filter((item) => item.id !== heldId)
   if (current.lines.length > 0) {
     remaining.unshift({
-      id: crypto.randomUUID(),
+      id: createRandomUuid(),
       label:
         current.customerName.trim() ||
         (current.tableLabel.trim() ? `Meja ${current.tableLabel.trim()}` : 'Keranjang sebelumnya'),
       savedAt: new Date().toISOString(),
-      draft: { ...current, draftKey: crypto.randomUUID() }
+      draft: { ...current, draftKey: createRandomUuid() }
     })
   }
   const orderType = target.draft.orderType === 'retail' ? 'takeaway' : target.draft.orderType
-  drafts.set(cartKey, { ...target.draft, orderType, draftKey: crypto.randomUUID() })
+  drafts.set(cartKey, { ...target.draft, orderType, draftKey: createRandomUuid() })
   writeHeldOrders(cartKey, remaining.slice(0, 20))
   return true
 }

@@ -4,6 +4,7 @@ import { ConflictError } from '@/server/api/errors'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { aiAgentRuns } from '@/server/db/schema'
+import { getEffectivePlatformControls } from '@/server/modules/platform/platform.service'
 import type { AiAgentTriggerType, AiProposalStatus, AiReportPeriod } from '@/shared/enums'
 import { computeNextScanDate } from '@/shared/scan-schedule'
 import { persistSkippedOrHaltedRunBatch } from './hitl-mutations'
@@ -41,7 +42,9 @@ export async function findSkipReason(
   inputs: SkipPolicyInputs,
   options: SkipScanOptions,
   now: Date
-): Promise<'KILL_SWITCH_ACTIVE' | 'AUTO_SNOOZED' | 'UNCHANGED' | null> {
+): Promise<'GLOBAL_AI_PAUSED' | 'KILL_SWITCH_ACTIVE' | 'AUTO_SNOOZED' | 'UNCHANGED' | null> {
+  const controls = await getEffectivePlatformControls(bindings, now)
+  if (controls.aiGlobalPaused) return 'GLOBAL_AI_PAUSED'
   if (inputs.policy.killSwitchActive) return 'KILL_SWITCH_ACTIVE'
   if (options.force) return null
 
@@ -72,7 +75,7 @@ export async function recordSkippedRun(
   reason: NonNullable<Awaited<ReturnType<typeof findSkipReason>>>,
   run: { runId: string; now: Date }
 ): Promise<ScanResultDto> {
-  const halted = reason === 'KILL_SWITCH_ACTIVE'
+  const halted = reason === 'KILL_SWITCH_ACTIVE' || reason === 'GLOBAL_AI_PAUSED'
   const status = halted ? 'halted_kill_switch' : 'skipped_no_changes'
   const errorCode = reason === 'UNCHANGED' ? null : reason
   await persistSkippedOrHaltedRunBatch(db, {
@@ -86,7 +89,12 @@ export async function recordSkippedRun(
     now: run.now
   })
   if (halted && options.throwOnBlocked) {
-    throw new ConflictError('Asisten sedang dihentikan, pemeriksaan dibatalkan', reason)
+    throw new ConflictError(
+      reason === 'GLOBAL_AI_PAUSED'
+        ? 'Asisten AI sedang dijeda sementara oleh pengelola platform'
+        : 'Asisten sedang dihentikan, pemeriksaan dibatalkan',
+      reason
+    )
   }
   return {
     run: buildRunDto({ ...options, ...run, status, errorCode }),

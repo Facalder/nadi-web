@@ -10,6 +10,7 @@ import {
   DataLoadingState
 } from '@/components/layout/state-views'
 import { Input } from '@/components/ui/input'
+import { getPublicEnv } from '@/shared/env'
 import {
   Select,
   SelectContent,
@@ -220,7 +221,7 @@ export function MediaGalleryView() {
           if (!open) setDeleting(null)
         }}
         title="Pindahkan berkas ke Tempat Sampah?"
-        description={`${deleting?.originalName ?? 'Berkas'} masih bisa dipulihkan selama 30 hari sebelum dihapus permanen.`}
+        description={`${deleting?.originalName ?? 'Berkas'} masih bisa dipulihkan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari sebelum dihapus permanen.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.remove.isPending}

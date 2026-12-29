@@ -1,6 +1,6 @@
 import { PRODUCTS_CSV_TEMPLATE } from '@/features/onboarding/components/onboarding-preview'
 import type { ImportFilePreview, ImportPreviewRow } from '@/features/onboarding/types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import { formatIdr } from '@/shared/format'
 
 function parseCsvLine(line: string): string[] {
@@ -58,8 +58,9 @@ export async function readImportFile(
   if (file.size === 0) {
     return { error: 'Berkas yang dipilih kosong.' }
   }
-  if (file.size > APP_CONSTANTS.MAX_IMPORT_FILE_BYTES) {
-    return { error: 'Ukuran berkas maksimal 5 MB.' }
+  const maxImportMb = getPublicEnv().NEXT_PUBLIC_MAX_IMPORT_FILE_MB
+  if (file.size > mbToBytes(maxImportMb)) {
+    return { error: `Ukuran berkas maksimal ${maxImportMb} MB.` }
   }
   if (isXlsx) {
     return {

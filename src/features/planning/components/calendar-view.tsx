@@ -6,6 +6,7 @@ import { PageHeader, PageHeaderButton } from '@/components/layout/page-header'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useAuthMeQuery } from '@/features/auth'
+import { getPublicEnv } from '@/shared/env'
 import { formatBusinessDateKey } from '@/shared/format'
 import { hasPermission } from '@/shared/permissions'
 import { usePlanningMutations } from '../hooks/use-planning'
@@ -123,8 +124,8 @@ export function CalendarView() {
         title="Pindahkan agenda ke Sampah?"
         description={
           deleting?.isRecurringMonthly
-            ? `"${deleting.title}" akan hilang dari semua bulan. Agenda dapat dikembalikan selama 30 hari.`
-            : 'Agenda dapat dikembalikan selama 30 hari.'
+            ? `"${deleting.title}" akan hilang dari semua bulan. Agenda dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
+            : `Agenda dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
         }
         confirmLabel="Pindahkan ke Sampah"
         destructive

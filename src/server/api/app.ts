@@ -32,7 +32,9 @@ import { createRolesController } from '@/server/modules/roles/roles.controller'
 import { createSearchController } from '@/server/modules/search/search.controller'
 import { createTrashController } from '@/server/modules/trash/trash.controller'
 import { createWorkspaceController } from '@/server/modules/workspace/workspace.controller'
+import { getServerEnv } from '@/server/env'
 import { APP_CONSTANTS } from '@/shared/constants'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import { API_ROUTES } from '@/shared/routes'
 
 export function createApiApp() {
@@ -50,27 +52,46 @@ export function createApiApp() {
   })
   app.use('*', securityHeadersMiddleware())
   app.use('*', requestLoggerMiddleware())
-  const jsonBodyLimit = bodyLimit({
-    maxSize: APP_CONSTANTS.MAX_MUTATION_BODY_BYTES,
-    onError: () => {
-      throw new BadRequestError('Ukuran data melebihi batas 512 KiB', 'PAYLOAD_TOO_LARGE')
-    }
-  })
   app.use('*', async (c, next) => {
     const isBodilessDelete =
       c.req.method === 'DELETE' &&
       !c.req.header('content-length') &&
       !c.req.header('transfer-encoding')
-    if (
-      isBodilessDelete ||
-      c.req.path === `/api/v1${API_ROUTES.IMPORTS}/upload` ||
-      c.req.path === `/api/v1${API_ROUTES.CATALOG}/products/image` ||
-      c.req.path === `/api/v1${API_ROUTES.MEDIA}/upload`
-    ) {
+    if (isBodilessDelete) {
       await next()
       return
     }
-    return jsonBodyLimit(c, next)
+    const isUploadPath =
+      c.req.path === `/api/v1${API_ROUTES.IMPORTS}/upload` ||
+      c.req.path === `/api/v1${API_ROUTES.CATALOG}/products/image` ||
+      c.req.path === `/api/v1${API_ROUTES.MEDIA}/upload`
+    if (isUploadPath) {
+      const publicEnv = getPublicEnv()
+      const maxUploadMb = Math.max(
+        publicEnv.NEXT_PUBLIC_MAX_IMPORT_FILE_MB,
+        publicEnv.NEXT_PUBLIC_MAX_DOCUMENT_UPLOAD_MB,
+        publicEnv.NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB
+      )
+      return bodyLimit({
+        maxSize: mbToBytes(maxUploadMb) + 256 * 1024,
+        onError: () => {
+          throw new BadRequestError(
+            `Ukuran berkas unggahan melebihi batas ${maxUploadMb} MB`,
+            'PAYLOAD_TOO_LARGE'
+          )
+        }
+      })(c, next)
+    }
+    const maxMutationKb = getServerEnv(c.get('bindings') ?? c.env).API_MAX_MUTATION_BODY_KB
+    return bodyLimit({
+      maxSize: maxMutationKb * 1024,
+      onError: () => {
+        throw new BadRequestError(
+          `Ukuran data melebihi batas ${maxMutationKb} KiB`,
+          'PAYLOAD_TOO_LARGE'
+        )
+      }
+    })(c, next)
   })
   app.use('*', csrfProtectionMiddleware())
   app.use('*', apiRateLimitMiddleware())

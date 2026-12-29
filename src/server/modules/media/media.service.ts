@@ -9,6 +9,7 @@ import {
 } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import type { MediaAssetCategory } from '@/shared/enums'
 import { API_ROUTES } from '@/shared/routes'
 import {
@@ -25,9 +26,6 @@ import type {
   MediaFileStream,
   MediaListResultDto
 } from './media.types'
-
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024
-const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 
 type DetectedFile = {
   ext: 'jpg' | 'png' | 'webp' | 'pdf'
@@ -104,10 +102,12 @@ export async function uploadWorkspaceMedia(
     throw new BadRequestError('Berkas tidak boleh kosong')
   }
 
+  const publicEnv = getPublicEnv()
   const allowPdf = category === 'cashflow_receipt' || category === 'document'
-  const maxBytes = allowPdf ? MAX_DOCUMENT_BYTES : MAX_IMAGE_BYTES
-  if (file.size > maxBytes) {
-    const maxMb = Math.round(maxBytes / (1024 * 1024))
+  const maxMb = allowPdf
+    ? publicEnv.NEXT_PUBLIC_MAX_DOCUMENT_UPLOAD_MB
+    : publicEnv.NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB
+  if (file.size > mbToBytes(maxMb)) {
     throw new BadRequestError(`Ukuran berkas maksimal ${maxMb} MB`, 'PAYLOAD_TOO_LARGE')
   }
 

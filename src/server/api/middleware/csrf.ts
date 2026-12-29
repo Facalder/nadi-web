@@ -1,23 +1,19 @@
 import 'server-only'
 import type { MiddlewareHandler } from 'hono'
 import { ForbiddenError } from '@/server/api/errors'
-import { getServerEnv } from '@/server/env'
+import { getServerEnv, resolveAllowedOrigins as resolveServerAllowedOrigins } from '@/server/env'
 import { getPublicEnv } from '@/shared/env'
 import type { AppEnv } from '../types'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 function resolveAllowedOrigins(bindings: Record<string, unknown> | undefined): Set<string> {
-  const allowed = new Set([new URL(getPublicEnv().NEXT_PUBLIC_APP_URL).origin])
+  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL
   try {
-    const authUrl = getServerEnv(bindings).BETTER_AUTH_URL.trim()
-    if (authUrl) {
-      allowed.add(new URL(authUrl).origin)
-    }
+    return resolveServerAllowedOrigins(getServerEnv(bindings), appUrl)
   } catch {
-    return allowed
+    return new Set([new URL(appUrl).origin])
   }
-  return allowed
 }
 
 export function csrfProtectionMiddleware(): MiddlewareHandler<AppEnv> {

@@ -11,7 +11,7 @@ import {
   workspaceAiPolicies
 } from '@/server/db/schema'
 import type { GeneratedProposalDraft } from '@/server/modules/hitl/hitl.types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeProposalExpiryDate } from '@/server/api/module-helpers'
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 
@@ -150,7 +150,7 @@ function buildChatProposalStatements(
   now: Date
 ): BatchItem<'sqlite'>[] {
   const runId = crypto.randomUUID()
-  const expiresAt = new Date(now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
+  const expiresAt = computeProposalExpiryDate(now)
   return [
     db.insert(aiAgentRuns).values({
       id: runId,
