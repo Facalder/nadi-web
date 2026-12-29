@@ -2,18 +2,22 @@
 
 import {
   ArrowClockwiseIcon,
-  ArrowsClockwiseIcon,
   ChatCircleDotsIcon,
   LightbulbIcon,
-  MagnifyingGlassIcon,
   QuestionIcon
 } from '@phosphor-icons/react'
 import type { PageMeta } from '@/components/layout/dashboard-page-meta'
 import { HeaderRevenuePeek, HeaderShiftPeek } from '@/components/layout/header-quick-peeks'
+import {
+  NavHoverDot,
+  NavHoverFrame,
+  NavHoverMetricGrid,
+  type NavHoverMetric
+} from '@/components/layout/nav-hover-shell'
 import type { HeaderStatus } from '@/components/layout/use-header-status'
 import { Button } from '@/components/ui/button'
+import { HoverCard, HoverCardTrigger } from '@/components/ui/hover-card'
 import { Item } from '@/components/ui/item'
-import { Kbd } from '@/components/ui/kbd'
 import {
   Sheet,
   SheetContent,
@@ -23,6 +27,9 @@ import {
 } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatNumberId } from '@/shared/format'
+
+export { HeaderQuickTools } from '@/components/layout/dashboard-header-tools'
 
 export function HeaderHelpSheet({
   open,
@@ -120,68 +127,13 @@ export function HeaderTodayStatus({
   )
 }
 
-export function HeaderQuickTools({
-  status,
-  onOpenCommand
-}: {
-  status: HeaderStatus
-  onOpenCommand: () => void
-}) {
+export function HeaderHelpButton({ meta, onOpenHelp }: { meta: PageMeta; onOpenHelp: () => void }) {
+  const tips = meta.helpTips.slice(0, 3)
   return (
-    <>
-      {status.hasWorkspace && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Cari dan aksi cepat (Ctrl+K)"
-                onClick={onOpenCommand}
-                className="size-9 gap-2 p-0 @5xl/header:w-auto @5xl/header:px-2.5"
-              />
-            }
-          >
-            <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
-            <Kbd className="hidden @5xl/header:inline-flex">Ctrl+K</Kbd>
-          </TooltipTrigger>
-          <TooltipContent>Cari &amp; Aksi Cepat (Ctrl+K)</TooltipContent>
-        </Tooltip>
-      )}
-      {status.canScanAi && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={status.scanPending ? 'Memeriksa kondisi toko' : 'Cek Kondisi Toko'}
-                disabled={status.scanPending}
-                onClick={status.triggerScan}
-                className="hidden @4xl/header:inline-flex"
-              />
-            }
-          >
-            {status.scanPending ? (
-              <Spinner aria-hidden="true" />
-            ) : (
-              <ArrowsClockwiseIcon weight="duotone" aria-hidden="true" />
-            )}
-          </TooltipTrigger>
-          <TooltipContent>
-            {status.scanPending ? 'Memeriksa kondisi toko…' : 'Cek Kondisi Toko'}
-          </TooltipContent>
-        </Tooltip>
-      )}
-    </>
-  )
-}
-
-export function HeaderHelpButton({ onOpenHelp }: { onOpenHelp: () => void }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
+    <HoverCard>
+      <HoverCardTrigger
+        delay={250}
+        closeDelay={180}
         render={
           <Button
             type="button"
@@ -194,22 +146,76 @@ export function HeaderHelpButton({ onOpenHelp }: { onOpenHelp: () => void }) {
         }
       >
         <QuestionIcon weight="duotone" aria-hidden="true" />
-      </TooltipTrigger>
-      <TooltipContent>Bantuan halaman ini</TooltipContent>
-    </Tooltip>
+      </HoverCardTrigger>
+      <NavHoverFrame
+        title={`Panduan: ${meta.title}`}
+        subtitle={meta.subtitle}
+        footer="Klik tombol untuk membuka panduan lengkap halaman ini"
+      >
+        <ul aria-label="Ringkasan tips halaman" className="flex flex-col gap-2">
+          {tips.map((tip) => (
+            <Item
+              key={tip}
+              variant="outline"
+              render={<li />}
+              className="flex-nowrap items-start gap-2.5 rounded-lg px-3 py-2 text-xs leading-relaxed"
+            >
+              <LightbulbIcon
+                weight="duotone"
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+              <span className="min-w-0">{tip}</span>
+            </Item>
+          ))}
+        </ul>
+      </NavHoverFrame>
+    </HoverCard>
   )
 }
 
 export function HeaderAssistantButton({
+  status,
   chatOpen,
   onToggleChat
 }: {
+  status?: HeaderStatus
   chatOpen: boolean
   onToggleChat: () => void
 }) {
+  const hasPending = Boolean(status && status.pendingApprovalsCount > 0)
+  const lowStock = status?.lowStockCount ?? 0
+  const tone = chatOpen ? 'info' : hasPending || lowStock > 0 ? 'warn' : 'active'
+  const metrics: NavHoverMetric[] = [
+    {
+      label: 'Saran menunggu',
+      value: status ? formatNumberId(status.pendingApprovalsCount) : '…',
+      detail: hasPending ? 'Perlu keputusan' : 'Aman',
+      tone: hasPending ? 'warn' : 'default'
+    },
+    {
+      label: 'Stok menipis',
+      value: typeof status?.lowStockCount === 'number' ? formatNumberId(status.lowStockCount) : '…',
+      detail: lowStock > 0 ? 'Perlu dicek' : 'Stok aman',
+      tone: lowStock > 0 ? 'warn' : 'default'
+    },
+    {
+      label: 'Shift kasir',
+      value: status?.canReadShift ? getShiftLabel(status.hasOpenShift) : 'Tidak ada akses',
+      detail: 'Status hari ini'
+    },
+    {
+      label: 'Pemeriksaan',
+      value: status?.scanPending ? 'Berjalan' : 'Siap',
+      detail: 'Asisten toko'
+    }
+  ]
+
   return (
-    <Tooltip>
-      <TooltipTrigger
+    <HoverCard>
+      <HoverCardTrigger
+        delay={250}
+        closeDelay={180}
         render={
           <Button
             type="button"
@@ -217,12 +223,21 @@ export function HeaderAssistantButton({
             variant={chatOpen ? 'secondary' : 'outline'}
             aria-label={chatOpen ? 'Tutup asisten toko' : 'Buka asisten toko'}
             onClick={onToggleChat}
+            className="relative"
           />
         }
       >
         <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
-      </TooltipTrigger>
-      <TooltipContent>Asisten Toko (Ctrl+J)</TooltipContent>
-    </Tooltip>
+        <NavHoverDot tone={tone} />
+      </HoverCardTrigger>
+      <NavHoverFrame
+        title="Asisten Toko"
+        subtitle="Pintasan Ctrl+J · Tanya stok, omzet, atau minta draf"
+        badge={{ tone, label: chatOpen ? 'Terbuka' : hasPending ? 'Ada saran' : 'Siap' }}
+        footer="Klik tombol atau tekan Ctrl+J untuk membuka chat"
+      >
+        <NavHoverMetricGrid metrics={metrics} />
+      </NavHoverFrame>
+    </HoverCard>
   )
 }

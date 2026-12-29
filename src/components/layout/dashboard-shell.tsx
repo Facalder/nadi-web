@@ -6,22 +6,22 @@ import { ApprovalsSheet } from '@/components/layout/approvals-panel'
 import { DashboardDockedPanel } from '@/components/layout/dashboard-docked-panel'
 import { DashboardHeader } from '@/components/layout/dashboard-header'
 import { DashboardRouteProvider } from '@/components/layout/dashboard-route-context'
-import { DashboardSidebarNav } from '@/components/layout/dashboard-sidebar-nav'
+import { DashboardSidebar } from '@/components/layout/dashboard-sidebar'
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 import { OfflineBanner } from '@/components/layout/offline-banner'
 import { OperationalShell } from '@/components/layout/operational-shell'
+import { PlatformStatusBanners } from '@/components/layout/platform-runtime-banner'
 import { QuickActionPanelProvider } from '@/components/layout/quick-action-panel-provider'
 import { QuickCommandPalette } from '@/components/layout/quick-command-palette'
 import { RevenueSheet } from '@/components/layout/revenue-panel'
-import { SidebarAccountMenu } from '@/components/layout/sidebar-account-menu'
 import {
   useChatDockState,
   useChatShortcut,
   useIsWideDesktop
 } from '@/components/layout/use-chat-dock'
 import { useHeaderStatus, type HeaderStatus } from '@/components/layout/use-header-status'
-import { WorkspaceSwitcher } from '@/components/layout/workspace-switcher'
-import { Sidebar, SidebarInset, SidebarProvider, SidebarRail } from '@/components/ui/sidebar'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { AdminAlertSheet } from '@/features/admin'
 import { useAuthMeQuery, type AuthMeDto } from '@/features/auth'
 import { ChatSheet } from '@/features/chat'
 import { KitchenOrderAlertBanner } from '@/features/kitchen'
@@ -54,6 +54,14 @@ function DashboardOverlays({
 
   return (
     <>
+      {isSuperAdmin && (!isWideDesktop || !dock.chatPinned) && (
+        <AdminAlertSheet
+          open={dock.notificationsOpen}
+          onOpenChange={(next) => dock.openPanel(next ? 'notifications' : null)}
+          pinned={isWideDesktop ? dock.chatPinned : undefined}
+          onTogglePin={isWideDesktop ? dock.togglePin : undefined}
+        />
+      )}
       {activeWorkspace && (!isWideDesktop || !dock.chatPinned) && (
         <>
           <ChatSheet
@@ -139,44 +147,26 @@ function useDashboardPulse(me: AuthMeDto | undefined, pathname: string) {
   return permissions
 }
 
-function DashboardSidebar({
-  me,
-  pathname,
-  roleSlug,
-  permissions,
-  pendingApprovalsCount
-}: {
-  me: AuthMeDto | undefined
-  pathname: string
-  roleSlug: string | null
-  permissions: readonly Permission[]
-  pendingApprovalsCount: number
-}) {
-  const activeWorkspace = me?.activeWorkspace ?? null
-  return (
-    <Sidebar collapsible="icon">
-      <WorkspaceSwitcher
-        activeWorkspace={activeWorkspace}
-        workspaces={me?.workspaces ?? []}
-        canCreateWorkspace={Boolean(me?.user.emailVerified)}
-      />
-      <DashboardSidebarNav
-        pathname={pathname}
-        roleSlug={roleSlug}
-        permissions={permissions}
-        isSuperAdmin={me?.user.role === 'super_admin'}
-        pendingApprovalsCount={pendingApprovalsCount}
-      />
-      {me && (
-        <SidebarAccountMenu
-          userName={me.user.name}
-          userEmail={me.user.email}
-          roleName={activeWorkspace?.roleName ?? null}
-        />
-      )}
-      <SidebarRail />
-    </Sidebar>
-  )
+function resolveDockedPanel(
+  dock: ReturnType<typeof useChatDockState>,
+  isWideDesktop: boolean,
+  hasWorkspace: boolean,
+  isSuperAdmin: boolean
+) {
+  if (!dock.activePanel || !isWideDesktop || !dock.chatPinned) return null
+  if (hasWorkspace || (isSuperAdmin && dock.activePanel === 'notifications'))
+    return dock.activePanel
+  return null
+}
+
+function useDockToggles(dock: ReturnType<typeof useChatDockState>) {
+  const { togglePanel } = dock
+  return {
+    toggleChat: useCallback(() => togglePanel('chat'), [togglePanel]),
+    toggleNotifications: useCallback(() => togglePanel('notifications'), [togglePanel]),
+    toggleRevenue: useCallback(() => togglePanel('revenue'), [togglePanel]),
+    toggleApprovals: useCallback(() => togglePanel('approvals'), [togglePanel])
+  }
 }
 
 export function DashboardShell({
@@ -189,6 +179,7 @@ export function DashboardShell({
   const pathname = usePathname()
   const me = useAuthMeQuery(true).data
   const activeWorkspace = me?.activeWorkspace ?? null
+  const isSuperAdmin = me?.user.role === 'super_admin'
   const roleSlug = resolveWorkspaceRoleSlug(activeWorkspace)
   const permissions = useDashboardPulse(me, pathname)
   const { subpath } = parseDashboardPath(pathname)
@@ -200,10 +191,7 @@ export function DashboardShell({
   )
   const isWideDesktop = useIsWideDesktop()
   const dock = useChatDockState(isWideDesktop)
-  const toggleChat = useCallback(() => dock.togglePanel('chat'), [dock])
-  const toggleNotifications = useCallback(() => dock.togglePanel('notifications'), [dock])
-  const toggleRevenue = useCallback(() => dock.togglePanel('revenue'), [dock])
-  const toggleApprovals = useCallback(() => dock.togglePanel('approvals'), [dock])
+  const { toggleChat, toggleNotifications, toggleRevenue, toggleApprovals } = useDockToggles(dock)
   useChatShortcut(!isOperational && Boolean(activeWorkspace), toggleChat)
 
   if (isOperational) {
@@ -218,25 +206,29 @@ export function DashboardShell({
     )
   }
 
-  const dockedPanel =
-    dock.activePanel && isWideDesktop && dock.chatPinned && activeWorkspace
-      ? dock.activePanel
-      : null
+  const dockedPanel = resolveDockedPanel(
+    dock,
+    isWideDesktop,
+    Boolean(activeWorkspace),
+    isSuperAdmin
+  )
   const mainContent = (
     <SidebarInset className="h-svh min-w-0 overflow-y-auto overflow-x-clip">
       <DashboardHeader
         pathname={pathname}
         status={status}
+        isSuperAdmin={isSuperAdmin}
         chatOpen={dock.chatOpen}
         notificationsOpen={dock.notificationsOpen}
         revenueOpen={dock.revenueOpen}
         approvalsOpen={dock.approvalsOpen}
         onToggleChat={activeWorkspace ? toggleChat : undefined}
-        onToggleNotifications={activeWorkspace ? toggleNotifications : undefined}
+        onToggleNotifications={activeWorkspace || isSuperAdmin ? toggleNotifications : undefined}
         onToggleRevenue={activeWorkspace && status.canReadRevenue ? toggleRevenue : undefined}
         onToggleApprovals={activeWorkspace && status.canReadAi ? toggleApprovals : undefined}
       />
       <OfflineBanner />
+      <PlatformStatusBanners isSuperAdmin={isSuperAdmin} />
       <KitchenOrderAlertBanner
         workspaceId={activeWorkspace?.workspaceId}
         permissions={permissions}
@@ -248,6 +240,7 @@ export function DashboardShell({
       <MobileBottomNav
         pathname={pathname}
         roleSlug={roleSlug}
+        isSuperAdmin={isSuperAdmin}
         permissions={permissions}
         pendingApprovalsCount={status.pendingApprovalsCount}
       />
@@ -257,7 +250,7 @@ export function DashboardShell({
   return (
     <DashboardRouteProvider roleSlug={roleSlug}>
       <QuickActionPanelProvider
-        enabled={Boolean(activeWorkspace) || me?.user.role === 'super_admin'}
+        enabled={Boolean(activeWorkspace) || isSuperAdmin}
         panelsEnabled={Boolean(activeWorkspace)}
       >
         <SidebarProvider defaultOpen={defaultOpen}>
@@ -275,8 +268,10 @@ export function DashboardShell({
             userName={me?.user.name ?? 'Pemilik'}
             permissions={permissions}
             workspaceId={activeWorkspace?.workspaceId}
+            isSuperAdmin={isSuperAdmin}
             pinned={dock.chatPinned}
             closing={dock.chatClosing}
+            openSeq={dock.openSeq}
             onTogglePin={dock.togglePin}
             onClose={dock.closeDocked}
           />

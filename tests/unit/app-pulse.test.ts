@@ -116,7 +116,8 @@ describe('pulse-schemas', () => {
       authChanged: false,
       notificationsChanged: false,
       notificationArrived: false,
-      kitchenChanged: false
+      kitchenChanged: false,
+      adminAlertsChanged: false
     })
     expect(
       diffAppPulse(base, makePulse({ notifications: { unreadCount: 0, latestId: 'notif-1' } }))
@@ -124,7 +125,8 @@ describe('pulse-schemas', () => {
       authChanged: false,
       notificationsChanged: true,
       notificationArrived: false,
-      kitchenChanged: false
+      kitchenChanged: false,
+      adminAlertsChanged: false
     })
     expect(
       diffAppPulse(base, makePulse({ notifications: { unreadCount: 2, latestId: 'notif-2' } }))
@@ -132,13 +134,15 @@ describe('pulse-schemas', () => {
       authChanged: false,
       notificationsChanged: true,
       notificationArrived: true,
-      kitchenChanged: false
+      kitchenChanged: false,
+      adminAlertsChanged: false
     })
     expect(diffAppPulse(base, makePulse({ kitchen: { marker: '2:200' } }))).toEqual({
       authChanged: false,
       notificationsChanged: false,
       notificationArrived: false,
-      kitchenChanged: true
+      kitchenChanged: true,
+      adminAlertsChanged: false
     })
     expect(
       diffAppPulse(
@@ -149,8 +153,20 @@ describe('pulse-schemas', () => {
       authChanged: true,
       notificationsChanged: false,
       notificationArrived: false,
-      kitchenChanged: false
+      kitchenChanged: false,
+      adminAlertsChanged: false
     })
+  })
+})
+
+describe('peringatan admin di pulse', () => {
+  it('hanya menandai perubahan saat peringatan baru datang atau sudah dilihat', () => {
+    const quiet = makePulse({ adminAlerts: { unseenCount: 0, marker: null } })
+    const alerted = makePulse({ adminAlerts: { unseenCount: 1, marker: 'incident-1:100' } })
+    expect(diffAppPulse(quiet, alerted).adminAlertsChanged).toBe(true)
+    expect(diffAppPulse(alerted, alerted).adminAlertsChanged).toBe(false)
+    expect(diffAppPulse(alerted, quiet).adminAlertsChanged).toBe(true)
+    expect(diffAppPulse(alerted, makePulse()).adminAlertsChanged).toBe(false)
   })
 })
 

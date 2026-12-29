@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { adminAlertPulseQueryKey } from '@/lib/admin-alert-pulse'
 import { apiClient, normalizeApiError, unwrapApiResponse } from '@/lib/axios'
 import {
   createPulseCoordinator,
@@ -94,6 +95,12 @@ function applyPulseInvalidations(
   }
   if (workspaceId && diff.kitchenChanged) {
     void queryClient.invalidateQueries({ queryKey: ['kitchen', 'feed'] })
+  }
+  if (next.adminAlerts) {
+    queryClient.setQueryData(adminAlertPulseQueryKey, next.adminAlerts)
+  }
+  if (diff.adminAlertsChanged) {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'monitoring'] })
   }
 }
 

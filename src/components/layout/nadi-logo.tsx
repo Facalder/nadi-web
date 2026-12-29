@@ -1,4 +1,5 @@
-import Image from 'next/image'
+import type { CSSProperties } from 'react'
+import { SITE_METADATA } from '@/shared/site-metadata'
 import { cn } from 'cn'
 
 type NadiLogoProps = {
@@ -11,17 +12,20 @@ type NadiLogoProps = {
 const SIZE_CONFIG = {
   sm: {
     gap: 'gap-1.5',
-    icon: 14,
-    iconClass: 'size-3.5',
-    text: 'text-[0.9375rem]'
+    mark: 'size-3.5',
+    text: 'text-base'
   },
   md: {
     gap: 'gap-2',
-    icon: 20,
-    iconClass: 'size-5',
+    mark: 'size-5',
     text: 'text-[1.375rem]'
   }
 } as const
+
+const MARK_MASK_STYLE = {
+  mask: `url("${SITE_METADATA.logoPath}") no-repeat center / contain`,
+  WebkitMask: `url("${SITE_METADATA.logoPath}") no-repeat center / contain`
+} as const satisfies CSSProperties
 
 export function NadiLogo({
   size = 'md',
@@ -33,26 +37,26 @@ export function NadiLogo({
 
   return (
     <span
+      data-slot="nadi-logo"
       className={cn(
-        'inline-flex items-center font-heading font-bold tracking-normal [font-optical-sizing:auto] [font-synthesis:none]',
+        'inline-flex shrink-0 items-center font-heading font-bold tracking-[-0.02em] whitespace-nowrap select-none [font-optical-sizing:auto] [font-size-adjust:from-font] [font-synthesis:none]',
         config.gap,
         tone === 'muted' ? 'text-muted-foreground' : 'text-foreground',
         className
       )}
     >
-      <Image
-        src="/nadipos-logo.svg"
-        alt=""
-        width={config.icon}
-        height={config.icon}
-        unoptimized
+      <span
+        aria-hidden="true"
+        style={MARK_MASK_STYLE}
         className={cn(
-          'shrink-0',
-          config.iconClass,
-          tone === 'muted' && 'opacity-65 grayscale dark:invert'
+          'pointer-events-none shrink-0 forced-color-adjust-none',
+          config.mark,
+          tone === 'muted' ? 'bg-current' : 'bg-icon-primary'
         )}
       />
-      <span className={cn('leading-none type-trim', config.text, wordmarkClassName)}>nadi</span>
+      <span className={cn('leading-none type-trim', config.text, wordmarkClassName)}>
+        {SITE_METADATA.wordmark}
+      </span>
     </span>
   )
 }

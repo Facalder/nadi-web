@@ -2,19 +2,133 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { CheckCircleIcon, ClockIcon, SignOutIcon, WalletIcon } from '@phosphor-icons/react'
+import { ClockIcon, SignOutIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
+import {
+  NavHoverDot,
+  NavHoverFrame,
+  NavHoverMetricGrid,
+  type NavHoverMetric
+} from '@/components/layout/nav-hover-shell'
 import { useQuickActions } from '@/components/layout/quick-action-context'
-import { DataEmptyState } from '@/components/layout/state-views'
-import type { HeaderStatus } from '@/components/layout/use-header-status'
-import { Badge } from '@/components/ui/badge'
+import { DataEmptyState, DataErrorState } from '@/components/layout/state-views'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { HoverCard, HoverCardTrigger } from '@/components/ui/hover-card'
 import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useShiftsQuery } from '@/features/finance'
-import { formatBadgeCount, formatDateTimeId, formatIdr, formatIdrCompact } from '@/shared/format'
+import { formatDateTimeId, formatIdr } from '@/shared/format'
 import { cn } from 'cn'
+
+export { HeaderApprovalsPeek } from '@/components/layout/header-approvals-peek'
+export { HeaderRevenuePeek } from '@/components/layout/header-revenue-peek'
+
+function ShiftPreviewBody({
+  isPending,
+  isError,
+  onRetry,
+  openedAt,
+  openingCashIdr
+}: {
+  isPending: boolean
+  isError: boolean
+  onRetry: () => void
+  openedAt: string | null
+  openingCashIdr: number | null
+}) {
+  if (isPending) return <Skeleton className="h-14 w-full rounded-lg" />
+  if (isError) {
+    return <DataErrorState message="Status shift kasir belum bisa dimuat." onRetry={onRetry} />
+  }
+  if (!openedAt || openingCashIdr === null) {
+    return (
+      <DataEmptyState
+        title="Shift belum dibuka"
+        description="Buka shift dulu untuk mulai mencatat transaksi kasir."
+        className="p-4"
+      />
+    )
+  }
+  const metrics: NavHoverMetric[] = [
+    { label: 'Mulai dibuka', value: formatDateTimeId(openedAt), detail: 'Shift aktif' },
+    { label: 'Modal awal', value: formatIdr(openingCashIdr), detail: 'Kas laci kasir' }
+  ]
+  return <NavHoverMetricGrid metrics={metrics} />
+}
+
+function ShiftPopoverBody({
+  hasOpenShift,
+  isPending,
+  openedAt,
+  openingCashIdr,
+  shiftsHref,
+  onClose,
+  onToggleShift
+}: {
+  hasOpenShift: boolean | null
+  isPending: boolean
+  openedAt: string | null
+  openingCashIdr: number | null
+  shiftsHref: string
+  onClose: () => void
+  onToggleShift: () => void
+}) {
+  return (
+    <PopoverContent align="end" className="w-80 gap-0 overflow-hidden p-0">
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-heading text-sm font-semibold text-foreground">Status Shift Kasir</p>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-2 shrink-0 rounded-full',
+                hasOpenShift ? 'bg-success' : 'bg-muted-foreground/50'
+              )}
+            />
+            <span>{hasOpenShift ? 'Sedang buka' : 'Belum buka'}</span>
+          </span>
+        </div>
+        {isPending ? (
+          <Skeleton className="h-12 w-full rounded-lg" />
+        ) : openedAt && openingCashIdr !== null ? (
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            <span>Dibuka {formatDateTimeId(openedAt)}</span>
+            <span>
+              Modal awal:{' '}
+              <strong className="type-numeric font-medium text-foreground">
+                {formatIdr(openingCashIdr)}
+              </strong>
+            </span>
+          </div>
+        ) : (
+          <DataEmptyState
+            title="Shift belum dibuka"
+            description="Belum ada shift kasir terbuka hari ini."
+            className="p-5"
+          />
+        )}
+      </div>
+      <PopoverFooter className="flex-wrap justify-between gap-2">
+        <Link
+          href={shiftsHref}
+          onClick={onClose}
+          className={cn(buttonVariants({ variant: 'outline' }))}
+        >
+          Riwayat Shift
+        </Link>
+        <Button type="button" onClick={onToggleShift}>
+          {hasOpenShift ? (
+            <SignOutIcon weight="duotone" aria-hidden="true" />
+          ) : (
+            <ClockIcon weight="duotone" aria-hidden="true" />
+          )}
+          <span>{hasOpenShift ? 'Tutup Shift' : 'Buka Shift'}</span>
+        </Button>
+      </PopoverFooter>
+    </PopoverContent>
+  )
+}
 
 export function HeaderShiftPeek({
   hasOpenShift,
@@ -28,13 +142,23 @@ export function HeaderShiftPeek({
   const routes = useDashboardRoutes()
   const { openQuickAction } = useQuickActions()
   const [open, setOpen] = useState(false)
-  const shiftQuery = useShiftsQuery({ status: 'open', limit: 1 }, open)
+  const [hoverOpen, setHoverOpen] = useState(false)
+  const shiftQuery = useShiftsQuery({ status: 'open', limit: 1 }, open || hoverOpen)
   const activeShift = shiftQuery.data?.items[0] ?? null
+  const tone = hasOpenShift === null ? 'muted' : hasOpenShift ? 'active' : 'muted'
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setHoverOpen(false)
+        setOpen(next)
+      }}
+    >
+      <HoverCard open={open ? false : hoverOpen} onOpenChange={setHoverOpen}>
+        <HoverCardTrigger
+          delay={250}
+          closeDelay={180}
           render={
             <PopoverTrigger
               render={
@@ -50,155 +174,44 @@ export function HeaderShiftPeek({
               }
             >
               <ClockIcon weight="duotone" aria-hidden="true" />
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'absolute top-1.5 right-1.5 size-2 shrink-0 rounded-full ring-2 ring-background @4xl/header:static @4xl/header:ring-0',
-                  hasOpenShift ? 'bg-success' : 'bg-muted-foreground/50'
-                )}
-              />
+              <NavHoverDot tone={tone} inlineClassName="@4xl/header:static @4xl/header:ring-0" />
               <span className="hidden whitespace-nowrap @4xl/header:inline">{label}</span>
             </PopoverTrigger>
           }
         />
-        <TooltipContent>Shift kasir: {label.toLowerCase()}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="w-80 gap-0 overflow-hidden p-0">
-        <div className="flex flex-col gap-3 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-heading text-sm font-semibold text-foreground">Status Shift Kasir</p>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-2 shrink-0 rounded-full',
-                  hasOpenShift ? 'bg-success' : 'bg-muted-foreground/50'
-                )}
-              />
-              <span>{hasOpenShift ? 'Sedang buka' : 'Belum buka'}</span>
-            </span>
-          </div>
-          {shiftQuery.isPending ? (
-            <Skeleton className="h-12 w-full rounded-lg" />
-          ) : activeShift ? (
-            <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-              <span>Dibuka {formatDateTimeId(activeShift.openedAt)}</span>
-              <span>
-                Modal awal:{' '}
-                <strong className="type-numeric font-medium text-foreground">
-                  {formatIdr(activeShift.openingCashIdr)}
-                </strong>
-              </span>
-            </div>
-          ) : (
-            <DataEmptyState
-              title="Shift belum dibuka"
-              description="Belum ada shift kasir terbuka hari ini."
-              className="p-5"
-            />
-          )}
-        </div>
-        <PopoverFooter className="flex-wrap justify-between gap-2">
-          <Link
-            href={routes.SHIFTS}
-            onClick={() => setOpen(false)}
-            className={cn(buttonVariants({ variant: 'outline' }))}
-          >
-            Riwayat Shift
-          </Link>
-          <Button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              openQuickAction({ kind: hasOpenShift ? 'shift-close' : 'shift-open' })
-            }}
-          >
-            {hasOpenShift ? (
-              <SignOutIcon weight="duotone" aria-hidden="true" />
-            ) : (
-              <ClockIcon weight="duotone" aria-hidden="true" />
-            )}
-            <span>{hasOpenShift ? 'Tutup Shift' : 'Buka Shift'}</span>
-          </Button>
-        </PopoverFooter>
-      </PopoverContent>
+        <NavHoverFrame
+          title="Status Shift Kasir"
+          subtitle={hasOpenShift ? 'Kasir siap menerima transaksi' : 'Belum ada shift aktif'}
+          badge={
+            hasOpenShift === null
+              ? null
+              : hasOpenShift
+                ? { tone: 'active', label: 'Sedang buka' }
+                : { tone: 'muted', label: 'Belum buka' }
+          }
+          footer="Klik tombol untuk membuka atau menutup shift"
+        >
+          <ShiftPreviewBody
+            isPending={shiftQuery.isPending}
+            isError={shiftQuery.isError}
+            onRetry={() => void shiftQuery.refetch()}
+            openedAt={activeShift?.openedAt ?? null}
+            openingCashIdr={activeShift?.openingCashIdr ?? null}
+          />
+        </NavHoverFrame>
+      </HoverCard>
+      <ShiftPopoverBody
+        hasOpenShift={hasOpenShift}
+        isPending={shiftQuery.isPending}
+        openedAt={activeShift?.openedAt ?? null}
+        openingCashIdr={activeShift?.openingCashIdr ?? null}
+        shiftsHref={routes.SHIFTS}
+        onClose={() => setOpen(false)}
+        onToggleShift={() => {
+          setOpen(false)
+          openQuickAction({ kind: hasOpenShift ? 'shift-close' : 'shift-open' })
+        }}
+      />
     </Popover>
-  )
-}
-
-export function HeaderRevenuePeek({
-  status,
-  open = false,
-  onToggle
-}: {
-  status: HeaderStatus
-  open?: boolean
-  onToggle?: () => void
-}) {
-  const revenueText = status.revenueIdr === null ? '…' : formatIdr(status.revenueIdr)
-
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant={open ? 'secondary' : 'outline'}
-            aria-label={`Omzet hari ini ${revenueText}`}
-            onClick={onToggle}
-            className="hidden gap-1.5 px-2.5 font-medium @2xl/header:inline-flex"
-          />
-        }
-      >
-        <WalletIcon weight="duotone" aria-hidden="true" />
-        <span className="type-numeric whitespace-nowrap @4xl/header:hidden">
-          {status.revenueIdr === null ? '…' : formatIdrCompact(status.revenueIdr)}
-        </span>
-        <span className="type-numeric hidden whitespace-nowrap @4xl/header:inline">
-          {revenueText}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Omzet hari ini</TooltipContent>
-    </Tooltip>
-  )
-}
-
-export function HeaderApprovalsPeek({
-  count,
-  open = false,
-  onToggle
-}: {
-  count: number
-  open?: boolean
-  onToggle?: () => void
-}) {
-  const label = count > 0 ? `Perlu Keputusan (${formatBadgeCount(count)})` : 'Perlu Keputusan'
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant={open ? 'secondary' : 'outline'}
-            size="icon"
-            aria-label={label}
-            onClick={onToggle}
-            className="relative hidden @lg/header:inline-flex"
-          />
-        }
-      >
-        <CheckCircleIcon weight="duotone" aria-hidden="true" />
-        {count > 0 && (
-          <Badge
-            variant="accent"
-            aria-hidden="true"
-            className="type-numeric absolute -top-1 -right-1 h-4.5 min-w-4.5 px-1 text-xs leading-none font-semibold ring-2 ring-background"
-          >
-            {formatBadgeCount(count)}
-          </Badge>
-        )}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   )
 }

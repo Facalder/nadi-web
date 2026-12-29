@@ -13,6 +13,10 @@ import { jsonFail } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAdminController } from '@/server/modules/admin/admin.controller'
+import {
+  createAdminAuditController,
+  createAdminUsersController
+} from '@/server/modules/admin/admin-people.controller'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
 import { createBroadcastsController } from '@/server/modules/broadcasts/broadcasts.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
@@ -27,6 +31,7 @@ import { createHitlController } from '@/server/modules/hitl/hitl.controller'
 import { createImportsController } from '@/server/modules/imports/imports.controller'
 import { createMediaController } from '@/server/modules/media/media.controller'
 import { createMembersController } from '@/server/modules/members/members.controller'
+import { createMonitoringController } from '@/server/modules/monitoring/monitoring.controller'
 import { createNotificationsController } from '@/server/modules/notifications/notifications.controller'
 import { createPlatformController } from '@/server/modules/platform/platform.controller'
 import { createTelemetryController } from '@/server/modules/platform/platform-telemetry.controller'
@@ -131,6 +136,9 @@ export function createApiApp() {
     .route(API_ROUTES.CHAT, createChatController())
     .route(API_ROUTES.SEARCH, createSearchController())
     .route(API_ROUTES.ADMIN_BROADCASTS, createBroadcastsController())
+    .route(API_ROUTES.ADMIN_MONITORING, createMonitoringController())
+    .route(API_ROUTES.ADMIN_USERS, createAdminUsersController())
+    .route(API_ROUTES.ADMIN_AUDIT, createAdminAuditController())
     .route(API_ROUTES.ADMIN, createAdminController())
     .route(API_ROUTES.PLATFORM, createPlatformController())
     .route(API_ROUTES.TELEMETRY, createTelemetryController())

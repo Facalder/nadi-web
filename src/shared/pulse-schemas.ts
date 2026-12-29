@@ -1,10 +1,12 @@
+import { getPublicEnv } from './env'
 import type { WorkspaceStatus } from './enums'
+import type { AdminAlertPulseDto } from './monitoring-schemas'
 import type { Permission } from './permissions'
 import { isOperationalSubpath, parseDashboardPath } from './routes'
 
-export const PULSE_FAST_MS = 10_000
-export const PULSE_NORMAL_MS = 30_000
-export const PULSE_HIDDEN_MS = 60_000
+export const PULSE_FAST_MS = getPublicEnv().NEXT_PUBLIC_PULSE_FAST_MS
+export const PULSE_NORMAL_MS = getPublicEnv().NEXT_PUBLIC_PULSE_NORMAL_MS
+export const PULSE_HIDDEN_MS = getPublicEnv().NEXT_PUBLIC_PULSE_HIDDEN_MS
 
 export type PulseAuthDto = {
   authenticated: true
@@ -29,6 +31,7 @@ export type AppPulseDto = {
   auth: PulseAuthDto
   notifications: PulseNotificationsDto | null
   kitchen: PulseKitchenDto | null
+  adminAlerts?: AdminAlertPulseDto | null
 }
 
 export type AppPulseDiff = {
@@ -36,6 +39,7 @@ export type AppPulseDiff = {
   notificationsChanged: boolean
   notificationArrived: boolean
   kitchenChanged: boolean
+  adminAlertsChanged: boolean
 }
 
 export type PulseAuthSnapshot = {
@@ -62,12 +66,13 @@ export function resolvePulseIntervalMs(params: {
   kitchenAlarmActive: boolean
   isHidden: boolean
 }): number {
-  if (params.isHidden) return PULSE_HIDDEN_MS
+  const env = getPublicEnv()
+  if (params.isHidden) return env.NEXT_PUBLIC_PULSE_HIDDEN_MS
   const { subpath } = parseDashboardPath(params.pathname)
   if (isOperationalSubpath(subpath) || params.kitchenAlarmActive) {
-    return PULSE_FAST_MS
+    return env.NEXT_PUBLIC_PULSE_FAST_MS
   }
-  return PULSE_NORMAL_MS
+  return env.NEXT_PUBLIC_PULSE_NORMAL_MS
 }
 
 export function hasPulseAuthChanged(
@@ -90,7 +95,8 @@ export function diffAppPulse(prev: AppPulseDto | null, next: AppPulseDto): AppPu
       authChanged: false,
       notificationsChanged: false,
       notificationArrived: false,
-      kitchenChanged: false
+      kitchenChanged: false,
+      adminAlertsChanged: false
     }
   }
   const authChanged = hasPulseAuthChanged(prev.auth, next.auth)
@@ -101,5 +107,16 @@ export function diffAppPulse(prev: AppPulseDto | null, next: AppPulseDto): AppPu
     notificationArrived ||
     (notificationsAvailable && prev.notifications?.unreadCount !== next.notifications?.unreadCount)
   const kitchenChanged = next.kitchen !== null && prev.kitchen?.marker !== next.kitchen.marker
-  return { authChanged, notificationsChanged, notificationArrived, kitchenChanged }
+  const prevAlerts = prev.adminAlerts ?? null
+  const nextAlerts = next.adminAlerts ?? null
+  const adminAlertsChanged =
+    nextAlerts !== null &&
+    (prevAlerts?.marker !== nextAlerts.marker || prevAlerts?.unseenCount !== nextAlerts.unseenCount)
+  return {
+    authChanged,
+    notificationsChanged,
+    notificationArrived,
+    kitchenChanged,
+    adminAlertsChanged
+  }
 }

@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { Fragment, useState } from 'react'
-import { useIsFetching, useIsMutating } from '@tanstack/react-query'
 import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
@@ -12,7 +11,6 @@ import {
   QuestionIcon,
   WalletIcon
 } from '@phosphor-icons/react'
-import { AdaptiveLoadingBar } from '@/components/layout/adaptive-loading-bar'
 import {
   getShiftLabel,
   HeaderAssistantButton,
@@ -47,6 +45,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
+import { AdminAlertBell, AdminHeaderMobileItems, AdminHeaderShortcuts } from '@/features/admin'
 import { ScanResultDialog } from '@/features/approvals'
 import { NotificationBell } from '@/features/notifications'
 import {
@@ -58,10 +57,12 @@ import { cn } from 'cn'
 
 function HeaderMobileMenu({
   status,
+  isSuperAdmin,
   onOpenCommand,
   onOpenHelp
 }: {
   status: HeaderStatus
+  isSuperAdmin: boolean
   onOpenCommand: () => void
   onOpenHelp: () => void
 }) {
@@ -87,6 +88,7 @@ function HeaderMobileMenu({
             <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />
             <span>Cari & Aksi Cepat</span>
           </DropdownMenuItem>
+          {isSuperAdmin && <AdminHeaderMobileItems />}
           {status.canScanAi && (
             <DropdownMenuItem disabled={status.scanPending} onClick={status.triggerScan}>
               <ArrowsClockwiseIcon weight="duotone" aria-hidden="true" />
@@ -178,6 +180,7 @@ function HeaderBreadcrumb({
 export function DashboardHeader({
   pathname,
   status,
+  isSuperAdmin,
   chatOpen = false,
   notificationsOpen = false,
   revenueOpen = false,
@@ -189,6 +192,7 @@ export function DashboardHeader({
 }: {
   pathname: string
   status: HeaderStatus
+  isSuperAdmin: boolean
   chatOpen?: boolean
   notificationsOpen?: boolean
   revenueOpen?: boolean
@@ -202,9 +206,6 @@ export function DashboardHeader({
   const roleSlug = useDashboardRoleSlug()
   const { openCommandPalette } = useQuickActions()
   const [helpOpen, setHelpOpen] = useState(false)
-  const isFetching = useIsFetching({ predicate: (query) => query.state.status === 'pending' })
-  const isMutating = useIsMutating()
-  const isLoading = isFetching > 0 || isMutating > 0
   const meta = resolvePageMeta(pathname)
   const crumbs = resolveBreadcrumbTrail(pathname, roleSlug)
   const showTrigger = isMobile || state === 'collapsed'
@@ -218,7 +219,11 @@ export function DashboardHeader({
         <HeaderBreadcrumb crumbs={crumbs} showTrigger={showTrigger} />
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <HeaderQuickTools status={status} onOpenCommand={openCommandPalette} />
+          <HeaderQuickTools
+            status={status}
+            showSearch={status.hasWorkspace || isSuperAdmin}
+            onOpenCommand={openCommandPalette}
+          />
           {status.hasWorkspace &&
             (status.canReadShift || status.canReadRevenue || status.canReadAi) && (
               <Separator
@@ -238,13 +243,28 @@ export function DashboardHeader({
               onToggle={onToggleApprovals}
             />
           )}
-          <NotificationBell
-            workspaceId={status.workspaceId}
-            open={notificationsOpen}
-            onToggle={onToggleNotifications}
-          />
+          {isSuperAdmin ? (
+            <>
+              <AdminHeaderShortcuts />
+              <AdminAlertBell open={notificationsOpen} onToggle={onToggleNotifications} />
+              <Separator
+                orientation="vertical"
+                className="mx-0.5 hidden h-5 self-center @4xl/header:block"
+              />
+            </>
+          ) : (
+            <NotificationBell
+              workspaceId={status.workspaceId}
+              open={notificationsOpen}
+              onToggle={onToggleNotifications}
+            />
+          )}
           {onToggleChat && (
-            <HeaderAssistantButton chatOpen={chatOpen} onToggleChat={onToggleChat} />
+            <HeaderAssistantButton
+              status={status}
+              chatOpen={chatOpen}
+              onToggleChat={onToggleChat}
+            />
           )}
           {status.hasWorkspace && (
             <Separator
@@ -252,14 +272,14 @@ export function DashboardHeader({
               className="mx-0.5 hidden h-5 self-center @4xl/header:block"
             />
           )}
-          <HeaderHelpButton onOpenHelp={() => setHelpOpen(true)} />
+          <HeaderHelpButton meta={meta} onOpenHelp={() => setHelpOpen(true)} />
           <HeaderMobileMenu
             status={status}
+            isSuperAdmin={isSuperAdmin}
             onOpenCommand={openCommandPalette}
             onOpenHelp={() => setHelpOpen(true)}
           />
         </div>
-        <AdaptiveLoadingBar active={isLoading} className="absolute right-0 -bottom-px left-0" />
       </header>
       <HeaderHelpSheet open={helpOpen} onOpenChange={setHelpOpen} meta={meta} />
       <ScanResultDialog result={status.scanResult} onClose={status.clearScanResult} />

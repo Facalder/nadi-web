@@ -133,7 +133,9 @@ export function AdminSearchGroups({
             <CommandItem
               key={`admin-ws-${ws.id}`}
               value={`admin-ws-${ws.id}-${ws.name}`}
-              onSelect={() => onNavigate(`${ROUTES.ADMIN}?q=${encodeURIComponent(ws.slug)}`)}
+              onSelect={() =>
+                onNavigate(`${ROUTES.ADMIN_WORKSPACES}?q=${encodeURIComponent(ws.slug)}`)
+              }
               className="items-start py-2"
             >
               <StorefrontIcon weight="duotone" aria-hidden="true" />
@@ -161,7 +163,7 @@ export function AdminSearchGroups({
             <CommandItem
               key={`admin-user-${u.id}`}
               value={`admin-user-${u.id}-${u.email}`}
-              onSelect={() => onNavigate(`${ROUTES.ADMIN}?q=${encodeURIComponent(u.email)}`)}
+              onSelect={() => onNavigate(`${ROUTES.ADMIN_USERS}?q=${encodeURIComponent(u.email)}`)}
               className="items-start py-2"
             >
               <ShieldCheckIcon weight="duotone" aria-hidden="true" />

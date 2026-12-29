@@ -1,1 +1,1 @@
-export { useTodaySummaryQuery } from './hooks/use-overview'
+export { useSalesInsightsPreviewQuery, useTodaySummaryQuery } from './hooks/use-overview'

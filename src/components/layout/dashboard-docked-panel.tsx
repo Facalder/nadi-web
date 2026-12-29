@@ -6,6 +6,7 @@ import { RevenuePanel } from '@/components/layout/revenue-panel'
 import type { DockPanelKind } from '@/components/layout/use-chat-dock'
 import type { HeaderStatus } from '@/components/layout/use-header-status'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { AdminAlertPanel } from '@/features/admin'
 import { ChatPanel } from '@/features/chat'
 import { NotificationPanel } from '@/features/notifications'
 import type { Permission } from '@/shared/permissions'
@@ -17,8 +18,10 @@ export function DashboardDockedPanel({
   userName,
   permissions,
   workspaceId,
+  isSuperAdmin = false,
   pinned,
   closing,
+  openSeq = 0,
   onTogglePin,
   onClose
 }: {
@@ -28,8 +31,10 @@ export function DashboardDockedPanel({
   userName: string
   permissions: readonly Permission[]
   workspaceId: string | undefined
+  isSuperAdmin?: boolean
   pinned: boolean
   closing: boolean
+  openSeq?: number
   onTogglePin: () => void
   onClose: () => void
 }) {
@@ -51,7 +56,7 @@ export function DashboardDockedPanel({
           />
           <ResizablePanel id="dashboard-side-panel" defaultSize={420} minSize={400} maxSize="52%">
             <div
-              key={dockedPanel}
+              key={`${dockedPanel}-${openSeq}`}
               className={
                 closing
                   ? '@container/panel chat-panel-exit h-svh min-w-0 overflow-hidden'
@@ -59,13 +64,17 @@ export function DashboardDockedPanel({
               }
             >
               {dockedPanel === 'notifications' ? (
-                <NotificationPanel
-                  key={`notif-${workspaceId}`}
-                  workspaceId={workspaceId}
-                  pinned={pinned}
-                  onTogglePin={onTogglePin}
-                  onClose={onClose}
-                />
+                isSuperAdmin ? (
+                  <AdminAlertPanel pinned={pinned} onTogglePin={onTogglePin} onClose={onClose} />
+                ) : (
+                  <NotificationPanel
+                    key={`notif-${workspaceId}`}
+                    workspaceId={workspaceId}
+                    pinned={pinned}
+                    onTogglePin={onTogglePin}
+                    onClose={onClose}
+                  />
+                )
               ) : dockedPanel === 'revenue' ? (
                 <RevenuePanel
                   key={`rev-${workspaceId}`}

@@ -4,7 +4,14 @@ import { requireDb } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { getServerEnv } from '@/server/env'
 import { getLogger } from '@/server/logging/logger'
+import { deliverDueBroadcastsSafe } from '@/server/modules/broadcasts/broadcasts-delivery.service'
 import { runDueWorkflowsForCron } from '@/server/modules/chat/chat-workflow-runner'
+import { runAdminWatchSafe } from '@/server/modules/monitoring/monitoring-watch.service'
+import { getEffectivePlatformControls } from '@/server/modules/platform/platform.service'
+import {
+  purgeTelemetryRetentionSafe,
+  recordCronRunSafe
+} from '@/server/modules/platform/platform-telemetry.service'
 import { purgeExpiredTrashInScope } from '@/server/modules/trash/trash.service'
 import type { AiAgentTriggerType } from '@/shared/enums'
 import { computeNextScanDate } from '@/shared/scan-schedule'
@@ -64,10 +71,10 @@ export async function runAutoWorkspaceScanSafe(
   }
 }
 
-export async function handleScheduledCron(
+async function executeCronBody(
   cronExpression: string,
   bindings: RuntimeBindings,
-  now = new Date(),
+  now: Date,
   deps?: HitlServiceDeps
 ): Promise<ScheduledCronResultDto> {
   const db = requireDb(bindings)
@@ -129,6 +136,7 @@ export async function handleScheduledCron(
       limit: 50
     })
     trashPurgedCount = trashResult.purgedCount
+    await purgeTelemetryRetentionSafe(bindings, now)
   }
 
   return {
@@ -139,5 +147,72 @@ export async function handleScheduledCron(
     workspacesSkippedCount,
     workspacesFailedCount,
     trashPurgedCount
+  }
+}
+
+export async function handleScheduledCron(
+  cronExpression: string,
+  bindings: RuntimeBindings,
+  now = new Date(),
+  deps?: HitlServiceDeps
+): Promise<ScheduledCronResultDto> {
+  const startedAt = new Date()
+  await deliverDueBroadcastsSafe(bindings, now)
+  const controls = await getEffectivePlatformControls(bindings, now)
+  if (controls.maintenanceMode !== 'normal') {
+    const completedAt = new Date()
+    await recordCronRunSafe(bindings, {
+      cronExpression,
+      status: 'skipped_maintenance',
+      durationMs: completedAt.getTime() - startedAt.getTime(),
+      startedAt,
+      completedAt
+    })
+    await runAdminWatchSafe(bindings, now)
+    return {
+      cron: cronExpression,
+      expiredProposalsCount: 0,
+      workspacesDueCount: 0,
+      workspacesScannedCount: 0,
+      workspacesSkippedCount: 0,
+      workspacesFailedCount: 0,
+      trashPurgedCount: 0
+    }
+  }
+
+  try {
+    const result = await executeCronBody(cronExpression, bindings, now, deps)
+    const completedAt = new Date()
+    await recordCronRunSafe(bindings, {
+      cronExpression,
+      status: 'completed',
+      durationMs: completedAt.getTime() - startedAt.getTime(),
+      expiredProposalsCount: result.expiredProposalsCount,
+      workspacesDueCount: result.workspacesDueCount,
+      workspacesScannedCount: result.workspacesScannedCount,
+      workspacesSkippedCount: result.workspacesSkippedCount,
+      workspacesFailedCount: result.workspacesFailedCount,
+      trashPurgedCount: result.trashPurgedCount,
+      startedAt,
+      completedAt
+    })
+    await runAdminWatchSafe(bindings, now)
+    return result
+  } catch (error) {
+    const completedAt = new Date()
+    const errorCode =
+      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : 'CRON_EXECUTION_ERROR'
+    await recordCronRunSafe(bindings, {
+      cronExpression,
+      status: 'failed',
+      durationMs: completedAt.getTime() - startedAt.getTime(),
+      errorCode,
+      startedAt,
+      completedAt
+    })
+    await runAdminWatchSafe(bindings, now)
+    throw error
   }
 }
