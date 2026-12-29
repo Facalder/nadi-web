@@ -139,7 +139,8 @@ export async function resolveActorFromHeaders(
   }
   recordSessionActivity(bindings, sessionData, options?.waitUntil)
 
-  const activeWorkspaceId = sessionData.activeWorkspaceId ?? null
+  const role = normalizeUserRole(sessionUser.role)
+  const activeWorkspaceId = role === 'super_admin' ? null : (sessionData.activeWorkspaceId ?? null)
   const rbacStart = Date.now()
   const workspace = activeWorkspaceId
     ? await resolveWorkspaceAccess({
@@ -155,7 +156,7 @@ export async function resolveActorFromHeaders(
     name: sessionUser.name,
     email: sessionUser.email,
     emailVerified: Boolean(sessionUser.emailVerified),
-    role: normalizeUserRole(sessionUser.role),
+    role,
     mustChangePassword: Boolean(sessionUser.mustChangePassword),
     provisionedBy: sessionUser.provisionedBy ?? null,
     sessionId: sessionData.id,
@@ -170,8 +171,8 @@ export async function getCurrentActorContext(
   actor: AuthActor,
   bindings: RuntimeBindings
 ): Promise<AuthMeResult> {
-  const db = requireDb(bindings)
-  const workspaces = await findUserWorkspaces(db, actor.userId)
+  const workspaces =
+    actor.role === 'super_admin' ? [] : await findUserWorkspaces(requireDb(bindings), actor.userId)
   return {
     user: {
       id: actor.userId,
@@ -198,6 +199,9 @@ export async function switchActiveWorkspace(
   bindings: RuntimeBindings,
   requestId?: string
 ): Promise<WorkspaceAccessContext> {
+  if (actor.role === 'super_admin') {
+    throw new ForbiddenError('Akun admin tidak masuk ke toko', 'ADMIN_HAS_NO_WORKSPACE')
+  }
   const db = requireDb(bindings)
   const row = await findActiveMembershipWithRole(db, actor.userId, input.workspaceId)
   if (!row || !row.memberIsActive) {

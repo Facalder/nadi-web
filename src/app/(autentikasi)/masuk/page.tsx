@@ -33,6 +33,7 @@ export default async function LoginPage({
   const rawReset = Array.isArray(params['diatur-ulang'])
     ? params['diatur-ulang'][0]
     : (params['diatur-ulang'] ?? (Array.isArray(params.reset) ? params.reset[0] : params.reset))
+  const rawSession = Array.isArray(params.sesi) ? params.sesi[0] : params.sesi
   const rawNext = Array.isArray(params.tujuan)
     ? params.tujuan[0]
     : (params.tujuan ?? (Array.isArray(params.next) ? params.next[0] : params.next))
@@ -42,6 +43,7 @@ export default async function LoginPage({
       initialEmail={sanitizeEmailParam(rawEmail)}
       verified={rawVerified === '1'}
       reset={rawReset === '1'}
+      sessionExpired={rawSession === 'berakhir'}
       nextPath={rawNext ? resolveSafeNextPath(rawNext, ROUTES.DASHBOARD) : undefined}
     />
   )

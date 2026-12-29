@@ -17,9 +17,20 @@ import { AuthNoticeAlert, type AuthNoticeState } from '@/features/auth/component
 import { PasswordField } from '@/features/auth/components/password-field'
 import { useSendVerificationOtpMutation, useSignInMutation } from '@/features/auth/hooks/use-auth'
 import { loginFormSchema } from '@/shared/auth-schemas'
-import { ROUTES } from '@/shared/routes'
+import { resolveWorkspaceRoleSlug, ROUTES } from '@/shared/routes'
 
-function buildInitialNotice(verified?: boolean, reset?: boolean): AuthNoticeState | null {
+function buildInitialNotice(
+  verified?: boolean,
+  reset?: boolean,
+  sessionExpired?: boolean
+): AuthNoticeState | null {
+  if (sessionExpired) {
+    return {
+      variant: 'warning',
+      title: 'Sesimu sudah berakhir',
+      message: 'Silakan masuk lagi untuk melanjutkan pekerjaanmu.'
+    }
+  }
   if (verified) {
     return {
       variant: 'success',
@@ -149,18 +160,20 @@ export function LoginForm({
   initialEmail,
   verified,
   reset,
+  sessionExpired,
   nextPath
 }: {
   initialEmail?: string
   verified?: boolean
   reset?: boolean
+  sessionExpired?: boolean
   nextPath?: string
 }) {
   const router = useRouter()
   const signInMutation = useSignInMutation()
   const sendOtpMutation = useSendVerificationOtpMutation()
   const [notice, setNotice] = useState<AuthNoticeState | null>(() =>
-    buildInitialNotice(verified, reset)
+    buildInitialNotice(verified, reset, sessionExpired)
   )
 
   async function handleVerifyRedirect(email: string) {
@@ -182,7 +195,13 @@ export function LoginForm({
         hasWorkspace: Boolean(me.activeWorkspace) || me.workspaces.length > 0,
         role: me.user.role,
         provisionedBy: me.user.provisionedBy,
-        nextPath
+        nextPath,
+        workspace: me.activeWorkspace
+          ? {
+              roleSlug: resolveWorkspaceRoleSlug(me.activeWorkspace),
+              permissions: me.activeWorkspace.effectivePermissions
+            }
+          : undefined
       })
       router.replace(target)
       router.refresh()
