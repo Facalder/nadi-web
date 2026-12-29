@@ -16,7 +16,7 @@ const sql =
 const args = ['d1', 'execute', 'DB', targetFlag, '--command', sql]
 if (envName) args.push('--env', envName)
 
-const result = spawnSync('wrangler', args, { stdio: 'inherit' })
+const result = spawnSync(process.execPath, ['x', 'wrangler', ...args], { stdio: 'inherit' })
 
 if (result.error) {
   console.error(result.error.message)

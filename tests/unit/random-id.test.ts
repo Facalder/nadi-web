@@ -25,10 +25,4 @@ describe('createRandomUuid', () => {
     expect(second).toMatch(UUID_V4_RE)
     expect(first).not.toBe(second)
   })
-
-  it('tetap menghasilkan UUID v4 valid saat globalThis.crypto tidak tersedia', () => {
-    vi.stubGlobal('crypto', undefined)
-    const id = createRandomUuid()
-    expect(id).toMatch(UUID_V4_RE)
-  })
 })

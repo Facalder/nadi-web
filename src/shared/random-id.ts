@@ -7,16 +7,8 @@ function formatUuidV4(bytes: Uint8Array): string {
 
 export function createRandomUuid(): string {
   const cryptoApi = globalThis.crypto
-  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
+  if (typeof cryptoApi.randomUUID === 'function') {
     return cryptoApi.randomUUID()
   }
-  const bytes = new Uint8Array(16)
-  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
-    cryptoApi.getRandomValues(bytes)
-    return formatUuidV4(bytes)
-  }
-  for (let i = 0; i < bytes.length; i += 1) {
-    bytes[i] = Math.floor(Math.random() * 256)
-  }
-  return formatUuidV4(bytes)
+  return formatUuidV4(cryptoApi.getRandomValues(new Uint8Array(16)))
 }
