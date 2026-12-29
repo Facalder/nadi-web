@@ -25,6 +25,10 @@ import { createCustomersController } from '@/server/modules/customers/customers.
 import { createDashboardController } from '@/server/modules/dashboard/dashboard.controller'
 import { createForecastController } from '@/server/modules/forecast/forecast.controller'
 import { createGovernanceController } from '@/server/modules/governance/governance.controller'
+import {
+  createAdminHealingController,
+  createWorkspaceHealingController
+} from '@/server/modules/healing/healing.controller'
 import { createHealthController } from '@/server/modules/health/health.controller'
 import { createCronController } from '@/server/modules/hitl/hitl-cron.controller'
 import { createHitlController } from '@/server/modules/hitl/hitl.controller'
@@ -136,10 +140,12 @@ export function createApiApp() {
     .route(API_ROUTES.CHAT, createChatController())
     .route(API_ROUTES.SEARCH, createSearchController())
     .route(API_ROUTES.ADMIN_BROADCASTS, createBroadcastsController())
+    .route(API_ROUTES.ADMIN_HEALING, createAdminHealingController())
     .route(API_ROUTES.ADMIN_MONITORING, createMonitoringController())
     .route(API_ROUTES.ADMIN_USERS, createAdminUsersController())
     .route(API_ROUTES.ADMIN_AUDIT, createAdminAuditController())
     .route(API_ROUTES.ADMIN, createAdminController())
+    .route(API_ROUTES.HEALING, createWorkspaceHealingController())
     .route(API_ROUTES.PLATFORM, createPlatformController())
     .route(API_ROUTES.TELEMETRY, createTelemetryController())
     .route(API_ROUTES.INTERNAL, createCronController())
