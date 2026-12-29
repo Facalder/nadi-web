@@ -184,7 +184,8 @@
 }
 
 .chat-panel-enter {
-  animation: chat-panel-enter 280ms var(--ease-fluid) backwards;
+  animation: chat-panel-enter 280ms var(--ease-fluid) both;
+  will-change: transform, opacity;
 }
 
 .chat-panel-exit {
@@ -230,19 +231,32 @@
   [data-slot='alert'][data-variant='success'] svg[viewBox='0 0 256 256'],
   [data-slot='alert'][data-variant='warning'] svg[viewBox='0 0 256 256'],
   [data-slot='alert'][data-variant='destructive'] svg[viewBox='0 0 256 256'],
+  [data-slot='trace-line'][data-status='error'] svg[viewBox='0 0 256 256'],
   [data-variant='destructive'] svg[viewBox='0 0 256 256'],
   [data-variant='success'] svg[viewBox='0 0 256 256'],
   [data-variant='warning'] svg[viewBox='0 0 256 256'],
   [data-variant='info'] svg[viewBox='0 0 256 256'],
   [data-variant='accent'] svg[viewBox='0 0 256 256'],
-  [class*='bg-brand-accent'] svg[viewBox='0 0 256 256'],
-  [class*='text-brand-accent'] svg[viewBox='0 0 256 256'],
-  [class*='bg-success'] svg[viewBox='0 0 256 256'],
-  [class*='bg-destructive'] svg[viewBox='0 0 256 256'],
-  [class*='bg-amber'] svg[viewBox='0 0 256 256'],
-  [class*='text-success'] svg[viewBox='0 0 256 256'],
-  [class*='text-destructive'] svg[viewBox='0 0 256 256'],
-  [class*='text-amber'] svg[viewBox='0 0 256 256'] {
+  [class^='bg-brand-accent'] svg[viewBox='0 0 256 256'],
+  [class*=' bg-brand-accent'] svg[viewBox='0 0 256 256'],
+  [class^='text-brand-accent'] svg[viewBox='0 0 256 256'],
+  [class*=' text-brand-accent'] svg[viewBox='0 0 256 256'],
+  [class^='bg-success'] svg[viewBox='0 0 256 256'],
+  [class*=' bg-success'] svg[viewBox='0 0 256 256'],
+  [class^='bg-destructive'] svg[viewBox='0 0 256 256'],
+  [class*=' bg-destructive'] svg[viewBox='0 0 256 256'],
+  [class^='bg-warning'] svg[viewBox='0 0 256 256'],
+  [class*=' bg-warning'] svg[viewBox='0 0 256 256'],
+  [class^='bg-amber'] svg[viewBox='0 0 256 256'],
+  [class*=' bg-amber'] svg[viewBox='0 0 256 256'],
+  [class^='text-success'] svg[viewBox='0 0 256 256'],
+  [class*=' text-success'] svg[viewBox='0 0 256 256'],
+  [class^='text-destructive'] svg[viewBox='0 0 256 256'],
+  [class*=' text-destructive'] svg[viewBox='0 0 256 256'],
+  [class^='text-warning'] svg[viewBox='0 0 256 256'],
+  [class*=' text-warning'] svg[viewBox='0 0 256 256'],
+  [class^='text-amber'] svg[viewBox='0 0 256 256'],
+  [class*=' text-amber'] svg[viewBox='0 0 256 256'] {
     color: currentColor;
   }
 }

@@ -143,13 +143,27 @@ export default function ChartPie({
     <div className="@container">
       <div className="flex flex-col items-center gap-4 @md:flex-row @md:items-center">
         <div className="relative size-44 shrink-0">
-          <ChartContainer config={config} className="aspect-square size-full">
+          <div
+            key={activeItem?.id ?? 'total'}
+            className="chart-filter-enter pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center px-4 text-center"
+          >
+            <span className="max-w-full truncate text-xs text-muted-foreground">
+              {activeItem ? activeItem.label : totalLabel}
+            </span>
+            <span className="type-numeric max-w-full truncate text-sm font-semibold text-foreground">
+              {activeItem ? activePercent : totalValue}
+            </span>
+          </div>
+          <ChartContainer config={config} className="relative z-10 aspect-square size-full">
             <PieChart aria-label={ariaLabel.trim()}>
               <ChartTooltip
                 isAnimationActive={false}
+                allowEscapeViewBox={{ x: true, y: true }}
+                wrapperStyle={{ zIndex: 30, pointerEvents: 'none' }}
                 content={
                   <ChartTooltipContent
                     hideLabel
+                    className="w-max max-w-64"
                     formatter={(_value, _name, entry) => {
                       const datum = entry?.payload as (typeof chartData)[number] | undefined
                       if (!datum) return null
@@ -196,17 +210,6 @@ export default function ChartPie({
               </Pie>
             </PieChart>
           </ChartContainer>
-          <div
-            key={activeItem?.id ?? 'total'}
-            className="chart-filter-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
-          >
-            <span className="max-w-full truncate text-xs text-muted-foreground">
-              {activeItem ? activeItem.label : totalLabel}
-            </span>
-            <span className="type-numeric max-w-full truncate text-sm font-semibold text-foreground">
-              {activeItem ? activePercent : totalValue}
-            </span>
-          </div>
         </div>
         <PieLegend
           items={items}
