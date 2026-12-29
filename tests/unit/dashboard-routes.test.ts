@@ -75,6 +75,7 @@ describe('unified dashboard routes', () => {
     expect(resolveDashboardSubpath("/produk?id=1' OR 1=1--&q=<script>alert(1)</script>")).toBe(
       '/produk'
     )
+    expect(resolveDashboardSubpath('/produk?tipe=bahan&evil=1')).toBe('/produk?tipe=bahan')
     expect(
       resolveDashboardSubpath("/produk/pesanan?barang=prod_1&jumlah=5&evil=1' OR '1'='1")
     ).toBe('/produk/pesanan?barang=prod_1&jumlah=5')

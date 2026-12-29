@@ -36,6 +36,7 @@ export function prefetchRouteData(
     return
   }
   if (subpath.startsWith('/produk') && hasPermission(permissions, 'products:read')) {
+    const itemType = subpath === '/produk/bahan' ? 'raw_material' : 'finished_good'
     void queryClient.prefetchQuery({
       queryKey: [
         'catalog',
@@ -43,7 +44,7 @@ export function prefetchRouteData(
         {
           q: undefined,
           category: undefined,
-          itemType: 'finished_good',
+          itemType,
           archived: false,
           cursor: undefined,
           limit: 50
@@ -51,7 +52,7 @@ export function prefetchRouteData(
       ],
       queryFn: ({ signal }) =>
         prefetchGet(
-          `${API_ROUTES.CATALOG}/products?itemType=finished_good&archived=false&limit=50`,
+          `${API_ROUTES.CATALOG}/products?itemType=${itemType}&archived=false&limit=50`,
           signal
         )
     })

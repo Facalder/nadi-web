@@ -1,4 +1,5 @@
 import type { BusinessType, ImportStatus, ProductUnit } from '@/shared/enums'
+import type { StarterSeedProduct } from '@/shared/starter-seed-schemas'
 
 export type DataSetupMode = 'starter_pack' | 'manual_quick' | 'import_csv' | 'skip'
 
@@ -31,6 +32,9 @@ export type OnboardingDraft = {
   timezone: string
   dataSetup: DataSetupMode
   excludedStarterSkus: string[]
+  customStarterLabel?: string
+  customStarterItems?: StarterSeedProduct[]
+  customStarterSource?: 'ai' | 'fallback'
   quickProducts: QuickProductItem[]
   importPreview: ImportFilePreview | null
   importFile: File | null

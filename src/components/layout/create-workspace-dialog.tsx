@@ -28,6 +28,7 @@ import {
 import { triggerInitialScan } from '@/features/approvals'
 import {
   detectBrowserTimezone,
+  generateStarterMenuDraft,
   useCreateWorkspaceMutation,
   useSeedStarterMutation
 } from '@/features/onboarding'
@@ -35,6 +36,7 @@ import { getFirstFieldError } from '@/lib/form-helpers'
 import { normalizeOperationalError } from '@/shared/api-error'
 import { createWorkspaceFormSchema } from '@/shared/auth-schemas'
 import type { BusinessType } from '@/shared/enums'
+import { createRandomUuid } from '@/shared/random-id'
 import { ROUTES } from '@/shared/routes'
 
 type FormValues = {
@@ -55,7 +57,7 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
   const queryClient = useQueryClient()
   const router = useRouter()
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
+  const idempotencyKeyRef = useRef<string>(createRandomUuid())
   const [seedStarter, setSeedStarter] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -66,18 +68,34 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
   function resetDialogState(resetForm: () => void) {
     setSubmitError(null)
     setSeedStarter(false)
-    idempotencyKeyRef.current = crypto.randomUUID()
+    idempotencyKeyRef.current = createRandomUuid()
     resetForm()
   }
 
   function syncWorkspaceAiQueries() {
-    return Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['chat'] }),
-      queryClient.invalidateQueries({ queryKey: ['approvals'] }),
-      queryClient.invalidateQueries({ queryKey: ['overview'] }),
-      queryClient.invalidateQueries({ queryKey: ['governance'] }),
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    ])
+    return Promise.all(
+      ['chat', 'approvals', 'overview', 'governance', 'notifications'].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      )
+    )
+  }
+
+  async function runStarterSeed(value: FormValues): Promise<boolean> {
+    if (!seedStarter) return false
+    const customItems =
+      value.businessType === 'other_fnb'
+        ? await generateStarterMenuDraft({
+            businessTypeLabel: value.businessTypeLabel.trim(),
+            workspaceName: value.name.trim()
+          }).then(
+            (res) => res.items,
+            () => undefined
+          )
+        : undefined
+    return seedStarterCatalog.mutateAsync({ excludeSkus: [], customItems }).then(
+      () => false,
+      () => true
+    )
   }
 
   const form = useForm({
@@ -101,12 +119,7 @@ function useCreateWorkspaceDialogState(onOpenChange: (open: boolean) => void) {
           },
           idempotencyKey: idempotencyKeyRef.current
         })
-        const starterFailed = seedStarter
-          ? await seedStarterCatalog.mutateAsync([]).then(
-              () => false,
-              () => true
-            )
-          : false
+        const starterFailed = await runStarterSeed(value)
         setBusy(false)
         resetDialogState(() => formApi.reset(defaultValues()))
         onOpenChange(false)
@@ -186,19 +199,11 @@ export function CreateWorkspaceDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const {
-    form,
-    nameInputRef,
-    seedStarter,
-    setSeedStarter,
-    submitError,
-    setSubmitError,
-    isSubmitting,
-    handleOpenChange
-  } = useCreateWorkspaceDialogState(onOpenChange)
+  const s = useCreateWorkspaceDialogState(onOpenChange)
+  const { form, isSubmitting } = s
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={s.handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tambah toko baru</DialogTitle>
@@ -217,17 +222,17 @@ export function CreateWorkspaceDialog({
           className="flex min-h-0 flex-1 flex-col"
         >
           <DialogBody>
-            {submitError && (
+            {s.submitError && (
               <Alert variant="destructive" role="alert">
                 <WarningCircleIcon aria-hidden="true" />
                 <AlertTitle>Gagal membuat toko</AlertTitle>
-                <AlertDescription>{submitError}</AlertDescription>
+                <AlertDescription>{s.submitError}</AlertDescription>
               </Alert>
             )}
             <form.Field name="name">
               {(field) => (
                 <WorkspaceNameField
-                  inputRef={nameInputRef}
+                  inputRef={s.nameInputRef}
                   value={field.state.value}
                   error={getFirstFieldError(
                     field.state.meta.errors,
@@ -236,7 +241,7 @@ export function CreateWorkspaceDialog({
                   disabled={isSubmitting}
                   onBlur={field.handleBlur}
                   onChange={(next) => {
-                    setSubmitError(null)
+                    s.setSubmitError(null)
                     field.handleChange(next)
                   }}
                 />
@@ -268,9 +273,9 @@ export function CreateWorkspaceDialog({
             </div>
             <DialogBusinessLabel form={form} disabled={isSubmitting} />
             <WorkspaceStarterOption
-              checked={seedStarter}
+              checked={s.seedStarter}
               disabled={isSubmitting}
-              onChange={setSeedStarter}
+              onChange={s.setSeedStarter}
             />
           </DialogBody>
           <DialogFooter>
@@ -278,7 +283,7 @@ export function CreateWorkspaceDialog({
               type="button"
               variant="outline"
               disabled={isSubmitting}
-              onClick={() => handleOpenChange(false)}
+              onClick={() => s.handleOpenChange(false)}
             >
               Batal
             </Button>

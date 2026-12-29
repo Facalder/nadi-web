@@ -1,13 +1,14 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import { ForkKnifeIcon, PackageIcon } from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
 import { notifyBatchActionResult, useTableSelection } from '@/components/layout/table-batch-bar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuthMeQuery } from '@/features/auth'
 import {
-  updateUrlSearchParams,
   useCursorStack,
   useDebouncedValue,
   useUrlParamState,
@@ -28,10 +29,14 @@ import { ProductsTableSection } from './products-table-section'
 const PRODUCT_TABS = ['menu', 'bahan'] as const
 type ProductTab = (typeof PRODUCT_TABS)[number]
 
-function useProductsViewState() {
+function useProductsViewState(defaultTab: ProductTab) {
+  const router = useRouter()
+  const routes = useDashboardRoutes()
   const meQuery = useAuthMeQuery(true)
   const permissions = meQuery.data?.activeWorkspace?.effectivePermissions ?? []
-  const [tab] = useUrlParamState<ProductTab>('tipe', 'menu', PRODUCT_TABS)
+  const activeSummary = meQuery.data?.workspaces.find((w) => w.isActive) ?? null
+  const [urlTab] = useUrlParamState<ProductTab>('tipe', defaultTab, PRODUCT_TABS)
+  const tab: ProductTab = defaultTab === 'bahan' ? 'bahan' : urlTab
   const itemType: ProductItemType = tab === 'bahan' ? 'raw_material' : 'finished_good'
   const noun = itemType === 'raw_material' ? 'bahan' : 'menu'
   const [search, setSearch] = useUrlSearchValue()
@@ -59,9 +64,9 @@ function useProductsViewState() {
   )
   const switchTab = (next: ProductTab) => {
     if (next === tab) return
-    updateUrlSearchParams({ tipe: next === 'menu' ? null : next, category: null, page: null })
     cursor.reset()
     selection.clear()
+    router.push(next === 'bahan' ? routes.PRODUCTS_RAW : routes.PRODUCTS)
   }
   const handleBatchArchive = async () => {
     const ids = [...selection.selectedIds]
@@ -82,6 +87,7 @@ function useProductsViewState() {
   return {
     canManage: hasPermission(permissions, 'products:manage'),
     canSuppliers: hasPermission(permissions, 'suppliers:read'),
+    activeSummary,
     tab,
     itemType,
     switchTab,
@@ -103,9 +109,9 @@ function useProductsViewState() {
   }
 }
 
-export function ProductsView() {
+export function ProductsView({ defaultTab = 'menu' }: { defaultTab?: ProductTab }) {
   const routes = useDashboardRoutes()
-  const s = useProductsViewState()
+  const s = useProductsViewState(defaultTab)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ProductItem | null>(null)
   const [action, setAction] = useState<ProductRowAction | null>(null)
@@ -116,11 +122,11 @@ export function ProductsView() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Menu & Stok"
+        title={isRaw ? 'Bahan Baku' : 'Menu Jual'}
         description={
           isRaw
-            ? 'Kelola stok bahan baku dan harga modal untuk resep.'
-            : 'Pantau harga jual dan stok menu yang siap dijual.'
+            ? 'Kelola stok bahan baku dapur, satuan, dan harga modal untuk resep.'
+            : 'Kelola menu siap jual di kasir, harga jual, resep, dan stok.'
         }
         actions={
           <>
@@ -148,13 +154,28 @@ export function ProductsView() {
         className="gap-4"
       >
         <TabsList aria-label="Jenis daftar">
-          <TabsTrigger value="menu">Menu Jual</TabsTrigger>
-          <TabsTrigger value="bahan">Bahan Baku</TabsTrigger>
+          <TabsTrigger value="menu" className="gap-1.5">
+            <ForkKnifeIcon className="size-4 shrink-0" weight="duotone" aria-hidden="true" />
+            <span>Menu Jual</span>
+          </TabsTrigger>
+          <TabsTrigger value="bahan" className="gap-1.5">
+            <PackageIcon className="size-4 shrink-0" weight="duotone" aria-hidden="true" />
+            <span>Bahan Baku</span>
+          </TabsTrigger>
         </TabsList>
         <TabsContent value={s.tab}>
           <ProductsTableSection
             itemType={s.itemType}
             canManage={s.canManage}
+            workspaceBusiness={
+              s.activeSummary
+                ? {
+                    businessType: s.activeSummary.businessType,
+                    businessTypeLabel: s.activeSummary.businessTypeLabel,
+                    workspaceName: s.activeSummary.name
+                  }
+                : undefined
+            }
             search={s.search}
             onSearchChange={s.setSearch}
             category={s.category}
@@ -180,6 +201,10 @@ export function ProductsView() {
             onAction={setAction}
             onBatchEdit={() => setBatchEditOpen(true)}
             onBatchDelete={() => setBatchDeleteOpen(true)}
+            onAddNew={() => {
+              setEditing(null)
+              setFormOpen(true)
+            }}
           />
         </TabsContent>
       </Tabs>

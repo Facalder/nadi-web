@@ -91,12 +91,22 @@ type MetricBandProps = {
   today: TodayQuery
   insights: InsightsQuery
   lowStockCount: number
+  lowStockMenuCount: number
+  lowStockRawCount: number
   canForecast: boolean
   canProducts: boolean
   canAi: boolean
   productsLoading: boolean
   productsError: boolean
   onRetryProducts: () => void
+}
+
+function formatLowStockSubtext(total: number, menuCount: number, rawCount: number): string {
+  if (total <= 0) return 'Semua stok aman'
+  if (menuCount > 0 && rawCount > 0) return `${menuCount} menu · ${rawCount} bahan baku`
+  if (rawCount > 0) return `${rawCount} bahan baku menipis`
+  if (menuCount > 0) return `${menuCount} menu jual menipis`
+  return 'Perlu ditambah'
 }
 
 function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashboardRoutes>) {
@@ -142,7 +152,8 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
       onRetry: retryToday
     },
     p.canProducts && {
-      href: routes.PRODUCTS,
+      href:
+        p.lowStockRawCount > 0 && p.lowStockMenuCount === 0 ? routes.PRODUCTS_RAW : routes.PRODUCTS,
       label: 'Stok menipis',
       icon: PackageIcon,
       tone: p.lowStockCount > 0 ? ('amber' as const) : ('primary' as const),
@@ -153,9 +164,7 @@ function buildMetricSpecs(p: MetricBandProps, routes: ReturnType<typeof useDashb
         ? 'Memeriksa stok…'
         : stockError
           ? 'Stok belum termuat'
-          : p.lowStockCount > 0
-            ? 'Perlu ditambah'
-            : 'Semua stok aman',
+          : formatLowStockSubtext(p.lowStockCount, p.lowStockMenuCount, p.lowStockRawCount),
       onRetry: p.onRetryProducts
     },
     p.canAi && {

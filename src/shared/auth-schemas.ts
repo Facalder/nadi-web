@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { APP_CONSTANTS } from '@/shared/constants'
 import { BUSINESS_TYPES, PRODUCT_UNITS } from '@/shared/enums'
+import { starterSeedProductSchema } from '@/shared/starter-seed-schemas'
 
 export const emailSchema = z
   .string()
@@ -139,6 +140,9 @@ export const onboardingDraftSchema = z.object({
   timezone: z.string().trim().min(3).max(64).refine(isValidIanaTimezone),
   dataSetup: z.enum(['starter_pack', 'manual_quick', 'import_csv', 'skip']),
   excludedStarterSkus: z.array(z.string().max(40)).max(50),
+  customStarterLabel: z.string().max(40).optional(),
+  customStarterItems: z.array(starterSeedProductSchema).max(12).optional(),
+  customStarterSource: z.enum(['ai', 'fallback']).optional(),
   quickProducts: z
     .array(
       z.object({
@@ -162,7 +166,8 @@ export const onboardingDraftSchema = z.object({
 
 export const seedStarterRequestSchema = z
   .object({
-    excludeSkus: z.array(z.string().trim().min(1).max(40)).max(50).optional()
+    excludeSkus: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+    customItems: z.array(starterSeedProductSchema).min(1).max(12).optional()
   })
   .strict()
 

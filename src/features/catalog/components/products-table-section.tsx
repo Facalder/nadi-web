@@ -56,6 +56,11 @@ function getProductEmptyCopy(archived: boolean, isFiltered: boolean, itemType: P
 type ProductsTableSectionProps = {
   itemType: ProductItemType
   canManage: boolean
+  workspaceBusiness?: {
+    businessType: string
+    businessTypeLabel: string | null
+    workspaceName: string
+  }
   search: string
   onSearchChange: (next: string) => void
   category: string
@@ -79,6 +84,7 @@ type ProductsTableSectionProps = {
   onAction: (action: ProductRowAction) => void
   onBatchEdit: () => void
   onBatchDelete: () => void
+  onAddNew: () => void
 }
 
 export function ProductsTableSection(props: ProductsTableSectionProps) {
@@ -143,19 +149,24 @@ export function ProductsTableSection(props: ProductsTableSectionProps) {
       emptyTitle={empty.title}
       emptyDescription={empty.desc}
       emptyAction={
-        props.canManage &&
-        !props.isFiltered &&
-        !props.archived &&
-        props.itemType === 'finished_good' && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={props.mutations.seedStarter.isPending}
-            onClick={() => props.mutations.seedStarter.mutate()}
-          >
-            {props.mutations.seedStarter.isPending ? 'Mengisi…' : 'Isi menu contoh'}
-          </Button>
-        )
+        props.canManage && !props.isFiltered && !props.archived ? (
+          props.itemType === 'finished_good' ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={props.mutations.seedStarter.isPending}
+              onClick={() => props.mutations.seedStarter.mutate(props.workspaceBusiness)}
+            >
+              {props.mutations.seedStarter.isPending
+                ? 'Menyusun contoh…'
+                : 'Isi contoh menu & bahan'}
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={props.onAddNew}>
+              Tambah Bahan
+            </Button>
+          )
+        ) : undefined
       }
       serverPagination={{
         hasPrevious: props.cursor.hasPrevious,

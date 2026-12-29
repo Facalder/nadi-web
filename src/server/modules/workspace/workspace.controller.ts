@@ -10,16 +10,19 @@ import {
   requireVerifiedEmail,
   requireWorkspacePermission
 } from '@/server/api/middleware/auth'
+import { aiRateLimitMiddleware } from '@/server/api/middleware/rate-limit'
 import { jsonCreated, jsonOk } from '@/server/api/response'
 import type { AppEnv } from '@/server/api/types'
 import { businessTypeFields, isValidIanaTimezone } from '@/shared/auth-schemas'
 import { deleteWorkspaceSchema, workspaceContactFields } from '@/shared/ops-schemas'
+import { starterDraftRequestSchema } from '@/shared/starter-seed-schemas'
 import {
   deleteCurrentWorkspace,
   listDeletedWorkspaces,
   requestWorkspaceDeletionCode,
   restoreDeletedWorkspace
 } from './workspace-deletion.service'
+import { generateStarterMenuDraft } from './workspace-starter-draft.service'
 import {
   createWorkspace,
   getCurrentWorkspace,
@@ -128,6 +131,18 @@ export function createWorkspaceController() {
       const bindings = c.get('bindings') ?? c.env ?? {}
       const updated = await updateCurrentWorkspace(actor, input, bindings, c.get('requestId'))
       return jsonOk(c, updated)
+    }
+  )
+
+  router.post(
+    '/starter-draft',
+    requireAuth(),
+    requireVerifiedEmail(),
+    aiRateLimitMiddleware(),
+    zValidator('json', starterDraftRequestSchema, zodValidationHook),
+    async (c) => {
+      const bindings = c.get('bindings') ?? c.env ?? {}
+      return jsonOk(c, await generateStarterMenuDraft(c.req.valid('json'), bindings))
     }
   )
 

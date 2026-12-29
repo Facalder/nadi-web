@@ -14,6 +14,7 @@ import {
 import { useOnboardingSubmit } from '@/features/onboarding/hooks/use-onboarding-submit'
 import type { OnboardingCheckpoint, OnboardingDraft } from '@/features/onboarding/types'
 import { safeStorage } from '@/lib/safe-storage'
+import { createRandomUuid } from '@/shared/random-id'
 
 function loadInitialOnboardingState(storageKey: string | null): {
   draft: OnboardingDraft
@@ -118,11 +119,24 @@ export function useOnboardingState(totalSteps: number) {
 
   function updateDraft(patch: Partial<OnboardingDraft>) {
     submit.clearIssue()
+    const businessTypeChanged = Boolean(
+      patch.businessType && patch.businessType !== draft.businessType
+    )
+    const labelChanged =
+      patch.businessTypeLabel !== undefined &&
+      draft.customStarterLabel !== undefined &&
+      patch.businessTypeLabel.trim().toLowerCase() !== draft.customStarterLabel.trim().toLowerCase()
+    const resetStarter = businessTypeChanged || labelChanged
     const nextDraft: OnboardingDraft = {
       ...draft,
       ...patch,
-      ...(patch.businessType && patch.businessType !== draft.businessType
-        ? { excludedStarterSkus: [] }
+      ...(resetStarter
+        ? {
+            excludedStarterSkus: [],
+            customStarterLabel: undefined,
+            customStarterItems: undefined,
+            customStarterSource: undefined
+          }
         : {})
     }
     const nextCheckpoint: OnboardingCheckpoint = {
@@ -130,7 +144,7 @@ export function useOnboardingState(totalSteps: number) {
       ...(patch.importFile !== undefined
         ? {
             uploadedImportId: null,
-            importIdempotencyKey: crypto.randomUUID(),
+            importIdempotencyKey: createRandomUuid(),
             importFileName: patch.importFile?.name ?? null,
             needsImportReupload: false
           }

@@ -19,6 +19,7 @@ import {
   fetchPromos,
   fetchPurchaseOrders,
   fetchSuppliers,
+  requestStarterMenuDraft,
   seedStarterProducts,
   transitionPurchaseOrder,
   updateProduct,
@@ -105,6 +106,25 @@ export function useUploadProductImage() {
   })
 }
 
+async function runSeedStarter(opts?: {
+  businessType?: string
+  businessTypeLabel?: string | null
+  workspaceName?: string
+}) {
+  const label = opts?.businessTypeLabel?.trim() ?? ''
+  const customItems =
+    opts?.businessType === 'other_fnb' && label.length >= 2
+      ? await requestStarterMenuDraft({
+          businessTypeLabel: label,
+          ...(opts.workspaceName?.trim() ? { workspaceName: opts.workspaceName.trim() } : {})
+        }).then(
+          (res) => res.items,
+          () => undefined
+        )
+      : undefined
+  return seedStarterProducts({ customItems })
+}
+
 export function useCatalogMutations() {
   const queryClient = useQueryClient()
 
@@ -138,9 +158,9 @@ export function useCatalogMutations() {
       }
     }),
     seedStarter: useMutation({
-      mutationFn: seedStarterProducts,
+      mutationFn: runSeedStarter,
       onSuccess: (res) => {
-        toast.success(`${res.insertedCount} menu contoh ditambahkan.`)
+        toast.success(`${res.insertedCount} data contoh ditambahkan ke Menu Jual & Bahan Baku.`)
         invalidateCatalog(queryClient)
       }
     }),

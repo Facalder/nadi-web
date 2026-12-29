@@ -7,9 +7,12 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   formatFileSize,
-  formatTimezoneLabel,
-  STARTER_PRODUCT_TEMPLATES
+  formatTimezoneLabel
 } from '@/features/onboarding/components/onboarding-preview'
+import {
+  hasMatchingCustomStarter,
+  resolveStarterItems
+} from '@/features/onboarding/hooks/onboarding-draft-helpers'
 import type { OnboardingSubmitIssue } from '@/features/onboarding/hooks/use-onboarding-submit'
 import type { OnboardingDraft } from '@/features/onboarding/types'
 import { ROUTES } from '@/shared/routes'
@@ -22,11 +25,17 @@ function describeDataSetup(
   importFileName?: string | null
 ): string {
   if (draft.dataSetup === 'starter_pack') {
-    const samples = STARTER_PRODUCT_TEMPLATES[draft.businessType]
+    const samples = resolveStarterItems(draft)
     const excluded = new Set(draft.excludedStarterSkus)
-    const count = samples.filter((item) => !excluded.has(item.sku)).length
+    const selected = samples.filter((item) => !excluded.has(item.sku))
+    const menuCount = selected.filter((item) => item.itemType !== 'raw_material').length
+    const rawCount = selected.filter((item) => item.itemType === 'raw_material').length
     const typeName = formatBusinessType(draft.businessType, draft.businessTypeLabel)
-    return `${count} dari ${samples.length} contoh menu ${typeName}`
+    if (rawCount > 0) {
+      return `${menuCount} menu jual & ${rawCount} bahan baku (${typeName})`
+    }
+    const kind = hasMatchingCustomStarter(draft) ? 'rancangan menu' : 'contoh menu'
+    return `${selected.length} dari ${samples.length} ${kind} ${typeName}`
   }
   if (draft.dataSetup === 'manual_quick') {
     return draft.quickProducts.length > 0

@@ -1,4 +1,5 @@
 import 'server-only'
+import { getServerEnv } from '@/server/env'
 import { isSafePriceChange } from '@/server/modules/hitl/hitl-model-output'
 import type { GeneratedProposalDraft } from '@/server/modules/hitl/hitl.types'
 import { formatIdr, formatNumberId, PRODUCT_UNIT_LABELS } from '@/shared/format'
@@ -120,9 +121,15 @@ export function buildPriceChangeArtifact(
   const found = lookupProduct(ctx, action.productName)
   if ('result' in found) return found.result
   const product = found.product
-  if (!isSafePriceChange(product, action.newSellPriceIdr)) {
+  if (product.itemType === 'raw_material') {
     return {
-      extraNote: `Lewat asisten, harga ${product.name} hanya boleh berubah paling banyak 20% dan tidak di bawah modal. Ubah di halaman Produk kalau perlu lebih.`
+      extraNote: `${product.name} adalah bahan baku, bukan menu jual, sehingga tidak memiliki harga jual kasir.`
+    }
+  }
+  const maxPriceChangePercent = getServerEnv().AI_MAX_PRICE_CHANGE_PERCENT
+  if (!isSafePriceChange(product, action.newSellPriceIdr, maxPriceChangePercent)) {
+    return {
+      extraNote: `Lewat asisten, harga ${product.name} hanya boleh berubah paling banyak ${maxPriceChangePercent}% dan tidak di bawah modal. Ubah di halaman Produk kalau perlu lebih.`
     }
   }
   return buildProposal({
