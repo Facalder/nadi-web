@@ -14,6 +14,7 @@ import type { AppEnv } from '@/server/api/types'
 import { getRuntimeBindings } from '@/server/cloudflare/context'
 import { createAdminController } from '@/server/modules/admin/admin.controller'
 import { createAuthController } from '@/server/modules/auth/auth.controller'
+import { createBroadcastsController } from '@/server/modules/broadcasts/broadcasts.controller'
 import { createCatalogController } from '@/server/modules/catalog/catalog.controller'
 import { createChatController } from '@/server/modules/chat/chat.controller'
 import { createCustomersController } from '@/server/modules/customers/customers.controller'
@@ -129,6 +130,7 @@ export function createApiApp() {
     .route(API_ROUTES.HITL, createHitlController())
     .route(API_ROUTES.CHAT, createChatController())
     .route(API_ROUTES.SEARCH, createSearchController())
+    .route(API_ROUTES.ADMIN_BROADCASTS, createBroadcastsController())
     .route(API_ROUTES.ADMIN, createAdminController())
     .route(API_ROUTES.PLATFORM, createPlatformController())
     .route(API_ROUTES.TELEMETRY, createTelemetryController())
