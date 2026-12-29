@@ -2,15 +2,9 @@ import 'server-only'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, asc, eq, gt, isNull } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
-import {
-  aiActionProposals,
-  aiAgentRuns,
-  aiChatMessages,
-  aiChatThreads,
-  auditLogs
-} from '@/server/db/schema'
+import { aiActionProposals, aiChatMessages, aiChatThreads, auditLogs } from '@/server/db/schema'
 import type { GeneratedProposalDraft } from '@/server/modules/hitl/hitl.types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { buildProposalInsertStatements } from './chat-turn-status.repository'
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 
@@ -175,6 +169,8 @@ export async function completeChatTurnBatch(
     assistantMessageId: string
     assistantContent: string
     modelId: string
+    inputTokens?: number
+    outputTokens?: number
     traceJson: string
     followupsJson: string
     proposal?: GeneratedProposalDraft & { id: string }
@@ -197,47 +193,17 @@ export async function completeChatTurnBatch(
     return false
   }
 
-  const stmts: BatchItem<'sqlite'>[] = []
-  if (params.proposal) {
-    const runId = crypto.randomUUID()
-    const expiresAt = new Date(params.now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
-    stmts.push(
-      db.insert(aiAgentRuns).values({
-        id: runId,
+  const stmts: BatchItem<'sqlite'>[] = params.proposal
+    ? buildProposalInsertStatements(db, {
         workspaceId: params.workspaceId,
-        triggerType: 'manual',
-        triggeredBy: params.userId,
-        status: 'completed',
+        userId: params.userId,
         modelId: params.modelId,
-        startedAt: params.now,
-        completedAt: params.now,
-        createdAt: params.now
-      }),
-      db
-        .insert(aiActionProposals)
-        .values({
-          id: params.proposal.id,
-          workspaceId: params.workspaceId,
-          runId,
-          riskTier: params.proposal.riskTier,
-          actionType: params.proposal.actionType,
-          status: 'pending_approval',
-          dedupeKey: params.proposal.dedupeKey,
-          title: params.proposal.title,
-          rationaleSummary: params.proposal.rationaleSummary,
-          maskedEvidenceRefsJson: JSON.stringify(params.proposal.maskedEvidenceRefs),
-          estimatedImpactIdr: params.proposal.estimatedImpactIdr,
-          proposedPayloadJson: JSON.stringify(params.proposal.proposedPayload),
-          targetEntityType: params.proposal.targetEntityType ?? null,
-          targetEntityId: params.proposal.targetEntityId ?? null,
-          expectedTargetVersion: params.proposal.expectedTargetVersion ?? null,
-          expiresAt,
-          createdAt: params.now,
-          updatedAt: params.now
-        })
-        .onConflictDoNothing()
-    )
-  }
+        inputTokens: params.inputTokens,
+        outputTokens: params.outputTokens,
+        proposal: params.proposal,
+        now: params.now
+      })
+    : []
 
   stmts.push(
     db
@@ -246,6 +212,9 @@ export async function completeChatTurnBatch(
         status: 'complete',
         content: params.assistantContent,
         proposalId: params.linkedProposalId ?? params.proposal?.id ?? null,
+        modelId: params.modelId,
+        inputTokens: params.inputTokens ?? 0,
+        outputTokens: params.outputTokens ?? 0,
         traceJson: params.traceJson,
         followupsJson: params.followupsJson,
         updatedAt: params.now

@@ -17,6 +17,19 @@ export function securityHeadersMiddleware(): MiddlewareHandler<AppEnv> {
       c.header(entry.key, entry.value)
     }
     c.header('Cache-Control', APP_CONSTANTS.NO_STORE_CACHE_CONTROL)
+    c.header('CDN-Cache-Control', 'no-store')
+    c.header('Cloudflare-CDN-Cache-Control', 'no-store')
+    c.header('Pragma', 'no-cache')
+    const existingVary = c.res.headers.get('Vary') ?? ''
+    const varyTokens = new Set(
+      existingVary
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+    varyTokens.add('Cookie')
+    varyTokens.add('Authorization')
+    c.header('Vary', Array.from(varyTokens).join(', '))
     c.header('X-Robots-Tag', 'noindex, nofollow')
   }
 }

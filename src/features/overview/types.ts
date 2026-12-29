@@ -1,3 +1,5 @@
+import type { ProductItemType } from '@/shared/enums'
+
 export type SalesInsight = {
   range: { from: string; to: string; today: string }
   daily: Array<{ date: string; revenueIdr: number; units: number }>
@@ -45,6 +47,7 @@ export type TodaySummary = {
 export type OverviewLowStockProduct = {
   id: string
   name: string
+  itemType?: ProductItemType
   availableQty: number
   minStockThreshold: number
   unit: string

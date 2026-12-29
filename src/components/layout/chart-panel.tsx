@@ -27,30 +27,6 @@ export type ChartQueryState = {
 }
 export type ChartEmpty = { title: string; description: string; action?: ReactNode }
 
-function NearViewport({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return
-        setNear(true)
-        observer.disconnect()
-      },
-      { rootMargin: '400px' }
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return (
-    <div ref={ref} className="h-full">
-      {near ? children : <Skeleton className="size-full rounded-xl" />}
-    </div>
-  )
-}
-
 function ChartDataTable({ caption, table }: { caption: string; table: ChartTableData }) {
   return (
     <Table>
@@ -83,6 +59,7 @@ function ChartBody({
   state,
   empty,
   plot,
+  near,
   showTable,
   children
 }: {
@@ -91,6 +68,7 @@ function ChartBody({
   state: ChartQueryState
   empty?: ChartEmpty | null
   plot: boolean
+  near: boolean
   showTable: boolean
   children: ReactNode
 }) {
@@ -106,9 +84,7 @@ function ChartBody({
   }
   if (!plot) return <div>{children}</div>
   return (
-    <div className="h-64">
-      <NearViewport>{children}</NearViewport>
-    </div>
+    <div className="h-64">{near ? children : <Skeleton className="size-full rounded-xl" />}</div>
   )
 }
 
@@ -136,6 +112,25 @@ export function ChartPanel({
   children: ReactNode
 }) {
   const [showTable, setShowTable] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(!plot)
+
+  useEffect(() => {
+    if (!plot || near) return
+    const node = containerRef.current
+    if (!node) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setNear(true)
+        observer.disconnect()
+      },
+      { rootMargin: '400px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [plot, near])
+
   return (
     <Card className={className}>
       <CardHeader>
@@ -161,6 +156,7 @@ export function ChartPanel({
         </div>
         {state.isError && state.hasData ? <StaleDataNotice onRetry={state.onRetry} /> : null}
         <div
+          ref={containerRef}
           aria-busy={state.isFetching}
           className={cn(
             'transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]',
@@ -177,6 +173,7 @@ export function ChartPanel({
               state={state}
               empty={empty}
               plot={plot}
+              near={near}
               showTable={showTable}
             >
               {children}

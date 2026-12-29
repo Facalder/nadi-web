@@ -56,6 +56,7 @@ async function resolveUniqueSlug(
 }
 
 export async function listUserWorkspaces(actor: AuthActor, bindings: RuntimeBindings) {
+  if (actor.role === 'super_admin') return []
   return findWorkspacesByUserId(requireDb(bindings), actor.userId)
 }
 
@@ -94,6 +95,12 @@ export async function createWorkspace(
   requestId?: string,
   idempotencyKey?: string | null
 ): Promise<CreateWorkspaceResult> {
+  if (actor.role === 'super_admin') {
+    throw new ForbiddenError(
+      'Akun admin mengawasi toko dan tidak bisa membuat toko sendiri',
+      'ADMIN_HAS_NO_WORKSPACE'
+    )
+  }
   const db = requireDb(bindings)
   const businessTypeLabel = resolveBusinessTypeLabel(input) ?? null
   const workspaceId = idempotencyKey

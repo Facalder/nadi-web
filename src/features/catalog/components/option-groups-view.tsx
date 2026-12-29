@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { getPublicEnv } from '@/shared/env'
 import { Item } from '@/components/ui/item'
 import { useState } from 'react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
@@ -130,7 +131,7 @@ export function OptionGroupsView() {
         title="Hapus pilihan menu?"
         description={
           deleting
-            ? `${deleting.name} tidak lagi ditanyakan untuk ${deleting.productCount} menu. Bisa dikembalikan selama 30 hari.`
+            ? `${deleting.name} tidak lagi ditanyakan untuk ${deleting.productCount} menu. Bisa dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
             : ''
         }
         confirmLabel="Hapus Pilihan"

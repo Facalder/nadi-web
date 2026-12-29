@@ -1,5 +1,19 @@
-import { CASHFLOW_CATEGORIES, CASHFLOW_SUMMARY_PERIODS, POS_PAYMENT_METHODS } from './enums'
+import {
+  AUDIT_EVENT_CATEGORIES,
+  BUSINESS_TYPES,
+  CASHFLOW_CATEGORIES,
+  CASHFLOW_SUMMARY_PERIODS,
+  POS_PAYMENT_METHODS,
+  WORKSPACE_STATUSES
+} from './enums'
 import { INSIGHT_PRESET_DAYS } from './insight-filters'
+import {
+  ADMIN_USER_FILTERS,
+  INCIDENT_SCOPES,
+  INCIDENT_SEVERITIES,
+  INCIDENT_VIEW_FILTERS
+} from './monitoring-schemas'
+import { ADMIN_STUCK_FILTERS } from './platform-schemas'
 
 export const SETTINGS_CONTEXT_MAP = {
   akun: 'akun',
@@ -139,6 +153,35 @@ const CASHFLOW_FILTER_RULES: Record<string, ParamRule> = {
   bayar: oneOf(POS_PAYMENT_METHODS)
 }
 
+const isSearchText: ParamRule = (value) => value.length <= 80 && !hasControlChars(value)
+
+const ADMIN_FILTER_RULES: Record<string, Record<string, ParamRule>> = {
+  '/toko': {
+    q: isSearchText,
+    status: oneOf(WORKSPACE_STATUSES),
+    jenis: oneOf(BUSINESS_TYPES),
+    masalah: oneOf(ADMIN_STUCK_FILTERS)
+  },
+  '/pemantauan': {
+    tampilan: oneOf(INCIDENT_VIEW_FILTERS),
+    sumber: oneOf(INCIDENT_SCOPES),
+    tingkat: oneOf(INCIDENT_SEVERITIES),
+    masalah: (value) => SAFE_ENTITY_ID_RE.test(value)
+  },
+  '/pengguna': { q: isSearchText, status: oneOf(ADMIN_USER_FILTERS) },
+  '/aktivitas': { kategori: oneOf(AUDIT_EVENT_CATEGORIES) }
+}
+
+export function sanitizeAdminSubpathQuery(
+  subpath: string,
+  params: URLSearchParams
+): URLSearchParams {
+  if (params.toString().length > MAX_TOTAL_QUERY_LENGTH) {
+    return new URLSearchParams()
+  }
+  return sanitizeByRules(params, ADMIN_FILTER_RULES[subpath] ?? {})
+}
+
 function sanitizeByRules(
   params: URLSearchParams,
   rules: Record<string, ParamRule>
@@ -150,6 +193,10 @@ function sanitizeByRules(
   return clean
 }
 
+const PRODUCT_TYPE_FILTER_RULES: Record<string, ParamRule> = {
+  tipe: oneOf(['menu', 'bahan'])
+}
+
 export function sanitizeDashboardSubpathQuery(
   subpath: string,
   params: URLSearchParams
@@ -158,6 +205,9 @@ export function sanitizeDashboardSubpathQuery(
     return new URLSearchParams()
   }
   if (subpath === '/pengaturan') return sanitizeSettingsParams(params)
+  if (subpath === '/produk' || subpath === '/produk/kategori') {
+    return sanitizeByRules(params, PRODUCT_TYPE_FILTER_RULES)
+  }
   if (subpath === '/produk/pesanan') return sanitizePurchaseOrderParams(params)
   if (subpath === '') return sanitizeByRules(params, OVERVIEW_FILTER_RULES)
   if (subpath === '/keuangan') return sanitizeByRules(params, CASHFLOW_FILTER_RULES)
@@ -178,6 +228,7 @@ export function sanitizeAuthPageQuery(
     if (email) clean.set('email', email)
     if (firstParam(params, 'terverifikasi', 'verified') === '1') clean.set('terverifikasi', '1')
     if (firstParam(params, 'diatur-ulang', 'reset') === '1') clean.set('diatur-ulang', '1')
+    if (params.get('sesi') === 'berakhir') clean.set('sesi', 'berakhir')
     const safeNext = sanitizeNext(firstParam(params, 'tujuan', 'next'))
     if (safeNext) clean.set('tujuan', safeNext)
     return clean

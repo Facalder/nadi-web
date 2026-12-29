@@ -23,9 +23,8 @@ import {
   buildWorkspaceDeletionCodeEmail
 } from '@/server/mail/templates'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
-import { APP_CONSTANTS } from '@/shared/constants'
 import { ROUTES } from '@/shared/routes'
-import { getPublicEnv } from '@/shared/env'
+import { formatDurationLabelId, getPublicEnv } from '@/shared/env'
 import {
   claimDeletionAttempt,
   hasOpenShiftInWorkspace,
@@ -45,11 +44,6 @@ import type {
   DeleteWorkspaceInput,
   DeletionCodeResult
 } from './workspace.types'
-
-const CODE_TTL_SECONDS = 600
-const CODE_RESEND_SECONDS = 60
-const CODE_MAX_ATTEMPTS = 5
-const RESTORE_WINDOW_MS = APP_CONSTANTS.TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000
 
 function codeKey(workspaceId: string): string {
   return `workspace-delete:${workspaceId}`
@@ -87,15 +81,20 @@ export async function requestWorkspaceDeletionCode(
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   const now = new Date()
   const key = codeKey(row.id)
+  const serverEnv = getServerEnv(bindings)
+  const publicEnv = getPublicEnv()
+  const resendSeconds = publicEnv.NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS
   const saved = await saveDeletionCode(db, {
     key,
     codeHash: hashCode(bindings, row.id, actor.userId, code),
-    expiresAt: new Date(now.getTime() + CODE_TTL_SECONDS * 1000),
-    resendBefore: new Date(now.getTime() - CODE_RESEND_SECONDS * 1000),
+    expiresAt: new Date(now.getTime() + serverEnv.AUTH_OTP_EXPIRES_IN_SECONDS * 1000),
+    resendBefore: new Date(now.getTime() - resendSeconds * 1000),
     now
   })
   if (!saved) {
-    throw new RateLimitError('Tunggu 1 menit sebelum meminta kode baru.')
+    throw new RateLimitError(
+      `Tunggu ${formatDurationLabelId(resendSeconds)} sebelum meminta kode baru.`
+    )
   }
 
   try {
@@ -105,7 +104,8 @@ export async function requestWorkspaceDeletionCode(
         name: actor.name,
         workspaceName: row.name,
         code,
-        appUrl: getPublicEnv().NEXT_PUBLIC_APP_URL
+        expiresInLabel: formatDurationLabelId(serverEnv.AUTH_OTP_EXPIRES_IN_SECONDS),
+        appUrl: publicEnv.NEXT_PUBLIC_APP_URL
       }),
       bindings
     )
@@ -113,7 +113,7 @@ export async function requestWorkspaceDeletionCode(
     await removeDeletionCode(db, key)
     throw error
   }
-  return { sentTo: actor.email, resendInSeconds: CODE_RESEND_SECONDS }
+  return { sentTo: actor.email, resendInSeconds: resendSeconds }
 }
 
 async function consumeDeletionCode(
@@ -126,7 +126,7 @@ async function consumeDeletionCode(
     new BadRequestError('Kode sudah tidak berlaku. Minta kode baru.', 'DELETION_CODE_EXPIRED')
   const stored = await claimDeletionAttempt(db, {
     key,
-    maxAttempts: CODE_MAX_ATTEMPTS,
+    maxAttempts: getServerEnv(bindings).AUTH_OTP_MAX_ATTEMPTS,
     now: new Date()
   })
   if (!stored) {
@@ -219,9 +219,10 @@ export async function listDeletedWorkspaces(
   actor: AuthActor,
   bindings: RuntimeBindings
 ): Promise<DeletedWorkspaceDto[]> {
+  const retentionMs = getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS * 86_400_000
   const rows = await listDeletedOwnedWorkspaces(requireDb(bindings), {
     ownerId: actor.userId,
-    deletedAfter: new Date(Date.now() - RESTORE_WINDOW_MS)
+    deletedAfter: new Date(Date.now() - retentionMs)
   })
   return rows.map((row) => {
     const deletedAt = row.deletedAt as Date
@@ -244,13 +245,14 @@ export async function restoreDeletedWorkspace(
 ): Promise<{ restored: true; workspaceId: string }> {
   const db = requireDb(bindings)
   const now = new Date()
+  const retentionDays = getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS
   const [row] = await listDeletedOwnedWorkspaces(db, {
     ownerId: actor.userId,
-    deletedAfter: new Date(now.getTime() - RESTORE_WINDOW_MS),
+    deletedAfter: new Date(now.getTime() - retentionDays * 86_400_000),
     workspaceId
   })
   if (!row) {
-    throw new NotFoundError('Toko tidak ditemukan atau sudah lewat 30 hari')
+    throw new NotFoundError(`Toko tidak ditemukan atau sudah lewat ${retentionDays} hari`)
   }
   const maxWorkspaces = getServerEnv(bindings).MAX_WORKSPACES_PER_USER
   if ((await countOwnedWorkspaces(db, actor.userId)) >= maxWorkspaces) {

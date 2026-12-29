@@ -215,6 +215,8 @@ export async function executeChatTurnWork(params: {
       assistantMessageId: params.assistantMessageId,
       assistantContent: finalReply,
       modelId: resolved.modelId,
+      inputTokens: resolved.inputTokens,
+      outputTokens: resolved.outputTokens,
       traceJson: JSON.stringify(traces),
       followupsJson: JSON.stringify(resolved.followups),
       proposal: pending ? undefined : artifacts.proposal,

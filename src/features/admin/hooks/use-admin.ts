@@ -1,21 +1,29 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { platformStatusQueryKey } from '@/lib/platform-status'
 import { toast } from '@/lib/toast'
 import {
+  fetchAdminControls,
   fetchAdminSummary,
   fetchAdminWorkspaceDetail,
   fetchAdminWorkspaces,
+  updateAdminControls,
   updateAdminWorkspaceStatus
 } from '../api/admin.api'
-import type { UpdateAdminWorkspaceStatusPayload } from '../types'
+import type {
+  AdminStuckFilter,
+  UpdateAdminWorkspaceStatusPayload,
+  UpdatePlatformControlsInput
+} from '../types'
 
 export const adminQueryKeys = {
   all: ['admin'] as const,
   summary: () => [...adminQueryKeys.all, 'summary'] as const,
   workspaces: (params: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'workspaces', params] as const,
-  detail: (id: string) => [...adminQueryKeys.all, 'workspace-detail', id] as const
+  detail: (id: string) => [...adminQueryKeys.all, 'workspace-detail', id] as const,
+  controls: () => [...adminQueryKeys.all, 'controls'] as const
 }
 
 export function useAdminSummaryQuery(enabled: boolean) {
@@ -27,7 +35,14 @@ export function useAdminSummaryQuery(enabled: boolean) {
 }
 
 export function useAdminWorkspacesQuery(
-  params: { q?: string; cursor?: string; limit?: number },
+  params: {
+    q?: string
+    status?: string
+    businessType?: string
+    stuck?: AdminStuckFilter
+    cursor?: string
+    limit?: number
+  },
   enabled: boolean
 ) {
   return useQuery({
@@ -51,13 +66,33 @@ export function useAdminStatusMutation() {
   return useMutation({
     mutationFn: (vars: { workspaceId: string; payload: UpdateAdminWorkspaceStatusPayload }) =>
       updateAdminWorkspaceStatus(vars.workspaceId, vars.payload),
-    onSuccess: async (_data, vars) => {
+    onSuccess: (_data, vars) => {
       toast.success(
         vars.payload.status === 'suspended'
           ? 'Toko berhasil dinonaktifkan.'
           : 'Toko berhasil diaktifkan kembali.'
       )
-      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.all })
+      void queryClient.invalidateQueries({ queryKey: adminQueryKeys.all })
+    }
+  })
+}
+
+export function useAdminControlsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: adminQueryKeys.controls(),
+    queryFn: ({ signal }) => fetchAdminControls(signal),
+    enabled
+  })
+}
+
+export function useUpdateAdminControlsMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: UpdatePlatformControlsInput) => updateAdminControls(payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(adminQueryKeys.controls(), updated)
+      toast.success('Pengaturan kontrol platform berhasil disimpan.')
+      void queryClient.invalidateQueries({ queryKey: platformStatusQueryKey })
     }
   })
 }

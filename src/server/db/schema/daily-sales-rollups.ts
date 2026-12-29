@@ -25,6 +25,7 @@ export const dailySalesRollups = sqliteTable(
   },
   (t) => [
     uniqueIndex('uq_daily_rollups_ws_date_product').on(t.workspaceId, t.businessDate, t.productId),
-    index('idx_daily_rollups_ws_date').on(t.workspaceId, t.businessDate)
+    index('idx_daily_rollups_ws_date').on(t.workspaceId, t.businessDate),
+    index('idx_daily_rollups_date_ws').on(t.businessDate, t.workspaceId)
   ]
 )

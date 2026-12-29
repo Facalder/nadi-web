@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { BadRequestError } from '@/server/api/errors'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
+import { getServerEnv } from '@/server/env'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
 import {
   cashflowEntries,
@@ -88,9 +89,10 @@ export async function buildPriceChangeStatements(
       conflict: `catalogVersion berubah (${expectedVer} -> ${product.catalogVersion})`
     }
   }
-  if (!isSafePriceChange(product, parsed.newSellPriceIdr)) {
+  const maxPriceChangePercent = getServerEnv(ctx.runtime?.bindings).AI_MAX_PRICE_CHANGE_PERCENT
+  if (!isSafePriceChange(product, parsed.newSellPriceIdr, maxPriceChangePercent)) {
     throw new BadRequestError(
-      'Lewat asisten, harga hanya boleh berubah paling banyak 20% dan tidak di bawah harga modal. Ubah di halaman menu kalau perlu lebih.'
+      `Lewat asisten, harga hanya boleh berubah paling banyak ${maxPriceChangePercent}% dan tidak di bawah harga modal. Ubah di halaman menu kalau perlu lebih.`
     )
   }
   return {

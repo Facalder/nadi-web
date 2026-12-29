@@ -115,12 +115,15 @@ async function setupAdminAndTenant(app: ReturnType<typeof createApiApp>, binding
     ownerCookie
   )
 
-  return { adminCookie, ownerCookie, workspaceId }
+  return { adminCookie, ownerCookie, workspaceId, adminPassword: password }
 }
 
 async function verifyAdminControlsAndPiiIsolation(bindings: TestBindings) {
   const app = createApiApp()
-  const { adminCookie, ownerCookie, workspaceId } = await setupAdminAndTenant(app, bindings)
+  const { adminCookie, ownerCookie, workspaceId, adminPassword } = await setupAdminAndTenant(
+    app,
+    bindings
+  )
 
   const forbiddenRes = await jsonReq(app, bindings, 'GET', '/admin/summary', undefined, ownerCookie)
   expect(forbiddenRes.status).toBe(403)
@@ -152,12 +155,26 @@ async function verifyAdminControlsAndPiiIsolation(bindings: TestBindings) {
   expect(detailText).not.toContain('081234567899')
   expect(detailText).not.toContain('Jl. Rahasia')
 
-  const suspendRes = await jsonReq(
+  const suspendWithoutPasswordRes = await jsonReq(
     app,
     bindings,
     'POST',
     `/admin/workspaces/${workspaceId}/status`,
     { status: 'suspended', suspendedReason: 'Indikasi penyalahgunaan' },
+    adminCookie
+  )
+  expect(suspendWithoutPasswordRes.status).toBe(400)
+
+  const suspendRes = await jsonReq(
+    app,
+    bindings,
+    'POST',
+    `/admin/workspaces/${workspaceId}/status`,
+    {
+      status: 'suspended',
+      suspendedReason: 'Indikasi penyalahgunaan',
+      currentPassword: adminPassword
+    },
     adminCookie
   )
   expect(suspendRes.status).toBe(200)

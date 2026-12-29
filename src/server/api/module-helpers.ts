@@ -5,10 +5,10 @@ import { getCacheStore } from '@/server/cache'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import { createDbClient, type AppDatabase } from '@/server/db/client'
 import { getServerEnv } from '@/server/env'
+import { getPublicEnv } from '@/shared/env'
 import { getLogger } from '@/server/logging/logger'
 import type { AuthActor, WorkspaceAccessContext } from '@/server/modules/auth/auth.types'
 import type { CursorPage } from '@/shared/api-contract'
-import { APP_CONSTANTS } from '@/shared/constants'
 
 export function requireDb(bindings: RuntimeBindings): AppDatabase {
   if (!bindings.DB) {
@@ -103,7 +103,11 @@ export function slugifyKebab(value: string, fallback: string): string {
 }
 
 export function computeTrashPurgeDate(now: Date): Date {
-  return new Date(now.getTime() + APP_CONSTANTS.TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000)
+  return new Date(now.getTime() + getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS * 86_400_000)
+}
+
+export function computeProposalExpiryDate(now: Date, bindings?: Record<string, unknown>): Date {
+  return new Date(now.getTime() + getServerEnv(bindings).AI_PROPOSAL_TTL_HOURS * 3_600_000)
 }
 
 export function formatBusinessDate(date: Date, timezone = 'Asia/Jakarta'): string {

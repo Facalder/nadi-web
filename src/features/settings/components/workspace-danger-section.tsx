@@ -7,6 +7,7 @@ import { DataErrorState, DataLoadingState } from '@/components/layout/state-view
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuthMeQuery } from '@/features/auth'
+import { getPublicEnv } from '@/shared/env'
 import { ROUTES } from '@/shared/routes'
 import { useWorkspaceProfileQuery } from '../hooks/use-settings'
 import { DeleteWorkspaceDialog } from './delete-workspace-dialog'
@@ -29,7 +30,8 @@ export function WorkspaceDangerSection() {
             <p className="text-sm font-medium text-foreground">Hapus {query.data.name}</p>
             <p className="text-sm text-muted-foreground">
               Karyawan langsung tidak bisa membuka toko ini dan kasir berhenti menerima transaksi.
-              Butuh kode dari email, dan bisa dipulihkan dalam 30 hari.
+              Butuh kode dari email, dan bisa dipulihkan dalam{' '}
+              {getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.
             </p>
           </div>
           {query.data.ownerId === userId ? (

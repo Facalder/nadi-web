@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { getPublicEnv } from '@/shared/env'
 import { MEDIA_ASSET_CATEGORIES, type MediaAssetCategory } from '@/shared/enums'
 import { MEDIA_CATEGORY_LABELS } from './media-asset-card'
 
@@ -54,8 +55,9 @@ export function MediaUploadZone({
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="text-sm font-medium text-foreground">Unggah berkas baru</p>
         <p className="text-xs text-muted-foreground">
-          Tarik berkas ke sini atau pilih manual. Gambar JPG, PNG, WebP maks 2 MB; PDF maks 5 MB
-          untuk bukti kas dan dokumen.
+          Tarik berkas ke sini atau pilih manual. Gambar JPG, PNG, WebP maks{' '}
+          {getPublicEnv().NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB} MB; PDF maks{' '}
+          {getPublicEnv().NEXT_PUBLIC_MAX_DOCUMENT_UPLOAD_MB} MB untuk bukti kas dan dokumen.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

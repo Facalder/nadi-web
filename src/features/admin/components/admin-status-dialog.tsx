@@ -13,11 +13,64 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import type { WorkspaceStatus } from '@/shared/enums'
-import { adminWorkspaceStatusFormSchema } from '@/shared/ops-schemas'
+import { adminWorkspaceStatusFormSchema } from '@/shared/platform-schemas'
 import type { AdminWorkspaceItem } from '../types'
+
+function SuspendReasonField({
+  value,
+  error,
+  onChange
+}: {
+  value: string
+  error?: string
+  onChange: (next: string) => void
+}) {
+  return (
+    <Field data-invalid={Boolean(error)}>
+      <FieldLabel htmlFor="admin-suspend-reason">Alasan penonaktifan</FieldLabel>
+      <Textarea
+        id="admin-suspend-reason"
+        name="suspendedReason"
+        rows={3}
+        autoComplete="off"
+        placeholder="Contoh: Aktivitas pembatalan transaksi tidak wajar…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {error && <FieldError>{error}</FieldError>}
+    </Field>
+  )
+}
+
+function SuspendPasswordField({
+  value,
+  error,
+  onChange
+}: {
+  value: string
+  error?: string
+  onChange: (next: string) => void
+}) {
+  return (
+    <Field data-invalid={Boolean(error)}>
+      <FieldLabel htmlFor="admin-suspend-password">Kata sandi akunmu</FieldLabel>
+      <Input
+        id="admin-suspend-password"
+        name="currentPassword"
+        type="password"
+        autoComplete="current-password"
+        placeholder="Masukkan kata sandi untuk konfirmasi…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {error && <FieldError>{error}</FieldError>}
+    </Field>
+  )
+}
 
 export function AdminStatusDialog({
   target,
@@ -32,13 +85,15 @@ export function AdminStatusDialog({
     workspaceId: string
     status: WorkspaceStatus
     suspendedReason: string | null
+    currentPassword?: string
   }) => Promise<void>
 }) {
   const isSuspending = target?.nextStatus === 'suspended'
   const form = useForm({
     defaultValues: {
       status: (target?.nextStatus ?? 'suspended') as WorkspaceStatus,
-      suspendedReason: ''
+      suspendedReason: '',
+      currentPassword: ''
     },
     validators: { onSubmit: adminWorkspaceStatusFormSchema },
     onSubmit: async ({ value }) => {
@@ -47,20 +102,24 @@ export function AdminStatusDialog({
         workspaceId: target.workspace.id,
         status: target.nextStatus,
         suspendedReason:
-          target.nextStatus === 'suspended' ? value.suspendedReason.trim() || null : null
+          target.nextStatus === 'suspended' ? value.suspendedReason.trim() || null : null,
+        ...(target.nextStatus === 'suspended' ? { currentPassword: value.currentPassword } : {})
       })
       onOpenChange(false)
     }
   })
 
   useEffect(() => {
-    if (target) {
-      form.reset({
-        status: target.nextStatus,
-        suspendedReason: target.workspace.suspendedReason ?? ''
-      })
-    }
+    if (!target) return
+    form.reset({
+      status: target.nextStatus,
+      suspendedReason: target.workspace.suspendedReason ?? '',
+      currentPassword: ''
+    })
   }, [form, target])
+
+  const showErr = (meta: { isTouched: boolean; errors: readonly unknown[] }) =>
+    getFirstFieldError(meta.errors, meta.isTouched || form.state.submissionAttempts > 0)
 
   return (
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
@@ -89,29 +148,24 @@ export function AdminStatusDialog({
           className="flex min-h-0 flex-1 flex-col"
         >
           {isSuspending && (
-            <DialogBody>
+            <DialogBody className="flex flex-col gap-4">
               <form.Field name="suspendedReason">
-                {(field) => {
-                  const err = getFirstFieldError(
-                    field.state.meta.errors,
-                    field.state.meta.isTouched || form.state.submissionAttempts > 0
-                  )
-                  return (
-                    <Field data-invalid={Boolean(err)}>
-                      <FieldLabel htmlFor="admin-suspend-reason">Alasan penonaktifan</FieldLabel>
-                      <Textarea
-                        id="admin-suspend-reason"
-                        name="suspendedReason"
-                        rows={3}
-                        autoComplete="off"
-                        placeholder="Contoh: Aktivitas pembatalan transaksi tidak wajar…"
-                        value={field.state.value}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                      />
-                      {err && <FieldError>{err}</FieldError>}
-                    </Field>
-                  )
-                }}
+                {(field) => (
+                  <SuspendReasonField
+                    value={field.state.value}
+                    error={showErr(field.state.meta)}
+                    onChange={(next) => field.handleChange(next)}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="currentPassword">
+                {(field) => (
+                  <SuspendPasswordField
+                    value={field.state.value}
+                    error={showErr(field.state.meta)}
+                    onChange={(next) => field.handleChange(next)}
+                  />
+                )}
               </form.Field>
             </DialogBody>
           )}

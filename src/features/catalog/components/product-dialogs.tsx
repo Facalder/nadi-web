@@ -1,6 +1,7 @@
 'use client'
 
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import type { ProductItemType } from '@/shared/enums'
 import type { useCatalogMutations } from '../hooks/use-catalog'
 import type { ProductItem } from '../types'
@@ -49,7 +50,11 @@ export function ProductDialogs(props: {
         open={Boolean(deleting)}
         onOpenChange={(o) => !o && onActionClose()}
         title="Pindahkan ke Sampah?"
-        description={deleting ? `${deleting.name} dapat dikembalikan selama 30 hari.` : ''}
+        description={
+          deleting
+            ? `${deleting.name} dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
+            : ''
+        }
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.removeProduct.isPending}

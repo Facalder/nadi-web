@@ -70,6 +70,15 @@ export function useTodaySummaryQuery(enabled = true) {
   })
 }
 
+export function useSalesInsightsPreviewQuery(days: number, enabled: boolean) {
+  return useQuery({
+    queryKey: overviewQueryKeys.insights({ days }),
+    queryFn: ({ signal }) => fetchSalesInsights({ days }, signal),
+    enabled,
+    meta: SUPPRESS
+  })
+}
+
 export function useAssistantWork(canAi: boolean, canForecast: boolean) {
   const executed = useQuery({
     queryKey: [...overviewQueryKeys.all, 'executed-proposals'],

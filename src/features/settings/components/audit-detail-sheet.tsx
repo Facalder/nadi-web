@@ -11,7 +11,7 @@ import {
   SheetTitle
 } from '@/components/ui/sheet'
 import { AUDIT_CATEGORY_LABELS, formatDateTimeId } from '@/shared/format'
-import { formatAuditAction } from '@/shared/rbac-labels'
+import { formatAuditAction } from '@/shared/audit-labels'
 import type { AuditLogItem } from '../types'
 
 function formatJsonBlock(value: unknown): string {

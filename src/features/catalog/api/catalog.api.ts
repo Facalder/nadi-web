@@ -9,6 +9,11 @@ import type {
 import { cleanParams } from '@/shared/format'
 import { API_ROUTES } from '@/shared/routes'
 import type {
+  StarterDraftRequest,
+  StarterDraftResponse,
+  StarterSeedProduct
+} from '@/shared/starter-seed-schemas'
+import type {
   CreatePoPayload,
   ProductItem,
   ProductSavePayload,
@@ -86,13 +91,29 @@ export async function batchProducts(payload: ProductBatchActionInput): Promise<B
   return unwrapApiResponse(response)
 }
 
-export async function seedStarterProducts(): Promise<{
+export async function requestStarterMenuDraft(
+  payload: StarterDraftRequest
+): Promise<StarterDraftResponse> {
+  const response = await apiClient.post<ApiResponse<StarterDraftResponse>>(
+    `${API_ROUTES.WORKSPACES}/starter-draft`,
+    payload
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function seedStarterProducts(options?: {
+  customItems?: StarterSeedProduct[]
+}): Promise<{
   insertedCount: number
   skippedCount: number
 }> {
+  const body =
+    options?.customItems && options.customItems.length > 0
+      ? { customItems: options.customItems }
+      : {}
   const response = await apiClient.post<
     ApiResponse<{ insertedCount: number; skippedCount: number }>
-  >(`${BASE}/products/seed-starter`, {})
+  >(`${BASE}/products/seed-starter`, body)
   return unwrapApiResponse(response)
 }
 

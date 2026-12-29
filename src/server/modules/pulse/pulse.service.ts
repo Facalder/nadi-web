@@ -1,6 +1,7 @@
 import 'server-only'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { getAdminAlertPulse } from '@/server/modules/monitoring/monitoring.service'
 import { getActorNotificationPulse } from '@/server/modules/notifications/notifications.service'
 import { getWorkspaceKitchenPulse } from '@/server/modules/pos/pos-shifts.service'
 import { hasPermission } from '@/shared/permissions'
@@ -27,6 +28,15 @@ export async function getActorAppPulse(
 ): Promise<AppPulseDto> {
   const auth = buildPulseAuth(actor)
   const workspace = actor.workspace
+  if (actor.role === 'super_admin') {
+    return {
+      ts: Date.now(),
+      auth,
+      notifications: null,
+      kitchen: null,
+      adminAlerts: await getAdminAlertPulse(actor, bindings)
+    }
+  }
   if (!workspace || workspace.workspaceStatus !== 'active') {
     return {
       ts: Date.now(),

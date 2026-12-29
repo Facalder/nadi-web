@@ -2,6 +2,7 @@ import 'server-only'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AppDatabase } from '@/server/db/client'
 import { getLogger } from '@/server/logging/logger'
+import { resolveWorkspaceAccess } from '@/server/modules/auth/auth.service'
 import {
   WORKFLOW_ACTION_LABELS,
   workflowActionConfigSchema,
@@ -11,11 +12,15 @@ import {
   type WorkflowConditionConfig
 } from '@/shared/chat-schemas'
 import { formatIdr } from '@/shared/format'
-import { APP_PERMISSIONS, type Permission } from '@/shared/permissions'
+import type { Permission } from '@/shared/permissions'
 import { resolveAssistantReply } from './chat-actions'
 import { loadChatStoreContext, type ChatStoreContext } from './chat-context'
 import { isWorkspaceKillSwitchActive } from './chat.repository'
 import type { WorkflowRunResultDto } from './chat.types'
+import {
+  hasRequiredWorkflowPermissions,
+  resolveWorkflowNotificationAudience
+} from './chat-workflow-permissions'
 import { getLocalClock, isWithinQuietHours, isWorkflowDue } from './chat-workflow-schedule'
 import { isShiftWorkflowAction, runShiftWorkflowAction } from './chat-workflow-shift'
 import {
@@ -184,12 +189,19 @@ export async function executeWorkflowNow(params: {
 
   const notificationId =
     reminding || actionConfig.outputChannel === 'notification' ? crypto.randomUUID() : null
+  const audience = resolveWorkflowNotificationAudience({
+    actionType: params.workflow.actionType,
+    secondaryActionType: actionConfig.secondaryActionType,
+    creatorUserId: params.actorId ?? params.workflow.createdBy
+  })
   await recordWorkflowRunBatch(params.db, {
     workspaceId: params.workspaceId,
     workflowId: params.workflow.id,
     workflowName: params.workflow.name,
     summary,
     notificationId,
+    recipientUserId: audience.recipientUserId,
+    permissionScope: audience.permissionScope,
     proposals: proposalResult.drafts,
     severity: actionConfig.notificationSeverity,
     actorId: params.actorId,
@@ -237,15 +249,32 @@ export async function runDueWorkflowsForCron(
     if (!due) continue
     try {
       if (await isWorkspaceKillSwitchActive(db, wf.workspaceId)) continue
+      const creatorAccess = await resolveWorkspaceAccess({
+        db,
+        userId: wf.createdBy,
+        workspaceId: wf.workspaceId
+      })
+      if (!creatorAccess || creatorAccess.workspaceStatus !== 'active') continue
+      const actionConfig = parseWorkflowActionConfig(wf.actionConfigJson)
+      if (
+        !hasRequiredWorkflowPermissions(
+          creatorAccess.effectivePermissions,
+          wf.triggerType,
+          wf.actionType,
+          actionConfig.secondaryActionType
+        )
+      ) {
+        continue
+      }
       await executeWorkflowNow({
         db,
         bindings,
         workspaceId: wf.workspaceId,
         workflow: wf,
-        actorId: null,
-        actorRole: 'system_cron',
-        roleName: 'Pemilik',
-        permissions: APP_PERMISSIONS,
+        actorId: wf.createdBy,
+        actorRole: creatorAccess.roleSlug,
+        roleName: creatorAccess.roleName,
+        permissions: creatorAccess.effectivePermissions,
         now
       })
       executedCount += 1

@@ -8,6 +8,7 @@ import {
   type OwnerTableSortDef
 } from '@/components/layout/owner-data-table'
 import { PageHeaderButton } from '@/components/layout/page-header'
+import { getPublicEnv } from '@/shared/env'
 import {
   AccessDeniedState,
   ConfirmActionDialog,
@@ -153,7 +154,7 @@ function TrashConfirmDialogs(props: {
         open={props.confirmExpired}
         onOpenChange={props.setConfirmExpired}
         title="Bersihkan seluruh data kedaluwarsa?"
-        description="Semua data di Tempat Sampah yang melewati masa simpan 30 hari akan dihapus permanen."
+        description={`Semua data di Tempat Sampah yang melewati masa simpan ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari akan dihapus permanen.`}
         confirmLabel="Ya, Bersihkan"
         destructive
         pending={props.expiredPending}
@@ -175,7 +176,8 @@ function TrashHeader({
       <div className="flex flex-col gap-0.5">
         <h2 className="text-base font-semibold">Tempat Sampah</h2>
         <p className="text-sm text-muted-foreground">
-          Yang dihapus disimpan 30 hari. Tekan namanya untuk melihat isinya sebelum dikembalikan.
+          Yang dihapus disimpan {getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari. Tekan
+          namanya untuk melihat isinya sebelum dikembalikan.
         </p>
       </div>
       <PageHeaderButton variant="outline" disabled={pending} onClick={onPurgeExpired}>

@@ -5,7 +5,6 @@ import { getServerEnv } from '@/server/env'
 import { getLogger } from '@/server/logging/logger'
 import { buildAiKillSwitchEmail, buildHitlProposalEmail } from '@/server/mail/ops-templates'
 import { sendEmailWithResend } from '@/server/mail/resend'
-import { APP_CONSTANTS } from '@/shared/constants'
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from '@/shared/enums'
 import type { NotificationEmailStatus } from '@/shared/media-notification-schemas'
 import { buildDashboardEntryHref, DASHBOARD_SUBPATHS } from '@/shared/routes'
@@ -251,9 +250,7 @@ export async function deliverEventEmail(
           riskTier: event.firstProposal.riskTier,
           rationaleSummary: event.firstProposal.rationaleSummary,
           estimatedImpactIdr: event.firstProposal.estimatedImpactIdr,
-          expiresAt: new Date(
-            now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000
-          ).toISOString(),
+          expiresAt: new Date(now.getTime() + env.AI_PROPOSAL_TTL_HOURS * 3_600_000).toISOString(),
           reviewUrl: new URL(
             buildDashboardEntryHref(DASHBOARD_SUBPATHS.APPROVALS),
             appUrl

@@ -2,13 +2,9 @@
 
 import Link from 'next/link'
 import { DataLoadingState } from '@/components/layout/data-loading-state'
+import { SystemStateScreen } from '@/components/layout/system-state-screen'
 import type { ReactNode } from 'react'
-import {
-  ArrowsClockwiseIcon,
-  ShieldWarningIcon,
-  TrayIcon,
-  WarningCircleIcon
-} from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, TrayIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -106,16 +102,18 @@ export function AccessDeniedState({
   description?: string
 }) {
   return (
-    <Empty className="py-12">
-      <EmptyHeader>
-        <ShieldWarningIcon weight="duotone" className="mx-auto mb-2 size-8" aria-hidden="true" />
-        <EmptyTitle className="text-lg">{title}</EmptyTitle>
-        <EmptyDescription className="max-w-md text-sm">{description}</EmptyDescription>
-      </EmptyHeader>
-      <Button variant="outline" nativeButton={false} render={<Link href={ROUTES.DASHBOARD} />}>
-        Kembali ke Beranda
-      </Button>
-    </Empty>
+    <SystemStateScreen
+      layout="embedded"
+      tone="warning"
+      icon="access_denied"
+      title={title}
+      description={description}
+      primaryAction={
+        <Button variant="outline" nativeButton={false} render={<Link href={ROUTES.DASHBOARD} />}>
+          Kembali ke Beranda
+        </Button>
+      }
+    />
   )
 }
 

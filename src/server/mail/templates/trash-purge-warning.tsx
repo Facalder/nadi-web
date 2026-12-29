@@ -1,6 +1,7 @@
 import { EmailButton, EmailCallout, EmailHeading, EmailParagraph } from '../components/email-blocks'
 import { EmailDataTable } from '../components/email-data'
 import { EmailLayout } from '../components/email-layout'
+import { getPublicEnv } from '../../../shared/env'
 import { formatEmailDateTime } from '../../../shared/email-theme'
 
 export type TrashPurgeItem = {
@@ -27,6 +28,7 @@ export function TrashPurgeWarningEmail({
   logoUrl
 }: TrashPurgeWarningEmailProps) {
   const displayName = recipientName.trim() || 'Pemilik Toko'
+  const retentionDays = getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS
   const rows = items
     .slice(0, 10)
     .map((item) => [item.displayName, item.entityLabel, formatEmailDateTime(item.purgeAfter)])
@@ -37,13 +39,13 @@ export function TrashPurgeWarningEmail({
       workspaceName={workspaceName}
       appUrl={appUrl}
       logoUrl={logoUrl}
-      footerNote="Data di Sampah disimpan 30 hari sebelum dibersihkan secara permanen."
+      footerNote={`Data di Sampah disimpan ${retentionDays} hari sebelum dibersihkan secara permanen.`}
     >
       <EmailHeading>Pengingat penghapusan permanen</EmailHeading>
       <EmailParagraph>Halo {displayName},</EmailParagraph>
       <EmailParagraph>
-        Terdapat {items.length} data di Sampah {workspaceName} yang mendekati batas masa simpan 30
-        hari dan akan segera dihapus permanen bersama berkas terkaitnya.
+        Terdapat {items.length} data di Sampah {workspaceName} yang mendekati batas masa simpan{' '}
+        {retentionDays} hari dan akan segera dihapus permanen bersama berkas terkaitnya.
       </EmailParagraph>
       <EmailDataTable
         caption={`Daftar item Sampah di ${workspaceName}`}

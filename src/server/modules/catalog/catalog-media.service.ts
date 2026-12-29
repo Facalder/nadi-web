@@ -3,9 +3,9 @@ import { BadRequestError, NotFoundError, ServiceUnavailableError } from '@/serve
 import { requireActiveWorkspace } from '@/server/api/module-helpers'
 import type { RuntimeBindings } from '@/server/cloudflare/context'
 import type { AuthActor } from '@/server/modules/auth/auth.types'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import { API_ROUTES } from '@/shared/routes'
 
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const SAFE_MEDIA_FILENAME = /^[0-9a-f-]{36}\.(jpg|png|webp)$/
 
 type DetectedImage = {
@@ -53,8 +53,9 @@ export async function uploadWorkspaceProductImage(
   if (file.size <= 0) {
     throw new BadRequestError('Berkas gambar kosong')
   }
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new BadRequestError('Ukuran gambar maksimal 2 MB', 'PAYLOAD_TOO_LARGE')
+  const maxImageMb = getPublicEnv().NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB
+  if (file.size > mbToBytes(maxImageMb)) {
+    throw new BadRequestError(`Ukuran gambar maksimal ${maxImageMb} MB`, 'PAYLOAD_TOO_LARGE')
   }
   const buffer = await file.arrayBuffer()
   const detected = detectImageMagicBytes(new Uint8Array(buffer))

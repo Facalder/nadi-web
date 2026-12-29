@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { safeStorage } from '@/lib/safe-storage'
+import { getPublicEnv } from '@/shared/env'
 
-export const RESEND_COOLDOWN_SECONDS = 60
+export const RESEND_COOLDOWN_SECONDS = getPublicEnv().NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS
 export const PENDING_VERIFY_EMAIL_KEY = 'pending_verify_email'
 export const OTP_COOLDOWN_PREFIX = 'otp_cooldown:'
 export const NOOP_SUBSCRIBE = () => () => {}
@@ -44,7 +45,10 @@ export function useCooldownTicker(email: string) {
     }
   }, [activeExpiry, email])
 
-  function startCooldown(targetEmail: string, seconds = RESEND_COOLDOWN_SECONDS) {
+  function startCooldown(
+    targetEmail: string,
+    seconds = getPublicEnv().NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS
+  ) {
     const expiresAt = Date.now() + seconds * 1000
     safeStorage.set(
       `${OTP_COOLDOWN_PREFIX}${targetEmail.toLowerCase()}`,

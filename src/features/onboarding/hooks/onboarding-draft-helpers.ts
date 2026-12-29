@@ -2,6 +2,8 @@ import { getOnboardingDraftKey } from '@/features/onboarding/hooks/use-onboardin
 import type { OnboardingCheckpoint, OnboardingDraft } from '@/features/onboarding/types'
 import { safeStorage } from '@/lib/safe-storage'
 import { onboardingDraftSchema } from '@/shared/auth-schemas'
+import { createRandomUuid } from '@/shared/random-id'
+import { STARTER_PRODUCT_TEMPLATES, type StarterProductTemplate } from '@/shared/starter-templates'
 
 export { getOnboardingDraftKey }
 
@@ -28,11 +30,11 @@ export const INITIAL_ONBOARDING_DRAFT: OnboardingDraft = {
 export function createInitialCheckpoint(): OnboardingCheckpoint {
   return {
     stepIndex: 0,
-    workspaceIdempotencyKey: crypto.randomUUID(),
+    workspaceIdempotencyKey: createRandomUuid(),
     createdWorkspaceId: null,
     insertedQuickIds: [],
     uploadedImportId: null,
-    importIdempotencyKey: crypto.randomUUID(),
+    importIdempotencyKey: createRandomUuid(),
     importFileName: null,
     needsImportReupload: false
   }
@@ -56,15 +58,18 @@ export function parseStoredOnboardingState(
         timezone: data.timezone,
         dataSetup: data.dataSetup,
         excludedStarterSkus: data.excludedStarterSkus,
+        customStarterLabel: data.customStarterLabel,
+        customStarterItems: data.customStarterItems,
+        customStarterSource: data.customStarterSource,
         quickProducts: data.quickProducts
       },
       checkpoint: {
         stepIndex: data.stepIndex ?? 0,
-        workspaceIdempotencyKey: data.workspaceIdempotencyKey ?? crypto.randomUUID(),
+        workspaceIdempotencyKey: data.workspaceIdempotencyKey ?? createRandomUuid(),
         createdWorkspaceId: data.createdWorkspaceId ?? null,
         insertedQuickIds: data.insertedQuickIds ?? [],
         uploadedImportId: data.uploadedImportId ?? null,
-        importIdempotencyKey: data.importIdempotencyKey ?? crypto.randomUUID(),
+        importIdempotencyKey: data.importIdempotencyKey ?? createRandomUuid(),
         importFileName: data.importFileName ?? null,
         needsImportReupload: data.needsImportReupload ?? needsImportReupload
       }
@@ -88,6 +93,9 @@ export function persistOnboardingState(
       timezone: draft.timezone,
       dataSetup: draft.dataSetup,
       excludedStarterSkus: draft.excludedStarterSkus,
+      customStarterLabel: draft.customStarterLabel,
+      customStarterItems: draft.customStarterItems,
+      customStarterSource: draft.customStarterSource,
       quickProducts: draft.quickProducts,
       stepIndex: checkpoint.stepIndex,
       workspaceIdempotencyKey: checkpoint.workspaceIdempotencyKey,
@@ -107,6 +115,24 @@ export function shouldSkipOnboarding(
   createdWorkspaceId: string | null
 ): boolean {
   return workspaceCount > 0 && !createdWorkspaceId
+}
+
+export function hasMatchingCustomStarter(draft: OnboardingDraft): boolean {
+  const label = draft.businessTypeLabel.trim().toLowerCase()
+  return Boolean(
+    draft.businessType === 'other_fnb' &&
+    label.length >= 2 &&
+    draft.customStarterItems &&
+    draft.customStarterItems.length > 0 &&
+    draft.customStarterLabel?.trim().toLowerCase() === label
+  )
+}
+
+export function resolveStarterItems(draft: OnboardingDraft): readonly StarterProductTemplate[] {
+  if (hasMatchingCustomStarter(draft) && draft.customStarterItems) {
+    return draft.customStarterItems
+  }
+  return STARTER_PRODUCT_TEMPLATES[draft.businessType]
 }
 
 export function isOnboardingDraftDirty(draft: OnboardingDraft): boolean {

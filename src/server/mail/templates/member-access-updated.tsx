@@ -6,6 +6,7 @@ import {
   EmailParagraph
 } from '../components/email-blocks'
 import { EmailLayout } from '../components/email-layout'
+import { getPublicEnv } from '../../../shared/env'
 import { formatEmailDateTime } from '../../../shared/email-theme'
 
 export type MemberAccessUpdatedEmailProps = {
@@ -62,8 +63,7 @@ const CHANGE_COPY: Record<
     body: 'Akun kamu sudah tidak terhubung ke toko berikut dan sesi aktif terkait telah diakhiri.',
     tone: 'destructive',
     calloutTitle: 'Ada kesalahan pencabutan akses?',
-    calloutBody:
-      'Hubungi pemilik toko karena data keanggotaan masih tersimpan di Sampah selama 30 hari.'
+    calloutBody: `Hubungi pemilik toko karena data keanggotaan masih tersimpan di Sampah selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
   }
 }
 

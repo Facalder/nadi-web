@@ -2,7 +2,7 @@ import 'server-only'
 import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '@/server/db/client'
 import { auditLogs, mediaAssets, trash } from '@/server/db/schema'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeTrashPurgeDate } from '@/server/api/module-helpers'
 import type { MediaAssetCategory } from '@/shared/enums'
 
 export type MediaAssetRow = typeof mediaAssets.$inferSelect
@@ -121,7 +121,7 @@ export async function softDeleteMediaAssetBatch(
     now: Date
   }
 ): Promise<void> {
-  const purgeAfter = new Date(input.now.getTime() + APP_CONSTANTS.TRASH_RETENTION_DAYS * 86_400_000)
+  const purgeAfter = computeTrashPurgeDate(input.now)
   await db.batch([
     db
       .update(mediaAssets)

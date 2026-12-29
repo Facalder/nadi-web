@@ -1,7 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { CheckCircleIcon, PackageIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  ForkKnifeIcon,
+  PackageIcon,
+  WarningCircleIcon
+} from '@phosphor-icons/react'
 import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { useQuickActions } from '@/components/layout/quick-action-context'
 import { DataEmptyState, DataErrorState, DataLoadingState } from '@/components/layout/state-views'
@@ -15,6 +20,7 @@ type AttentionEntry = {
   id: string
   targetId: string
   kind: 'approval' | 'stock' | 'insight'
+  isRawMaterial?: boolean
   title: string
   detail: string
   href: string
@@ -97,15 +103,19 @@ function buildAttentionEntries(
       href: routes.APPROVALS,
       badgeLabel: 'Perlu keputusan'
     })),
-    ...lowStock.slice(0, 2).map((item) => ({
-      id: `s-${item.id}`,
-      targetId: item.id,
-      kind: 'stock' as const,
-      title: `Stok ${item.name} menipis`,
-      detail: `Tersisa ${item.availableQty} ${item.unit} (batas aman ${item.minStockThreshold} ${item.unit})`,
-      href: routes.PRODUCTS,
-      badgeLabel: 'Stok tipis'
-    })),
+    ...lowStock.slice(0, 2).map((item) => {
+      const isRaw = item.itemType === 'raw_material'
+      return {
+        id: `s-${item.id}`,
+        targetId: item.id,
+        kind: 'stock' as const,
+        isRawMaterial: isRaw,
+        title: `${isRaw ? 'Bahan' : 'Menu'} ${item.name} menipis`,
+        detail: `Tersisa ${item.availableQty} ${item.unit} (batas aman ${item.minStockThreshold} ${item.unit})`,
+        href: isRaw ? routes.PRODUCTS_RAW : routes.PRODUCTS,
+        badgeLabel: isRaw ? 'Bahan baku' : 'Menu jual'
+      }
+    }),
     ...insights.slice(0, 2).map((item) => ({
       id: `i-${item.id}`,
       targetId: item.id,
@@ -178,7 +188,11 @@ export function OverviewActionList({
                 {item.kind === 'approval' ? (
                   <CheckCircleIcon weight="duotone" className="size-4.5" aria-hidden="true" />
                 ) : item.kind === 'stock' ? (
-                  <PackageIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                  item.isRawMaterial ? (
+                    <PackageIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                  ) : (
+                    <ForkKnifeIcon weight="duotone" className="size-4.5" aria-hidden="true" />
+                  )
                 ) : (
                   <WarningCircleIcon weight="duotone" className="size-4.5" aria-hidden="true" />
                 )}

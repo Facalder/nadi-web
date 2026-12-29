@@ -7,6 +7,7 @@ import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { ProductImage } from '@/components/layout/product-image'
 import { Button } from '@/components/ui/button'
 import { useMediaUploadMutation } from '@/features/media'
+import { getPublicEnv } from '@/shared/env'
 import { useSettingsMutations } from '../hooks/use-settings'
 import type { WorkspaceProfile } from '../types'
 import { SettingsRow } from './settings-row'
@@ -32,7 +33,10 @@ export function WorkspaceLogoRow({
   }
 
   return (
-    <SettingsRow title="Logo" description="Tampil di struk kasir. JPG, PNG, atau WebP, maks 2 MB.">
+    <SettingsRow
+      title="Logo"
+      description={`Tampil di struk kasir. JPG, PNG, atau WebP, maks ${getPublicEnv().NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB} MB.`}
+    >
       <Card className="flex flex-wrap items-center gap-4 p-5 flex-row">
         <ProductImage
           src={profile.logoUrl}

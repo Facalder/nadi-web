@@ -5,6 +5,7 @@ import { useDashboardRoutes } from '@/components/layout/dashboard-route-context'
 import { OwnerDataTable } from '@/components/layout/owner-data-table'
 import { PageHeader, PageHeaderButton, PageHeaderLink } from '@/components/layout/page-header'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult,
@@ -75,7 +76,7 @@ function CashflowModals(props: {
           if (!n) props.setDeleting(null)
         }}
         title="Pindahkan catatan ke Sampah?"
-        description="Catatan dapat dikembalikan selama 30 hari."
+        description={`Catatan dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={props.mutations.removeCashflow.isPending}

@@ -7,11 +7,13 @@ import type { LlmGenerateTextInput } from '@/server/llm/types'
 import { searchWebGrounding } from '@/server/llm/web-search'
 import { getLogger } from '@/server/logging/logger'
 import { redactFreeTextPii } from '@/server/modules/hitl/hitl-pii-redactor'
+import { getEffectivePlatformControls } from '@/server/modules/platform/platform.service'
 import type { ChatAttachmentInput } from '@/shared/chat-schemas'
 import { buildChatActionArtifacts } from './chat-artifacts'
-import { buildDeterministicChatReply, type ChatStoreContext } from './chat-context'
-import { inferInventoryIntent, mergeInventoryIntent } from './chat-inventory-intent'
+import type { ChatStoreContext } from './chat-context'
+import { mergeInventoryIntent } from './chat-inventory-intent'
 import {
+  buildChatSystemPrompt,
   buildOutOfScopeReply,
   CHAT_SYSTEM_PROMPT,
   inferFallbackAction,
@@ -22,6 +24,7 @@ import {
   type ParsedChatReply
 } from './chat-intent'
 import { buildChatLlmPrompt, summarizeAttachments } from './chat-prompt'
+import { buildFallbackAssistantReply, type ResolvedAssistantReply } from './chat-reply-fallback'
 import type { ChatGrounding } from './chat-supplier-artifacts'
 import type { ChatServiceDeps, ChatTraceStep } from './chat.types'
 
@@ -34,8 +37,6 @@ export {
   type ParsedChatAction
 }
 
-const CHAT_OUTPUT_TOKENS = 3000
-const CHAT_BATCH_OUTPUT_TOKENS = 4500
 const INVALID_ACTION_NOTE =
   'Saran belum bisa saya siapkan karena rinciannya belum lengkap. Coba sebutkan nama, jumlah, atau harganya.'
 
@@ -78,6 +79,8 @@ type ModelAnswer = {
   parsed: ParsedChatReply
   modelId: string
   usedWebSearch: boolean
+  inputTokens: number
+  outputTokens: number
 }
 
 async function callModel(
@@ -105,10 +108,14 @@ async function askAssistant(
 ): Promise<ModelAnswer | null> {
   const startedAt = Date.now()
   let best = await callModel(llmFn, request, envRecord, timeoutMs)
+  let totalInput = best.output.usage.inputTokens
+  let totalOutput = best.output.usage.outputTokens
   if (best.problem && Date.now() - startedAt < timeoutMs / 2) {
     const prompt = `${request.prompt}\n\nBalasan sebelumnya bermasalah (${best.problem}). Balas ulang dengan JSON valid sesuai bentuk yang diminta.`
     try {
       const retry = await callModel(llmFn, { ...request, prompt }, envRecord, timeoutMs)
+      totalInput += retry.output.usage.inputTokens
+      totalOutput += retry.output.usage.outputTokens
       if (retry.parsed && (!retry.problem || !best.parsed)) best = retry
     } catch (error) {
       getLogger().warn({ err: error }, 'Percobaan ulang jawaban asisten gagal')
@@ -127,6 +134,8 @@ async function askAssistant(
           envRecord,
           Math.max(5_000, timeoutMs - (Date.now() - startedAt))
         )
+        totalInput += extra.output.usage.inputTokens
+        totalOutput += extra.output.usage.outputTokens
         if (extra.parsed?.action?.kind === 'catalog_batch') {
           finalParsed = {
             ...finalParsed,
@@ -141,7 +150,9 @@ async function askAssistant(
   return {
     parsed: finalParsed,
     modelId: best.output.modelId,
-    usedWebSearch: Boolean(best.output.usedWebSearch)
+    usedWebSearch: Boolean(best.output.usedWebSearch),
+    inputTokens: totalInput,
+    outputTokens: totalOutput
   }
 }
 
@@ -168,22 +179,16 @@ export async function resolveAssistantReply(
   recentConversation: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> = [],
   attachments: readonly ChatAttachmentInput[] = [],
   lastProposalSummary?: string | null
-): Promise<{
-  inScope: boolean
-  reply: string
-  followups: string[]
-  action: ParsedChatAction | null
-  actionNote: string | null
-  grounding: ChatGrounding
-  modelId: string
-  traces: ChatTraceStep[]
-}> {
+): Promise<ResolvedAssistantReply> {
   const envRecord = bindings as unknown as Record<string, unknown>
   const env = getServerEnv(envRecord)
-  const llmFn =
-    deps?.generateLlm ?? (env.OPENROUTER_API_KEY.trim().length > 0 ? generateLlmText : null)
+  const controls = await getEffectivePlatformControls(bindings)
+  const llmFn = controls.aiGlobalPaused
+    ? null
+    : (deps?.generateLlm ?? (env.OPENROUTER_API_KEY.trim().length > 0 ? generateLlmText : null))
   const searchFn = deps?.searchWeb ?? searchWebGrounding
-  const wantsWebSearch = env.AI_WEB_SEARCH_ENABLED && shouldEnableChatWebSearch(cleanMessage)
+  const wantsWebSearch =
+    !controls.aiGlobalPaused && env.AI_WEB_SEARCH_ENABLED && shouldEnableChatWebSearch(cleanMessage)
   const parsedAttachments = summarizeAttachments(attachments)
   const grounding: ChatGrounding = { userText: cleanMessage, sources: [], modelSearched: false }
   let llmFailed = false
@@ -209,15 +214,14 @@ export async function resolveAssistantReply(
         dataUrl,
         mimeType
       }))
-      const maxOutputTokens = isMenuCreationRequest(cleanMessage)
-        ? CHAT_BATCH_OUTPUT_TOKENS
-        : CHAT_OUTPUT_TOKENS
       const answer = await askAssistant(
         llmFn,
         {
-          system: CHAT_SYSTEM_PROMPT,
+          system: buildChatSystemPrompt(env.AI_MAX_PRICE_CHANGE_PERCENT),
           prompt,
-          maxOutputTokens,
+          maxOutputTokens: isMenuCreationRequest(cleanMessage)
+            ? env.AI_BATCH_OUTPUT_TOKENS
+            : env.AI_MAX_OUTPUT_TOKENS,
           enableWebSearch: wantsWebSearch && webResults.length === 0,
           ...(images.length > 0 ? { images } : {})
         },
@@ -236,6 +240,8 @@ export async function resolveAssistantReply(
             actionNote: null,
             grounding,
             modelId: answer.modelId,
+            inputTokens: answer.inputTokens,
+            outputTokens: answer.outputTokens,
             traces: []
           }
         }
@@ -247,6 +253,8 @@ export async function resolveAssistantReply(
           actionNote: merged.actionError ? INVALID_ACTION_NOTE : null,
           grounding: { ...grounding, sources: webResults, modelSearched: answer.usedWebSearch },
           modelId: answer.modelId,
+          inputTokens: answer.inputTokens,
+          outputTokens: answer.outputTokens,
           traces: buildTraces(attachments.length, webResults.length > 0 || answer.usedWebSearch)
         }
       }
@@ -257,25 +265,14 @@ export async function resolveAssistantReply(
     }
   }
 
-  const inventory = inferInventoryIntent(cleanMessage, ctx, recentConversation)
-  const fallbackAction = inferFallbackAction(cleanMessage) ?? inventory?.action ?? null
-  const fallback = buildDeterministicChatReply(cleanMessage, ctx, {
-    llmUnavailable: llmFailed || !llmFn,
-    hasAction: Boolean(fallbackAction),
-    attachmentNames: attachments.map((item) => item.name)
-  })
-  return {
-    inScope: true,
-    reply: inventory?.reply ?? fallback.reply,
-    followups: inventory?.followups ?? fallback.followups,
-    action: fallbackAction,
-    actionNote: null,
+  return buildFallbackAssistantReply({
+    cleanMessage,
+    ctx,
+    recentConversation,
+    attachments,
     grounding,
-    modelId: 'deterministic-fallback',
-    traces: [
-      fallback.matched
-        ? { title: 'Menyiapkan jawaban cepat dari data toko', status: 'done' }
-        : { title: 'Layanan AI sedang sibuk, coba kirim ulang sebentar lagi', status: 'error' }
-    ]
-  }
+    llmUnavailable: llmFailed || !llmFn,
+    aiGlobalPaused: controls.aiGlobalPaused,
+    aiGlobalPauseReason: controls.aiGlobalPauseReason
+  })
 }

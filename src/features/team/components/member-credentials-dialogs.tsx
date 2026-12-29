@@ -17,6 +17,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { getFirstFieldError } from '@/lib/form-helpers'
+import { APP_CONSTANTS } from '@/shared/constants'
 import { resetMemberPasswordFormSchema } from '@/shared/ops-schemas'
 
 export type ProvisionedCredentials = {
@@ -143,7 +144,7 @@ export function ResetMemberPasswordDialog({
                       name="temporaryPassword"
                       type="password"
                       autoComplete="new-password"
-                      placeholder="Minimal 8 karakter…"
+                      placeholder={`Minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter…`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}

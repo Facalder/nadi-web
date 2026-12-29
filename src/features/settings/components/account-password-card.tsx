@@ -5,6 +5,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
+import { APP_CONSTANTS } from '@/shared/constants'
 import { changeAccountPasswordFormSchema } from '@/shared/ops-schemas'
 import { useAccountMutations } from '../hooks/use-settings'
 import { SettingsFormActions } from './settings-form-actions'
@@ -60,7 +61,7 @@ const PASSWORD_FIELDS = [
     id: 'acct-new-pass',
     label: 'Kata sandi baru',
     autoComplete: 'new-password',
-    placeholder: 'Minimal 8 karakter…'
+    placeholder: `Minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter…`
   },
   {
     name: 'confirmPassword',
@@ -115,7 +116,7 @@ export function AccountSecuritySection() {
   return (
     <SettingsRow
       title="Kata Sandi"
-      description="Gunakan minimal 8 karakter dan jangan pakai ulang sandi dari layanan lain."
+      description={`Gunakan minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter dan jangan pakai ulang sandi dari layanan lain.`}
     >
       <Card>
         <form

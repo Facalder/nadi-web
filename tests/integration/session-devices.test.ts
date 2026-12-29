@@ -139,3 +139,74 @@ describe('Perangkat aktif', () => {
     expect(await stampAfterVisit(120)).toBeGreaterThan(100_000)
   })
 })
+
+describe('Isolasi sesi lintas akun', () => {
+  it('menjaga isolasi sesi antar akun berbeda pada satu instance app saat login dan logout bersamaan', async () => {
+    const sharedApp = createApiApp()
+    const send = (
+      method: 'GET' | 'POST',
+      path: string,
+      opts: { cookie?: string; body?: unknown } = {}
+    ) =>
+      sharedApp.request(
+        `http://localhost:3000/api/v1${path}`,
+        {
+          method,
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://localhost:3000',
+            'sec-fetch-site': 'same-origin',
+            ...(opts.cookie ? { cookie: opts.cookie } : {})
+          },
+          ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {})
+        },
+        testBindings
+      )
+    const loginOnShared = async (email: string) => {
+      const res = await send('POST', '/auth/sign-in/email', {
+        body: { email, password: PASSWORD }
+      })
+      expect(res.status).toBe(200)
+      const cookie = res.headers
+        .getSetCookie()
+        .map((raw) => raw.split(';')[0])
+        .join('; ')
+      return { cookie, res }
+    }
+
+    const managerEmail = await createAccount()
+    const staffEmail = await createAccount()
+    const manager = await loginOnShared(managerEmail)
+    const staff = await loginOnShared(staffEmail)
+    expect(manager.cookie).not.toBe(staff.cookie)
+
+    const [managerMeRes, staffMeRes] = await Promise.all([
+      send('GET', '/auth/me', { cookie: manager.cookie }),
+      send('GET', '/auth/me', { cookie: staff.cookie })
+    ])
+    expect(managerMeRes.status).toBe(200)
+    expect(staffMeRes.status).toBe(200)
+    expect(managerMeRes.headers.get('cache-control')).toContain('no-store')
+    expect(managerMeRes.headers.get('cloudflare-cdn-cache-control')).toBe('no-store')
+    expect(managerMeRes.headers.get('vary')).toContain('Cookie')
+    const managerMe = (await managerMeRes.json()) as { data: { user: { email: string } } }
+    const staffMe = (await staffMeRes.json()) as { data: { user: { email: string } } }
+    expect(managerMe.data.user.email).toBe(managerEmail)
+    expect(staffMe.data.user.email).toBe(staffEmail)
+
+    const signOutRes = await send('POST', '/auth/sign-out', {
+      cookie: manager.cookie,
+      body: {}
+    })
+    expect(signOutRes.status).toBe(200)
+
+    const [managerAfter, staffAfter] = await Promise.all([
+      send('GET', '/auth/me', { cookie: manager.cookie }),
+      send('GET', '/auth/me', { cookie: staff.cookie })
+    ])
+    expect(managerAfter.status).toBe(401)
+    expect(staffAfter.status).toBe(200)
+    const staffAfterBody = (await staffAfter.json()) as { data: { user: { email: string } } }
+    expect(staffAfterBody.data.user.email).toBe(staffEmail)
+  })
+})

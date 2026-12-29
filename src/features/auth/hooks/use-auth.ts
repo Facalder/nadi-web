@@ -1,8 +1,9 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { clearAllUserDrafts } from '@/lib/draft-storage'
 import { safeStorage } from '@/lib/safe-storage'
+import { claimSessionOwner } from '@/lib/session-owner'
 import {
   changeFirstPassword,
   fetchAuthMe,
@@ -15,6 +16,7 @@ import {
   switchActiveWorkspace,
   verifyEmailWithOtp
 } from '../api/auth.api'
+import type { AuthMeDto } from '../types'
 
 export const authQueryKeys = {
   all: ['auth'] as const,
@@ -25,14 +27,23 @@ const SUPPRESS_TOAST_META = { suppressGlobalErrorToast: true } as const
 
 const SESSION_CHECK_INTERVAL_MS = 15_000
 
+async function loadAuthMe(queryClient: QueryClient, signal: AbortSignal): Promise<AuthMeDto> {
+  const previousUserId = queryClient.getQueryData<AuthMeDto>(authQueryKeys.me())?.user.id
+  const me = await fetchAuthMe(signal)
+  if (claimSessionOwner(previousUserId, me.user.id) === 'keep') return me
+  window.location.reload()
+  return new Promise<never>(() => {})
+}
+
 export function useAuthMeQuery(enabled = true, options: { watch?: boolean } = {}) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: authQueryKeys.me(),
-    queryFn: ({ signal }) => fetchAuthMe(signal),
+    queryFn: ({ signal }) => loadAuthMe(queryClient, signal),
     enabled,
     retry: false,
     refetchInterval: options.watch ? SESSION_CHECK_INTERVAL_MS : false,
-    refetchOnWindowFocus: options.watch ? 'always' : false,
+    refetchOnWindowFocus: 'always',
     meta: SUPPRESS_TOAST_META
   })
 }
@@ -42,9 +53,10 @@ export function useSignInMutation() {
   return useMutation({
     mutationFn: async (input: Parameters<typeof signInWithEmail>[0]) => {
       await signInWithEmail(input)
+      queryClient.clear()
       return queryClient.fetchQuery({
         queryKey: authQueryKeys.me(),
-        queryFn: ({ signal }) => fetchAuthMe(signal),
+        queryFn: ({ signal }) => loadAuthMe(queryClient, signal),
         staleTime: 0
       })
     },

@@ -7,6 +7,7 @@ import type {
 } from '@/components/layout/owner-data-table'
 import { TableCodeChip } from '@/components/layout/owner-table-cells'
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import {
   BatchDeleteConfirmDialog,
   notifyBatchActionResult
@@ -173,7 +174,7 @@ export function CustomerModals(props: {
           if (!n) props.setDeleting(null)
         }}
         title="Pindahkan pelanggan ke Sampah?"
-        description="Data pelanggan dapat dikembalikan selama 30 hari."
+        description={`Data pelanggan dapat dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={props.mutations.removeCustomer.isPending}

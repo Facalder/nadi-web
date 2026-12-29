@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { PageHeaderButton } from '@/components/layout/page-header'
+import { getPublicEnv } from '@/shared/env'
 import {
   AccessDeniedState,
   ConfirmActionDialog,
@@ -202,7 +203,7 @@ export function RolesView() {
           if (!n) setDeleting(null)
         }}
         title="Pindahkan jabatan ke Sampah?"
-        description="Jabatan ini bisa dikembalikan dalam 30 hari."
+        description={`Jabatan ini bisa dikembalikan dalam ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.removeRole.isPending}

@@ -53,6 +53,7 @@ export function useChatDockState(isWideDesktop: boolean) {
   const [hydrated, setHydrated] = useState(false)
   const [activePanelState, setActivePanelState] = useState<DockPanelKind | null>(null)
   const [closing, setClosing] = useState(false)
+  const [openSeq, setOpenSeq] = useState(0)
   const [pinnedState, setPinnedState] = useState(true)
   const closeTimerRef = useRef<number | null>(null)
   const mounted = useSyncExternalStore(
@@ -84,6 +85,7 @@ export function useChatDockState(isWideDesktop: boolean) {
       setHydrated(true)
       setPinnedState(pinned)
       setActivePanelState(panel)
+      if (panel !== null) setOpenSeq((prev) => prev + 1)
       writeStorage(CHAT_OPEN_KEY, String(panel !== null))
       if (panel !== null) writeStorage(DOCK_PANEL_KEY, panel)
     },
@@ -116,10 +118,10 @@ export function useChatDockState(isWideDesktop: boolean) {
 
   const togglePanel = useCallback(
     (panel: DockPanelKind) => {
-      if (activePanel === panel) closeDocked()
+      if (activePanel === panel && !closing) closeDocked()
       else openPanel(panel)
     },
-    [activePanel, closeDocked, openPanel]
+    [activePanel, closing, closeDocked, openPanel]
   )
 
   return {
@@ -130,6 +132,7 @@ export function useChatDockState(isWideDesktop: boolean) {
     approvalsOpen: activePanel === 'approvals',
     chatClosing: closing,
     chatPinned: pinned,
+    openSeq,
     openPanel,
     togglePanel,
     togglePin,

@@ -7,7 +7,7 @@ import { generateLlmText } from '@/server/llm/gateway'
 import { getLogger } from '@/server/logging/logger'
 import type { AiAgentTriggerType, AiReportPeriod } from '@/shared/enums'
 import { parseLlmScanOutput } from './hitl-analyzer'
-import { EMPTY_STORE_SYSTEM_PROMPT, SCAN_SYSTEM_PROMPT } from './hitl-model-output'
+import { buildScanSystemPrompt, EMPTY_STORE_SYSTEM_PROMPT } from './hitl-model-output'
 import {
   buildMaskedScanContextJson,
   computeContextDigest,
@@ -19,7 +19,6 @@ import type { AgentRunDto, GeneratedInsightDraft, HitlServiceDeps, InsightDto } 
 type ScanInputs = Awaited<ReturnType<typeof loadWorkspaceScanInputs>>
 
 const MODEL_PRODUCT_LIMIT = 80
-const MODEL_OUTPUT_TOKENS = 3000
 
 export function buildRunDto(options: {
   runId: string
@@ -157,9 +156,11 @@ export async function askModel(
     const output = await withTimeout(
       llmFn(
         {
-          system: options?.emptyStoreMode ? EMPTY_STORE_SYSTEM_PROMPT : SCAN_SYSTEM_PROMPT,
+          system: options?.emptyStoreMode
+            ? EMPTY_STORE_SYSTEM_PROMPT
+            : buildScanSystemPrompt(env.AI_MAX_PRICE_CHANGE_PERCENT),
           prompt: `Data toko:\n${serialized}`,
-          maxOutputTokens: MODEL_OUTPUT_TOKENS
+          maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS
         },
         bindings as unknown as Record<string, unknown>
       ),

@@ -2,6 +2,11 @@ import { apiClient, unwrapApiResponse } from '@/lib/axios'
 import type { ApiResponse } from '@/shared/api-contract'
 import { API_ROUTES } from '@/shared/routes'
 import type {
+  StarterDraftRequest,
+  StarterDraftResponse,
+  StarterSeedProduct
+} from '@/shared/starter-seed-schemas'
+import type {
   CreateWorkspacePayload,
   CreateWorkspaceResponseDto,
   OnboardingImportDto,
@@ -27,8 +32,26 @@ export async function createWorkspace(
   return unwrapApiResponse(response)
 }
 
-export async function seedStarterCatalog(excludeSkus: string[]): Promise<StarterSeedResultDto> {
-  const body = excludeSkus.length > 0 ? { excludeSkus } : {}
+export async function generateStarterMenuDraft(
+  payload: StarterDraftRequest,
+  signal?: AbortSignal
+): Promise<StarterDraftResponse> {
+  const response = await apiClient.post<ApiResponse<StarterDraftResponse>>(
+    `${API_ROUTES.WORKSPACES}/starter-draft`,
+    payload,
+    { signal }
+  )
+  return unwrapApiResponse(response)
+}
+
+export async function seedStarterCatalog(
+  excludeSkus: string[],
+  customItems?: StarterSeedProduct[]
+): Promise<StarterSeedResultDto> {
+  const body = {
+    ...(excludeSkus.length > 0 ? { excludeSkus } : {}),
+    ...(customItems && customItems.length > 0 ? { customItems } : {})
+  }
   const response = await apiClient.post<ApiResponse<StarterSeedResultDto>>(
     `${API_ROUTES.CATALOG}/products/seed-starter`,
     body

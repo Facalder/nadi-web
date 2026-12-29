@@ -21,6 +21,7 @@ import {
   MemberProvisionedEmail,
   type MemberProvisionedEmailProps
 } from './templates/member-provisioned'
+import { PlatformAlertEmail, type PlatformAlertEmailProps } from './templates/platform-alert'
 import { PeriodicDigestEmail, type PeriodicDigestEmailProps } from './templates/periodic-digest'
 import { PurchaseOrderEmail, type PurchaseOrderEmailProps } from './templates/purchase-order'
 import {
@@ -270,5 +271,23 @@ export async function buildTrashPurgeWarningEmail(
     to,
     subject: `${rest.items.length} data di Sampah ${rest.workspaceName} akan dihapus permanen`,
     element: createElement(TrashPurgeWarningEmail, { ...rest, ...brand })
+  })
+}
+
+export async function buildPlatformAlertEmail(
+  params: { to: string } & Omit<PlatformAlertEmailProps, 'logoUrl'>
+): Promise<EmailMessage> {
+  const { to, appUrl, ...rest } = params
+  const brand = resolveEmailBrandUrls(appUrl)
+  const [first] = rest.incidents
+  const total = rest.incidents.length + rest.hiddenCount
+  const urgency = rest.incidents.some((incident) => incident.severity === 'critical')
+    ? 'Kritis: '
+    : ''
+  const topic = total === 1 && first ? first.title : `${total} masalah perlu kamu cek di Nadi`
+  return renderEmailMessage({
+    to,
+    subject: `${urgency}${topic}`.replace(/[\r\n]+/g, ' ').slice(0, 150),
+    element: createElement(PlatformAlertEmail, { ...rest, ...brand })
   })
 }

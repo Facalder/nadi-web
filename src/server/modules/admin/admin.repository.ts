@@ -4,7 +4,6 @@ import type { AppDatabase } from '@/server/db/client'
 import {
   aiActionProposals,
   aiAgentRuns,
-  auditLogs,
   dataImports,
   posTransactions,
   products,
@@ -13,11 +12,20 @@ import {
   workspaceMembers,
   workspaces
 } from '@/server/db/schema'
-import type { WorkspaceStatus } from '@/shared/enums'
 import { buildTokenLikePatterns } from '@/shared/search-query'
 import type { ListAdminWorkspacesQuery, RawSummaryCounts } from './admin.types'
 
 type TimestampCursor = { timestamp: Date; id: string }
+
+function buildStuckCondition(stuck: ListAdminWorkspacesQuery['stuck'], nowMs: number) {
+  if (!stuck || stuck === 'all') return null
+  const threeDaysAgoMs = nowMs - 3 * 86_400_000
+  const emptyCatalog = sql`(${workspaces.createdAt} <= ${threeDaysAgoMs} AND NOT EXISTS (SELECT 1 FROM products WHERE products.workspace_id = ${workspaces.id} AND products.deleted_at IS NULL))`
+  const highVoid = sql`(SELECT count(*) FROM pos_transactions WHERE pos_transactions.workspace_id = ${workspaces.id} AND pos_transactions.deleted_at IS NULL) >= 5 AND (SELECT count(*) FROM pos_transactions WHERE pos_transactions.workspace_id = ${workspaces.id} AND pos_transactions.deleted_at IS NULL AND pos_transactions.status = 'voided') * 4 >= (SELECT count(*) FROM pos_transactions WHERE pos_transactions.workspace_id = ${workspaces.id} AND pos_transactions.deleted_at IS NULL)`
+  if (stuck === 'empty_catalog') return emptyCatalog
+  if (stuck === 'high_void') return highVoid
+  return sql`(${emptyCatalog} OR (${highVoid}))`
+}
 
 export async function loadPlatformSummaryCounts(db: AppDatabase): Promise<RawSummaryCounts> {
   const [userRows, wsRows, prodRows, txRows, importRows, runRows, proposalRows] = await Promise.all(
@@ -98,6 +106,8 @@ export async function listWorkspacesCursor(
   }
   if (query.status) conditions.push(eq(workspaces.status, query.status))
   if (query.businessType) conditions.push(eq(workspaces.businessType, query.businessType))
+  const stuckCond = buildStuckCondition(query.stuck, Date.now())
+  if (stuckCond) conditions.push(stuckCond)
   if (cursor) {
     const cond = or(
       lt(workspaces.createdAt, cursor.timestamp),
@@ -254,43 +264,4 @@ export async function findWorkspaceDetailNonPii(db: AppDatabase, workspaceId: st
     recentImports: importRows,
     recentAiRuns: runRows
   }
-}
-
-export async function updateWorkspaceStatusBatch(
-  db: AppDatabase,
-  options: {
-    workspaceId: string
-    nextStatus: WorkspaceStatus
-    suspendedReason: string | null
-    actorId: string
-    actorRole: string
-    requestId?: string
-    now: Date
-  }
-) {
-  await db.batch([
-    db
-      .update(workspaces)
-      .set({
-        status: options.nextStatus,
-        suspendedReason: options.suspendedReason,
-        updatedAt: options.now
-      })
-      .where(eq(workspaces.id, options.workspaceId)),
-    db.insert(auditLogs).values({
-      workspaceId: options.workspaceId,
-      requestId: options.requestId ?? null,
-      eventCategory: 'platform',
-      action:
-        options.nextStatus === 'suspended'
-          ? 'platform.workspace_suspended'
-          : 'platform.workspace_reactivated',
-      entityType: 'workspace',
-      entityId: options.workspaceId,
-      actorId: options.actorId,
-      actorRole: options.actorRole,
-      executionStatus: options.nextStatus,
-      occurredAt: options.now
-    })
-  ])
 }

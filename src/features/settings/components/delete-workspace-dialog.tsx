@@ -6,6 +6,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { getPublicEnv } from '@/shared/env'
 import {
   Dialog,
   DialogBody,
@@ -22,7 +23,6 @@ import { normalizeOperationalError } from '@/shared/api-error'
 import { deleteWorkspaceSchema } from '@/shared/ops-schemas'
 import { useDeleteWorkspace, useRequestDeletionCode } from '../hooks/use-workspace-deletion'
 
-const RESEND_FALLBACK_SECONDS = 60
 const CODE_SLOTS = [0, 1, 2, 3, 4, 5] as const
 
 type BodyProps = {
@@ -63,7 +63,7 @@ function useDeleteFlow(onDeleted: () => void) {
       onError: (error) => {
         if (normalizeOperationalError(error).status !== 429) return
         setStep('code')
-        setSeconds(RESEND_FALLBACK_SECONDS)
+        setSeconds(getPublicEnv().NEXT_PUBLIC_OTP_RESEND_COOLDOWN_SECONDS)
       }
     })
   }
@@ -200,7 +200,7 @@ function DeleteWorkspaceBody({ workspaceName, onCancel, onDeleted }: BodyProps) 
         <DialogTitle>Hapus {workspaceName}?</DialogTitle>
         <DialogDescription>
           {flow.step === 'name'
-            ? 'Karyawan langsung tidak bisa membuka toko ini. Kamu bisa memulihkannya dalam 30 hari.'
+            ? `Karyawan langsung tidak bisa membuka toko ini. Kamu bisa memulihkannya dalam ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
             : sentTo
               ? `Kode sudah dikirim ke ${sentTo}. Berlaku 10 menit.`
               : 'Cek email kamu. Kode yang sudah dikirim masih berlaku.'}

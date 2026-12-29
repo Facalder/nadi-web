@@ -24,5 +24,8 @@ export const aiAgentRuns = sqliteTable(
     completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(nowMsDefault)
   },
-  (t) => [index('idx_ai_agent_runs_ws_created').on(t.workspaceId, t.createdAt)]
+  (t) => [
+    index('idx_ai_agent_runs_ws_created').on(t.workspaceId, t.createdAt),
+    index('idx_ai_agent_runs_created').on(t.createdAt, t.status)
+  ]
 )

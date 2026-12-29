@@ -129,3 +129,24 @@ export const starterSeedEditFormSchema = z
   )
 
 export type StarterSeedEditFormValue = z.infer<typeof starterSeedEditFormSchema>
+
+export const starterDraftRequestSchema = z
+  .object({
+    businessTypeLabel: z
+      .string()
+      .trim()
+      .min(2, 'Jenis usaha minimal 2 karakter.')
+      .max(40, 'Jenis usaha maksimal 40 karakter.'),
+    workspaceName: z.string().trim().max(100).optional()
+  })
+  .strict()
+
+export type StarterDraftRequest = z.infer<typeof starterDraftRequestSchema>
+
+export const starterDraftResponseSchema = z.object({
+  businessLabel: z.string().trim().min(2).max(80),
+  source: z.enum(['ai', 'fallback']),
+  items: z.array(starterSeedProductSchema).min(1).max(12)
+})
+
+export type StarterDraftResponse = z.infer<typeof starterDraftResponseSchema>

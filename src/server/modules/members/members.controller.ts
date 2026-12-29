@@ -45,7 +45,10 @@ const provisionMemberSchema = z
       .or(z.literal('')),
     temporaryPassword: z
       .string()
-      .min(APP_CONSTANTS.MIN_PASSWORD_LENGTH, 'Password sementara minimal 8 karakter')
+      .min(
+        APP_CONSTANTS.MIN_PASSWORD_LENGTH,
+        `Password sementara minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter`
+      )
       .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH),
     roleId: z.string().uuid('Pilihan peran karyawan tidak valid'),
     employeeCode: z.string().trim().min(1).max(32).nullable().optional(),
@@ -68,7 +71,10 @@ const resetMemberPasswordSchema = z
   .object({
     temporaryPassword: z
       .string()
-      .min(APP_CONSTANTS.MIN_PASSWORD_LENGTH, 'Password sementara minimal 8 karakter')
+      .min(
+        APP_CONSTANTS.MIN_PASSWORD_LENGTH,
+        `Password sementara minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter`
+      )
       .max(APP_CONSTANTS.MAX_PASSWORD_LENGTH)
   })
   .strict()

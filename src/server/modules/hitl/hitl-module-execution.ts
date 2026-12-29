@@ -9,6 +9,7 @@ import {
   customers,
   workspaceRoles
 } from '@/server/db/schema'
+import { assertRoleLimitsWithinDelegation } from '@/server/modules/roles/roles-guards'
 import {
   CALENDAR_EVENT_CATEGORIES,
   CASHFLOW_CATEGORIES,
@@ -16,6 +17,7 @@ import {
   CUSTOMER_SEGMENTS
 } from '@/shared/enums'
 import { hasPermission, permissionSchema } from '@/shared/permissions'
+import { isReservedRoleSlug } from '@/shared/routes'
 import type { BuildExecutionContext, ExecutionActionDraft } from './hitl-execution-ops'
 import { redactFreeTextPii } from './hitl-pii-redactor'
 
@@ -90,8 +92,28 @@ export async function buildRoleCreateStatements(
   if (actorPermSet && uniquePerms.some((perm) => !actorPermSet.has(perm))) {
     throw new ForbiddenError('Tidak dapat memberikan izin yang melebihi wewenangmu sendiri')
   }
+  const roleLimits = {
+    maxPoAmountIdr: parsed.data.maxPoAmountIdr ?? null,
+    maxDiscountPercent: parsed.data.maxDiscountPercent ?? null
+  }
+  if (ctx.runtime?.actor.workspace) {
+    await assertRoleLimitsWithinDelegation(ctx.db, ctx.runtime.actor.workspace, roleLimits)
+  } else if (ctx.actorRole !== 'pemilik' && ctx.actorRole !== 'owner') {
+    if (
+      (roleLimits.maxPoAmountIdr !== null &&
+        roleLimits.maxPoAmountIdr > ctx.limits.maxPoAmountIdr) ||
+      (roleLimits.maxDiscountPercent !== null &&
+        roleLimits.maxDiscountPercent > ctx.limits.maxDiscountPercent)
+    ) {
+      throw new ForbiddenError(
+        'Batas belanja atau diskon melebihi batas delegasimu',
+        'PRIVILEGE_ESCALATION_DENIED'
+      )
+    }
+  }
 
-  const baseSlug = slugifyRoleName(parsed.data.name)
+  const rawSlug = slugifyRoleName(parsed.data.name)
+  const baseSlug = isReservedRoleSlug(rawSlug) ? `peran-${rawSlug}` : rawSlug
   const existing = await ctx.db
     .select({ slug: workspaceRoles.slug })
     .from(workspaceRoles)

@@ -1,10 +1,15 @@
-import { buildDashboardPath, DASHBOARD_SUBPATHS, parseDashboardPath, ROUTES } from '@/shared/routes'
+import { getPublicEnv } from '@/shared/env'
+import {
+  ADMIN_SUBPATHS,
+  buildAdminPath,
+  buildDashboardPath,
+  DASHBOARD_SUBPATHS,
+  parseDashboardPath,
+  ROUTES
+} from '@/shared/routes'
+import { ADMIN_PAGE_META, type PageMeta } from './admin-page-meta'
 
-export type PageMeta = {
-  title: string
-  subtitle: string
-  helpTips: readonly string[]
-}
+export type { PageMeta }
 
 const PAGE_META_MAP: Record<string, PageMeta> = {
   [DASHBOARD_SUBPATHS.ROOT]: {
@@ -69,11 +74,19 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
     ]
   },
   [DASHBOARD_SUBPATHS.PRODUCTS]: {
-    title: 'Menu & Stok',
-    subtitle: 'Kelola harga jual dan sisa stok',
+    title: 'Menu Jual',
+    subtitle: 'Kelola menu siap jual, harga kasir, dan resep',
     helpTips: [
-      'Gunakan tombol Ubah Stok untuk menambah atau mengurangi stok dengan catatan alasan yang jelas.',
-      'Menu atau bahan yang dihapus masuk ke Tempat Sampah dan masih bisa dikembalikan selama 30 hari.'
+      'Gunakan tombol Ubah Stok untuk menambah atau mengurangi stok menu tanpa resep.',
+      `Menu yang dihapus masuk ke Tempat Sampah dan masih bisa dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
+    ]
+  },
+  [DASHBOARD_SUBPATHS.RAW_MATERIALS]: {
+    title: 'Bahan Baku',
+    subtitle: 'Kelola stok bahan baku dapur dan harga modal',
+    helpTips: [
+      'Gunakan satuan dapur yang konsisten (gram, ml, kg, liter, pcs) agar perhitungan resep akurat.',
+      `Bahan baku yang dihapus masuk ke Tempat Sampah dan masih bisa dikembalikan selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
     ]
   },
   [DASHBOARD_SUBPATHS.CATEGORIES]: {
@@ -153,22 +166,18 @@ const PAGE_META_MAP: Record<string, PageMeta> = {
       'Pilih Akun Saya untuk profil, kata sandi, tampilan, perangkat aktif, dan notifikasi pribadimu.',
       'Pilih Toko untuk profil dan struk toko, karyawan, jabatan, aturan asisten, serta data toko.',
       'Lengkapi alamat, telepon, dan logo di Profil Toko agar tercetak di struk kasir.',
-      'Data yang dihapus bisa dikembalikan dari Tempat Sampah selama 30 hari.'
+      `Data yang dihapus bisa dikembalikan dari Tempat Sampah selama ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`
     ]
   },
-  [ROUTES.ADMIN]: {
-    title: 'Panel Platform',
-    subtitle: 'Pantau seluruh toko dan status layanan',
-    helpTips: [
-      'Tinjau metrik seluruh toko aktif, pengguna, dan transaksi pada ringkasan atas.',
-      'Gunakan aksi Nonaktifkan Toko hanya jika ditemukan penyalahgunaan atau permintaan pemilik.'
-    ]
-  }
+  ...ADMIN_PAGE_META
 }
 
 export function resolvePageMeta(pathname: string): PageMeta {
   const parsed = parseDashboardPath(pathname)
-  if (parsed.isAdmin) return PAGE_META_MAP[ROUTES.ADMIN]
+  if (parsed.isAdmin) {
+    const adminPath = buildAdminPath(parsed.subpath)
+    return PAGE_META_MAP[adminPath] ?? PAGE_META_MAP[ROUTES.ADMIN]
+  }
   return (
     PAGE_META_MAP[parsed.subpath] ??
     PAGE_META_MAP[pathname] ??
@@ -183,7 +192,15 @@ export function resolveBreadcrumbTrail(
   roleSlug?: string | null
 ): readonly BreadcrumbEntry[] {
   const parsed = parseDashboardPath(pathname)
-  if (parsed.isAdmin) return [{ label: PAGE_META_MAP[ROUTES.ADMIN].title }]
+  if (parsed.isAdmin) {
+    if (parsed.subpath === ADMIN_SUBPATHS.ROOT) {
+      return [{ label: PAGE_META_MAP[ROUTES.ADMIN].title }]
+    }
+    return [
+      { label: PAGE_META_MAP[ROUTES.ADMIN].title, href: ROUTES.ADMIN },
+      { label: resolvePageMeta(pathname).title }
+    ]
+  }
   const homeTitle = PAGE_META_MAP[DASHBOARD_SUBPATHS.ROOT].title
   if (parsed.subpath === DASHBOARD_SUBPATHS.ROOT && pathname !== ROUTES.ADMIN) {
     return [{ label: homeTitle }]

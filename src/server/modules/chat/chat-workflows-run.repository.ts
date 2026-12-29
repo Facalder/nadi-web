@@ -10,7 +10,8 @@ import {
   notifications
 } from '@/server/db/schema'
 import type { GeneratedProposalDraft } from '@/server/modules/hitl/hitl.types'
-import { APP_CONSTANTS } from '@/shared/constants'
+import { computeProposalExpiryDate } from '@/server/api/module-helpers'
+import type { Permission } from '@/shared/permissions'
 
 type Batch = [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 
@@ -22,6 +23,8 @@ export async function recordWorkflowRunBatch(
     workflowName: string
     summary: string
     notificationId: string | null
+    recipientUserId?: string | null
+    permissionScope?: Permission
     proposals?: readonly GeneratedProposalDraft[]
     severity?: 'info' | 'warning' | 'critical'
     actorId: string | null
@@ -53,7 +56,7 @@ export async function recordWorkflowRunBatch(
 
   if (params.proposals && params.proposals.length > 0) {
     const runId = crypto.randomUUID()
-    const expiresAt = new Date(params.now.getTime() + APP_CONSTANTS.PROPOSAL_TTL_HOURS * 3_600_000)
+    const expiresAt = computeProposalExpiryDate(params.now)
     statements.push(
       db.insert(aiAgentRuns).values({
         id: runId,
@@ -101,8 +104,8 @@ export async function recordWorkflowRunBatch(
       db.insert(notifications).values({
         id: params.notificationId,
         workspaceId: params.workspaceId,
-        recipientUserId: null,
-        permissionScope: 'ai:read',
+        recipientUserId: params.recipientUserId ?? null,
+        permissionScope: params.permissionScope ?? 'ai:read',
         category: 'ai_approval',
         severity: params.severity ?? 'info',
         eventKey: 'ai.workflow.executed',

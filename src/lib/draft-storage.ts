@@ -49,4 +49,5 @@ export function removeDraft(key: string): void {
 export function clearAllUserDrafts(): void {
   safeStorage.removeByPrefix('chat:', 'local')
   safeStorage.removeByPrefix('form-draft:', 'local')
+  safeStorage.removeByPrefix('onboarding_draft', 'local')
 }

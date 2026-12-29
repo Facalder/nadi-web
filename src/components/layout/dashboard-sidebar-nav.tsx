@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import { ADMIN_NAV_GROUPS, ADMIN_PINNED_NAV_GROUP } from '@/components/layout/admin-nav'
 import {
   canAccessPermissions,
   DASHBOARD_NAV_GROUPS,
@@ -22,6 +23,7 @@ import {
   useSidebar
 } from '@/components/ui/sidebar'
 import { Spinner } from '@/components/ui/spinner'
+import { useAdminAlertPulse } from '@/lib/admin-alert-pulse'
 import { prefetchRouteData } from '@/lib/route-prefetch'
 import { formatBadgeCount } from '@/shared/format'
 import type { Permission } from '@/shared/permissions'
@@ -51,8 +53,9 @@ function SidebarNavGroup({
   roleSlug,
   permissions,
   isSuperAdmin,
-  pendingApprovalsCount
-}: SidebarNavProps & { group: DashboardNavGroup }) {
+  pendingApprovalsCount,
+  unseenAlertsCount
+}: SidebarNavProps & { group: DashboardNavGroup; unseenAlertsCount: number }) {
   const { setOpenMobile } = useSidebar()
   const queryClient = useQueryClient()
   const hoverTimerRef = useRef<number | null>(null)
@@ -81,12 +84,19 @@ function SidebarNavGroup({
 
   return (
     <SidebarGroup>
-      {group !== PINNED_NAV_GROUP && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+      {group !== PINNED_NAV_GROUP && group !== ADMIN_PINNED_NAV_GROUP && (
+        <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map(({ item, resolvedHref }) => {
             const Icon = item.icon
             const active = pathname === resolvedHref
+            const badgeCount = item.showPendingBadge
+              ? pendingApprovalsCount
+              : item.showUnseenAlerts
+                ? unseenAlertsCount
+                : 0
             return (
               <SidebarMenuItem key={resolvedHref}>
                 <SidebarMenuButton
@@ -110,9 +120,9 @@ function SidebarNavGroup({
                   <span>{item.label}</span>
                   <NavPendingIndicator />
                 </SidebarMenuButton>
-                {item.showPendingBadge && pendingApprovalsCount > 0 && (
+                {badgeCount > 0 && (
                   <SidebarMenuBadge variant="accent" className="type-numeric">
-                    {formatBadgeCount(pendingApprovalsCount)}
+                    {formatBadgeCount(badgeCount)}
                   </SidebarMenuBadge>
                 )}
               </SidebarMenuItem>
@@ -127,21 +137,28 @@ function SidebarNavGroup({
 export function DashboardSidebarNav(props: SidebarNavProps) {
   const contentRef = useRef<HTMLDivElement | null>(null)
   const hasPermissions = props.permissions.length > 0
+  const unseenAlertsCount = useAdminAlertPulse()?.unseenCount ?? 0
+  const groups = props.isSuperAdmin ? ADMIN_NAV_GROUPS : props.roleSlug ? DASHBOARD_NAV_GROUPS : []
+  const pinnedGroup = props.isSuperAdmin ? ADMIN_PINNED_NAV_GROUP : PINNED_NAV_GROUP
 
   useEffect(() => {
     contentRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
-  }, [props.pathname, hasPermissions])
+  }, [props.pathname, hasPermissions, props.isSuperAdmin])
 
   return (
     <>
       <SidebarContent ref={contentRef} role="navigation" aria-label="Menu utama">
-        {props.roleSlug &&
-          DASHBOARD_NAV_GROUPS.map((group) => (
-            <SidebarNavGroup key={group.label} group={group} {...props} />
-          ))}
+        {groups.map((group) => (
+          <SidebarNavGroup
+            key={group.label}
+            group={group}
+            unseenAlertsCount={unseenAlertsCount}
+            {...props}
+          />
+        ))}
       </SidebarContent>
       <nav aria-label="Menu pengaturan" className="shrink-0 border-t border-sidebar-border">
-        <SidebarNavGroup group={PINNED_NAV_GROUP} {...props} />
+        <SidebarNavGroup group={pinnedGroup} unseenAlertsCount={unseenAlertsCount} {...props} />
       </nav>
     </>
   )

@@ -5,6 +5,7 @@ import type {
   BusinessType,
   WorkspaceStatus
 } from '@/shared/enums'
+import type { AdminStuckFilter } from '@/shared/platform-schemas'
 
 export type AdminPlatformSummaryDto = {
   users: {
@@ -91,6 +92,7 @@ export type ListAdminWorkspacesQuery = {
   q?: string
   status?: WorkspaceStatus
   businessType?: BusinessType
+  stuck?: AdminStuckFilter
   cursor?: string
   limit?: number
 }
@@ -122,6 +124,7 @@ export type AdminSearchResultDto = {
 export type UpdateWorkspaceStatusInput = {
   status: WorkspaceStatus
   suspendedReason?: string | null
+  currentPassword?: string
 }
 
 export type UpdateWorkspaceStatusResultDto = {

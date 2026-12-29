@@ -1,6 +1,7 @@
 'use client'
 
 import { ConfirmActionDialog } from '@/components/layout/state-views'
+import { getPublicEnv } from '@/shared/env'
 import { isSubsetPermissions, type Permission } from '@/shared/permissions'
 import type { useRolesQuery, useTeamMutations } from '../hooks/use-team'
 import type { MemberItem } from '../types'
@@ -77,7 +78,7 @@ export function MemberDialogs(props: {
         open={Boolean(deleting)}
         onOpenChange={(n) => !n && props.setDeleting(null)}
         title="Pindahkan karyawan ke Sampah?"
-        description="Akses masuk dihentikan dan data dapat dikembalikan dalam 30 hari."
+        description={`Akses masuk dihentikan dan data dapat dikembalikan dalam ${getPublicEnv().NEXT_PUBLIC_TRASH_RETENTION_DAYS} hari.`}
         confirmLabel="Pindahkan ke Sampah"
         destructive
         pending={mutations.removeMember.isPending}

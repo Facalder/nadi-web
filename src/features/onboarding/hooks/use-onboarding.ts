@@ -1,10 +1,12 @@
 'use client'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { StarterDraftRequest, StarterSeedProduct } from '@/shared/starter-seed-schemas'
 import {
   commitProductImport,
   createQuickProduct,
   createWorkspace,
+  generateStarterMenuDraft,
   seedStarterCatalog,
   uploadProductImport
 } from '../api/onboarding.api'
@@ -31,9 +33,40 @@ export function useCreateWorkspaceMutation() {
   })
 }
 
+export function useStarterMenuDraftQuery(params: {
+  businessTypeLabel: string
+  workspaceName?: string
+  enabled: boolean
+}) {
+  const normalizedLabel = params.businessTypeLabel.trim().toLowerCase()
+  return useQuery({
+    queryKey: ['onboarding', 'starter-draft', normalizedLabel] as const,
+    queryFn: ({ signal }) =>
+      generateStarterMenuDraft(
+        {
+          businessTypeLabel: params.businessTypeLabel.trim(),
+          ...(params.workspaceName?.trim() ? { workspaceName: params.workspaceName.trim() } : {})
+        },
+        signal
+      ),
+    enabled: params.enabled && normalizedLabel.length >= 2,
+    staleTime: Infinity,
+    retry: 0,
+    meta: SUPPRESS_TOAST_META
+  })
+}
+
+export function useRegenerateStarterDraftMutation() {
+  return useMutation({
+    mutationFn: (payload: StarterDraftRequest) => generateStarterMenuDraft(payload),
+    meta: SUPPRESS_TOAST_META
+  })
+}
+
 export function useSeedStarterMutation() {
   return useMutation({
-    mutationFn: seedStarterCatalog,
+    mutationFn: (vars: { excludeSkus: string[]; customItems?: StarterSeedProduct[] }) =>
+      seedStarterCatalog(vars.excludeSkus, vars.customItems),
     meta: SUPPRESS_TOAST_META
   })
 }

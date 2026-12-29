@@ -16,8 +16,12 @@ import type {
   OnboardingDraft,
   QuickProductItem
 } from '@/features/onboarding/types'
+import {
+  hasMatchingCustomStarter,
+  resolveStarterItems
+} from '@/features/onboarding/hooks/onboarding-draft-helpers'
 import { normalizeOperationalError } from '@/shared/api-error'
-import { STARTER_PRODUCT_TEMPLATES } from '@/shared/starter-templates'
+import type { StarterSeedProduct } from '@/shared/starter-seed-schemas'
 
 export const ONBOARDING_DRAFT_PREFIX = 'onboarding_draft'
 
@@ -33,7 +37,7 @@ export type OnboardingSubmitIssue = {
 }
 
 type DataSetupRunners = {
-  seedStarter: (excludedSkus: string[]) => Promise<unknown>
+  seedStarter: (excludedSkus: string[], customItems?: StarterSeedProduct[]) => Promise<unknown>
   createQuickProduct: (item: QuickProductItem) => Promise<unknown>
   uploadImport: (
     file: File,
@@ -51,12 +55,17 @@ async function runOnboardingDataSetup(params: {
 }): Promise<OnboardingSubmitIssue | null> {
   const { draft, checkpoint, runners, onCheckpoint, onStatus } = params
   if (draft.dataSetup === 'starter_pack') {
-    const templates = STARTER_PRODUCT_TEMPLATES[draft.businessType]
+    const templates = resolveStarterItems(draft)
     const excludedSet = new Set(draft.excludedStarterSkus)
     const selectedCount = templates.filter((item) => !excludedSet.has(item.sku)).length
     if (selectedCount > 0) {
-      onStatus('Menambahkan contoh menu ke katalog toko…')
-      await runners.seedStarter(draft.excludedStarterSkus)
+      const customItems = hasMatchingCustomStarter(draft) ? draft.customStarterItems : undefined
+      onStatus(
+        customItems
+          ? 'Menambahkan rancangan menu ke katalog toko…'
+          : 'Menambahkan contoh menu ke katalog toko…'
+      )
+      await runners.seedStarter(draft.excludedStarterSkus, customItems)
     }
     return null
   }
@@ -154,7 +163,8 @@ export function useOnboardingSubmit(params: {
         draft,
         checkpoint: { ...checkpoint, createdWorkspaceId: workspaceId },
         runners: {
-          seedStarter: (skus) => seedStarterMutation.mutateAsync(skus),
+          seedStarter: (excludeSkus, customItems) =>
+            seedStarterMutation.mutateAsync({ excludeSkus, customItems }),
           createQuickProduct: (item) => createQuickProductMutation.mutateAsync(item),
           uploadImport: (file, key) =>
             uploadImportMutation.mutateAsync({ file, idempotencyKey: key }),

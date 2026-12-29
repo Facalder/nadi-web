@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { getFirstFieldError } from '@/lib/form-helpers'
 import { buildNamedCode } from '@/shared/code-generator'
+import { APP_CONSTANTS } from '@/shared/constants'
 import { provisionMemberFormSchema } from '@/shared/ops-schemas'
 import type { MemberItem, ProvisionMemberPayload, RoleItem } from '../types'
 import type { ProvisionedCredentials } from './member-credentials-dialogs'
@@ -109,7 +110,7 @@ function AddMemberExtraFields({
                 name="temporaryPassword"
                 type="password"
                 autoComplete="new-password"
-                placeholder="Minimal 8 karakter…"
+                placeholder={`Minimal ${APP_CONSTANTS.MIN_PASSWORD_LENGTH} karakter…`}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}

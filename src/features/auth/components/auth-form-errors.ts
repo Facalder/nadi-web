@@ -1,3 +1,5 @@
+import { resolveWorkspaceLanding } from '@/components/layout/dashboard-nav'
+import type { Permission } from '@/shared/permissions'
 import { focusFirstInvalidField, getFirstFieldError } from '@/lib/form-helpers'
 import { ApiClientError, normalizeOperationalError } from '@/shared/api-error'
 import { resolveSafeNextPath } from '@/shared/auth-schemas'
@@ -63,12 +65,17 @@ export function resolvePostAuthDestination(params: {
   role: 'super_admin' | 'user'
   provisionedBy?: string | null
   nextPath?: string
+  workspace?: { roleSlug: string | null; permissions: readonly Permission[] }
 }): string {
   if (params.mustChangePassword) {
     return ROUTES.CHANGE_PASSWORD
   }
   if (!params.hasWorkspace && params.role !== 'super_admin' && !params.provisionedBy) {
     return ROUTES.ONBOARDING
+  }
+  const { workspace, nextPath } = params
+  if (workspace?.roleSlug) {
+    return resolveWorkspaceLanding(workspace.roleSlug, workspace.permissions, nextPath)
   }
   if (params.nextPath) {
     return resolveSafeNextPath(params.nextPath, ROUTES.DASHBOARD)

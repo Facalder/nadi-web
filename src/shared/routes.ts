@@ -30,6 +30,7 @@ export const DASHBOARD_SUBPATHS = {
   APPROVAL_HISTORY: '/persetujuan/riwayat',
   SCREENING: '/persetujuan/pemeriksaan',
   PRODUCTS: '/produk',
+  RAW_MATERIALS: '/produk/bahan',
   CATEGORIES: '/produk/kategori',
   MENU_OPTIONS: '/produk/pilihan',
   SUPPLIERS: '/produk/pemasok',
@@ -66,6 +67,18 @@ export const LEGACY_DASHBOARD_PREFIXES = [
   '/admin'
 ] as const
 
+export const ADMIN_SUBPATHS = {
+  ROOT: '',
+  MONITORING: '/pemantauan',
+  WORKSPACES: '/toko',
+  USERS: '/pengguna',
+  AUDIT: '/aktivitas',
+  SYSTEM: '/sistem',
+  CONTROLS: '/kontrol',
+  BROADCASTS: '/email',
+  ACCOUNT: '/akun'
+} as const
+
 export const ROUTES = {
   HOME: '/',
   PRIVACY: '/kebijakan-privasi',
@@ -79,6 +92,14 @@ export const ROUTES = {
   ONBOARDING: '/persiapan',
   DASHBOARD: '/dasbor',
   ADMIN: '/dasbor/admin',
+  ADMIN_MONITORING: `/dasbor/admin${ADMIN_SUBPATHS.MONITORING}`,
+  ADMIN_WORKSPACES: `/dasbor/admin${ADMIN_SUBPATHS.WORKSPACES}`,
+  ADMIN_USERS: `/dasbor/admin${ADMIN_SUBPATHS.USERS}`,
+  ADMIN_AUDIT: `/dasbor/admin${ADMIN_SUBPATHS.AUDIT}`,
+  ADMIN_SYSTEM: `/dasbor/admin${ADMIN_SUBPATHS.SYSTEM}`,
+  ADMIN_CONTROLS: `/dasbor/admin${ADMIN_SUBPATHS.CONTROLS}`,
+  ADMIN_BROADCASTS: `/dasbor/admin${ADMIN_SUBPATHS.BROADCASTS}`,
+  ADMIN_ACCOUNT: `/dasbor/admin${ADMIN_SUBPATHS.ACCOUNT}`,
   OWNER: `/dasbor/${SYSTEM_ROLE_SLUGS.owner}`
 } as const
 
@@ -162,27 +183,28 @@ export function buildDashboardEntryHref(target: string): string {
   return `${ROUTES.DASHBOARD}?${new URLSearchParams({ tujuan: target }).toString()}`
 }
 
+export function buildAdminPath(subpath: string = ''): string {
+  const normalized = subpath === '/' ? '' : normalizeDashboardSubpath(subpath)
+  return `${ROUTES.ADMIN}${normalized}`
+}
+
 export function parseDashboardPath(pathname: string): {
   isAdmin: boolean
   roleSlug: string | null
   subpath: string
 } {
   const clean = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
-  if (
-    clean === ROUTES.ADMIN ||
-    clean.startsWith(`${ROUTES.ADMIN}/`) ||
-    clean === '/dashboard/admin' ||
-    clean.startsWith('/dashboard/admin/')
-  ) {
-    return { isAdmin: true, roleSlug: null, subpath: '' }
+  for (const prefix of [ROUTES.ADMIN, '/dashboard/admin']) {
+    if (clean === prefix || clean.startsWith(`${prefix}/`)) {
+      const rest = clean.slice(prefix.length)
+      return { isAdmin: true, roleSlug: null, subpath: normalizeDashboardSubpath(rest) }
+    }
   }
   if (clean === ROUTES.DASHBOARD || clean === '/dashboard') {
     return { isAdmin: false, roleSlug: null, subpath: '' }
   }
   const match = /^\/(?:dasbor|dashboard)\/([^/]+)(\/.*)?$/.exec(clean)
-  if (!match) {
-    return { isAdmin: false, roleSlug: null, subpath: '' }
-  }
+  if (!match) return { isAdmin: false, roleSlug: null, subpath: '' }
   const first = decodeURIComponent(match[1])
   const rest = match[2] ?? ''
   if (isLegacyModuleSegment(first)) {
@@ -228,6 +250,7 @@ export function buildDashboardRoutes(roleSlug: string | null) {
     APPROVAL_HISTORY: at(DASHBOARD_SUBPATHS.APPROVAL_HISTORY),
     SCREENING: at(DASHBOARD_SUBPATHS.SCREENING),
     PRODUCTS: at(DASHBOARD_SUBPATHS.PRODUCTS),
+    PRODUCTS_RAW: at(DASHBOARD_SUBPATHS.RAW_MATERIALS),
     CATEGORIES: at(DASHBOARD_SUBPATHS.CATEGORIES),
     MENU_OPTIONS: at(DASHBOARD_SUBPATHS.MENU_OPTIONS),
     SUPPLIERS: at(DASHBOARD_SUBPATHS.SUPPLIERS),
@@ -260,26 +283,4 @@ export function buildDashboardRoutes(roleSlug: string | null) {
   } as const
 }
 
-export const API_ROUTES = {
-  HEALTH: '/health',
-  PULSE: '/pulse',
-  DASHBOARD: '/dashboard',
-  AUTH: '/auth',
-  WORKSPACES: '/workspaces',
-  ROLES: '/roles',
-  MEMBERS: '/members',
-  GOVERNANCE: '/governance',
-  TRASH: '/trash',
-  MEDIA: '/media',
-  NOTIFICATIONS: '/notifications',
-  CATALOG: '/catalog',
-  CUSTOMERS: '/customers',
-  POS: '/pos',
-  IMPORTS: '/imports',
-  FORECAST: '/forecast',
-  HITL: '/hitl',
-  CHAT: '/chat',
-  SEARCH: '/search',
-  ADMIN: '/admin',
-  INTERNAL: '/internal'
-} as const
+export { API_ROUTES } from './api-routes'

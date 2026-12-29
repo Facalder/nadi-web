@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from '@/lib/toast'
 import { updateUrlSearchParams, useUrlSearchString } from '@/hooks/use-table-state'
 import { safeStorage } from '@/lib/safe-storage'
@@ -188,11 +188,13 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
   const { visibleCols, toggleColumn } = usePersistedColumns(`table_cols:${searchName}`, columns)
   const wasRefreshingRef = useRef(false)
   const manualRefreshRef = useRef(false)
+  const [manualRefreshing, setManualRefreshing] = useState(false)
 
   useEffect(() => {
     if (wasRefreshingRef.current && !isRefreshing) {
       if (manualRefreshRef.current) {
         manualRefreshRef.current = false
+        setManualRefreshing(false)
         if (!isError) toast.success('Data berhasil dimuat ulang.')
       }
     }
@@ -202,6 +204,7 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
   const handleRefresh = useCallback(() => {
     if (!onRefresh) return
     manualRefreshRef.current = true
+    setManualRefreshing(true)
     onRefresh()
   }, [onRefresh])
 
@@ -242,6 +245,7 @@ export function useOwnerTableState<T>(params: UseOwnerTableStateParams<T>) {
     filtered,
     currentPage,
     pageRows,
+    isManualRefreshing: manualRefreshing && isRefreshing,
     handleRefresh,
     handleSearchChange: (next: string) => {
       if (onSearchValueChange) onSearchValueChange(next)

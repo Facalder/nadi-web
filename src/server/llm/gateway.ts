@@ -7,7 +7,7 @@ import { getLogger } from '@/server/logging/logger'
 import { LlmPool } from './pool'
 import type { LlmGenerateTextInput, LlmGenerateTextOutput } from './types'
 
-const FALLBACK_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504])
+const FALLBACK_STATUS_CODES = new Set([404, 408, 429, 500, 502, 503, 504])
 const ONLINE_FALLBACK_STATUS_CODES = new Set([400, 402, 404, 408, 429, 500, 502, 503, 504])
 
 let poolSingleton: LlmPool | null = null

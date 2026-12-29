@@ -263,7 +263,7 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         }))}
         onToggleColumn={state.handleToggleColumn}
         onRefresh={props.onRefresh ? state.handleRefresh : undefined}
-        isRefreshing={isRefreshing}
+        isRefreshing={state.isManualRefreshing}
       >
         {props.toolbarActions}
       </TableToolbar>
@@ -272,7 +272,7 @@ export function OwnerDataTable<T>(props: OwnerDataTableProps<T>) {
         isLoading={props.isLoading ?? false}
         isError={isError}
         onRetry={props.onRetry}
-        isRefreshing={isRefreshing}
+        isRefreshing={state.isManualRefreshing}
         changedIds={changedIds}
         state={state}
         colSpan={colSpan}

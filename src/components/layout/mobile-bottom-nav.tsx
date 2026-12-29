@@ -1,20 +1,25 @@
 'use client'
 
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import {
   CheckCircleIcon,
   CookingPotIcon,
+  HeartbeatIcon,
   HouseIcon,
   ListIcon,
   PackageIcon,
+  ShieldCheckIcon,
+  SirenIcon,
   StorefrontIcon
 } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/components/ui/sidebar'
+import { useAdminAlertPulse } from '@/lib/admin-alert-pulse'
 import { formatBadgeCount } from '@/shared/format'
 import { hasPermission, type Permission } from '@/shared/permissions'
-import { buildDashboardRoutes } from '@/shared/routes'
+import { buildDashboardRoutes, ROUTES } from '@/shared/routes'
 import { cn } from 'cn'
 
 type NavTabItem = {
@@ -52,18 +57,59 @@ function BottomNavTab({ item, active }: { item: NavTabItem; active: boolean }) {
   )
 }
 
+function BottomNavBar({ children }: { children: ReactNode }) {
+  const { setOpenMobile } = useSidebar()
+  return (
+    <nav
+      data-slot="mobile-bottom-nav"
+      aria-label="Navigasi cepat ponsel"
+      className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col items-center gap-0.5 border-t border-border bg-popover/95 px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+    >
+      {children}
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => setOpenMobile(true)}
+        className="flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-none font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ListIcon weight="duotone" className="size-5" aria-hidden="true" />
+        <span className="max-w-full truncate whitespace-nowrap">Lainnya</span>
+      </Button>
+    </nav>
+  )
+}
+
+function AdminBottomNav({ pathname }: { pathname: string }) {
+  const unseenCount = useAdminAlertPulse()?.unseenCount ?? 0
+  const items: NavTabItem[] = [
+    { label: 'Panel', href: ROUTES.ADMIN, icon: ShieldCheckIcon, badge: 0 },
+    { label: 'Pantau', href: ROUTES.ADMIN_MONITORING, icon: SirenIcon, badge: unseenCount },
+    { label: 'Toko', href: ROUTES.ADMIN_WORKSPACES, icon: StorefrontIcon, badge: 0 },
+    { label: 'Sistem', href: ROUTES.ADMIN_SYSTEM, icon: HeartbeatIcon, badge: 0 }
+  ]
+  return (
+    <BottomNavBar>
+      {items.map((item) => (
+        <BottomNavTab key={item.href} item={item} active={pathname === item.href} />
+      ))}
+    </BottomNavBar>
+  )
+}
+
 export function MobileBottomNav({
   pathname,
   roleSlug,
+  isSuperAdmin,
   permissions,
   pendingApprovalsCount
 }: {
   pathname: string
   roleSlug: string | null
+  isSuperAdmin: boolean
   permissions: readonly Permission[]
   pendingApprovalsCount: number
 }) {
-  const { setOpenMobile } = useSidebar()
+  if (isSuperAdmin) return <AdminBottomNav pathname={pathname} />
   if (!roleSlug) return null
   const routes = buildDashboardRoutes(roleSlug)
 
@@ -96,11 +142,7 @@ export function MobileBottomNav({
   const CenterIcon = centerItem?.icon
 
   return (
-    <nav
-      data-slot="mobile-bottom-nav"
-      aria-label="Navigasi cepat ponsel"
-      className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col items-center gap-0.5 border-t border-border bg-popover/95 px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
-    >
+    <BottomNavBar>
       {leftItems.map((item) => (
         <BottomNavTab key={item.href} item={item} active={pathname === item.href} />
       ))}
@@ -120,15 +162,6 @@ export function MobileBottomNav({
       {rightItems.map((item) => (
         <BottomNavTab key={item.href} item={item} active={pathname === item.href} />
       ))}
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => setOpenMobile(true)}
-        className="flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs leading-none font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ListIcon weight="duotone" className="size-5" aria-hidden="true" />
-        <span className="max-w-full truncate whitespace-nowrap">Menu lain</span>
-      </Button>
-    </nav>
+    </BottomNavBar>
   )
 }

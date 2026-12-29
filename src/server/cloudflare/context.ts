@@ -5,6 +5,7 @@ export type RuntimeBindings = {
   DB?: D1Database
   CACHE_KV?: KVNamespace
   R2_BUCKET?: R2Bucket
+  CF_VERSION_METADATA?: { id: string }
   [key: string]: unknown
 }
 

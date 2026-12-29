@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PackageIcon, XIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { ADMIN_NAV_GROUPS, ADMIN_PINNED_NAV_GROUP } from '@/components/layout/admin-nav'
 import {
   canAccessPermissions,
   DASHBOARD_NAV_GROUPS,
@@ -225,7 +226,12 @@ export function QuickCommandPalette({
     openQuickAction
   }).filter((entry) => matchesSmartLocalText(`${entry.label} ${entry.value}`, trimmed))
 
-  const navItems: ResolvedNavEntry[] = [...DASHBOARD_NAV_GROUPS, PINNED_NAV_GROUP]
+  const navItems: ResolvedNavEntry[] = [
+    ...DASHBOARD_NAV_GROUPS,
+    ...ADMIN_NAV_GROUPS,
+    ADMIN_PINNED_NAV_GROUP,
+    PINNED_NAV_GROUP
+  ]
     .flatMap((group) => group.items.map((item) => ({ ...item, groupLabel: group.label })))
     .filter(
       (item) =>

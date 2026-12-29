@@ -18,6 +18,8 @@ const MEMBER_SELECT_FIELDS = {
   roleName: workspaceRoles.name,
   systemKey: workspaceRoles.systemKey,
   permissionsJson: workspaceRoles.permissionsJson,
+  roleMaxPoAmountIdr: workspaceRoles.maxPoAmountIdr,
+  roleMaxDiscountPercent: workspaceRoles.maxDiscountPercent,
   employeeCode: workspaceMembers.employeeCode,
   jobTitle: workspaceMembers.jobTitle,
   extraPermissionsJson: workspaceMembers.extraPermissionsJson,
@@ -111,7 +113,9 @@ export async function findRoleInWorkspace(db: AppDatabase, workspaceId: string, 
       slug: workspaceRoles.slug,
       name: workspaceRoles.name,
       systemKey: workspaceRoles.systemKey,
-      permissionsJson: workspaceRoles.permissionsJson
+      permissionsJson: workspaceRoles.permissionsJson,
+      maxPoAmountIdr: workspaceRoles.maxPoAmountIdr,
+      maxDiscountPercent: workspaceRoles.maxDiscountPercent
     })
     .from(workspaceRoles)
     .where(

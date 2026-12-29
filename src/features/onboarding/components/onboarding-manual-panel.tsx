@@ -18,6 +18,7 @@ import {
 import type { OnboardingDraft, QuickProductItem } from '@/features/onboarding/types'
 import { quickProductSchema } from '@/shared/auth-schemas'
 import type { ProductUnit } from '@/shared/enums'
+import { createRandomUuid } from '@/shared/random-id'
 
 const MAX_QUICK_PRODUCTS = 5
 const DEFAULT_QUICK_VALUES: { name: string; price: string; stock: string; unit: ProductUnit } = {
@@ -72,7 +73,7 @@ function useManualQuickForm(
         return
       }
       const nextItem: QuickProductItem = {
-        id: editingId ?? crypto.randomUUID(),
+        id: editingId ?? createRandomUuid(),
         name: value.name.trim(),
         price: Math.round(Number(value.price)),
         stock: value.stock.trim() === '' ? 0 : Math.round(Number(value.stock)),

@@ -94,6 +94,7 @@ describe('LLM fallback helpers', () => {
     const nestedRetryError = { name: 'AI_RetryError', lastError: { statusCode: 503 } }
     expect(extractHttpStatusCode(nestedRetryError)).toBe(503)
     expect(isFallbackEligibleError(nestedRetryError)).toBe(true)
+    expect(isFallbackEligibleError({ statusCode: 404 })).toBe(true)
     expect(isFallbackEligibleError({ statusCode: 429 })).toBe(true)
     expect(isFallbackEligibleError({ statusCode: 504 })).toBe(true)
     expect(isFallbackEligibleError({ statusCode: 401 })).toBe(false)

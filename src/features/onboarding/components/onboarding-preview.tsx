@@ -25,15 +25,19 @@ export const DATA_SETUP_LABELS: Record<DataSetupMode, string> = {
 }
 
 export function formatStarterMeta(item: StarterProductTemplate): string {
-  const kind = item.itemType === 'raw_material' ? 'Bahan baku' : 'Produk jadi'
-  return `${kind} · ${item.unit}`
+  if (item.itemType === 'raw_material') {
+    const costLabel =
+      item.costPriceIdr > 0 ? `Modal ${formatIdr(item.costPriceIdr)}/${item.unit}` : 'Stok dapur'
+    return `${costLabel} · Bukan menu kasir`
+  }
+  return `${item.category} · ${item.unit}`
 }
 
 export function formatStarterValue(item: StarterProductTemplate): string {
-  if (item.sellPriceIdr > 0) {
-    return formatIdr(item.sellPriceIdr)
+  if (item.itemType === 'raw_material') {
+    return `${item.stockQty.toLocaleString('id-ID')} ${item.unit}`
   }
-  return `Stok ${item.stockQty}`
+  return formatIdr(item.sellPriceIdr)
 }
 
 export function formatTimezoneLabel(value: string): string {

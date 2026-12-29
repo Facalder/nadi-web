@@ -79,7 +79,13 @@ function AccountProfileForm({ user }: { user: AuthUserDto }) {
             <Badge variant={user.emailVerified ? 'default' : 'secondary'}>
               {user.emailVerified ? 'Email terverifikasi' : 'Email belum diverifikasi'}
             </Badge>
-            <Badge variant="outline">{user.provisionedBy ? 'Akun karyawan' : 'Akun pemilik'}</Badge>
+            <Badge variant="outline">
+              {user.role === 'super_admin'
+                ? 'Akun admin'
+                : user.provisionedBy
+                  ? 'Akun karyawan'
+                  : 'Akun pemilik'}
+            </Badge>
           </div>
         </CardContent>
         <SettingsFormActions
@@ -99,7 +105,11 @@ export function AccountProfileSection() {
   return (
     <SettingsRow
       title="Profil"
-      description="Nama ini terlihat di shift kasir dan catatan aktivitas."
+      description={
+        user.role === 'super_admin'
+          ? 'Nama ini terlihat di catatan aktivitas. Pemberitahuan masalah dikirim ke email ini.'
+          : 'Nama ini terlihat di shift kasir dan catatan aktivitas.'
+      }
     >
       <AccountProfileForm user={user} />
     </SettingsRow>

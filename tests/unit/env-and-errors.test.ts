@@ -2,8 +2,9 @@ import { HTTPException } from 'hono/http-exception'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
 import { toAppError } from '@/server/api/errors'
-import { validateServerEnv } from '@/server/env'
+import { resolveAllowedOrigins, validateServerEnv } from '@/server/env'
 import { ApiClientError, normalizeOperationalError } from '@/shared/api-error'
+import { formatDurationLabelId, mbToBytes, parsePublicEnv } from '@/shared/env'
 
 describe('serverEnvSchema fail-fast', () => {
   it('gagal saat APP_NAME kosong', () => {
@@ -34,8 +35,70 @@ describe('serverEnvSchema fail-fast', () => {
     const parsed = validateServerEnv({ APP_NAME: 'nadi-web' })
     expect(parsed.APP_NAME).toBe('nadi-web')
     expect(parsed.CACHE_DRIVER).toBe('memory')
+    expect(parsed.RATE_LIMIT_DRIVER).toBe('cloudflare-d1')
+    expect(parsed.TELEMETRY_RATE_LIMIT_PER_MIN).toBe(20)
+    expect(parsed.AI_MAX_PRICE_CHANGE_PERCENT).toBe(20)
     expect(parsed.OPENROUTER_BASE_URL).toBe('https://openrouter.ai/api/v1')
     expect(parsed.AI_MODEL_ID).toBe('z-ai/glm-5.3:free')
+  })
+
+  it('menolak batas konfigurasi server dan publik yang tidak valid', () => {
+    expect(() =>
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        AI_MAX_OUTPUT_TOKENS: '4000',
+        AI_BATCH_OUTPUT_TOKENS: '2000'
+      })
+    ).toThrow()
+    expect(() =>
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        AI_MAX_PRICE_CHANGE_PERCENT: '150'
+      })
+    ).toThrow()
+    expect(() =>
+      parsePublicEnv({
+        NEXT_PUBLIC_PULSE_FAST_MS: '40000',
+        NEXT_PUBLIC_PULSE_NORMAL_MS: '20000'
+      })
+    ).toThrow()
+    expect(mbToBytes(2)).toBe(2 * 1024 * 1024)
+    expect(formatDurationLabelId(86400)).toBe('24 jam')
+    expect(formatDurationLabelId(14400)).toBe('4 jam')
+    expect(formatDurationLabelId(600)).toBe('10 menit')
+    expect(formatDurationLabelId(45)).toBe('45 detik')
+  })
+
+  it('memvalidasi DEV_ALLOWED_ORIGINS dan hanya mengaktifkannya di luar produksi', () => {
+    expect(() =>
+      validateServerEnv({
+        APP_NAME: 'nadi-web',
+        DEV_ALLOWED_ORIGINS: 'not-a-url'
+      })
+    ).toThrow()
+
+    const devEnv = validateServerEnv({
+      APP_NAME: 'nadi-web',
+      NODE_ENV: 'development',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      DEV_ALLOWED_ORIGINS: 'http://192.168.111.24:3000, https://dev.example.com/path'
+    })
+    const devOrigins = resolveAllowedOrigins(devEnv, 'http://localhost:3000')
+    expect(devOrigins.has('http://localhost:3000')).toBe(true)
+    expect(devOrigins.has('http://192.168.111.24:3000')).toBe(true)
+    expect(devOrigins.has('https://dev.example.com')).toBe(true)
+
+    const prodEnv = validateServerEnv({
+      APP_NAME: 'nadi-web',
+      NODE_ENV: 'production',
+      BETTER_AUTH_SECRET: 'a'.repeat(32),
+      RESEND_API_KEY: 're_test_key',
+      BETTER_AUTH_URL: 'https://nadipos.biz.id',
+      DEV_ALLOWED_ORIGINS: 'http://192.168.111.24:3000'
+    })
+    const prodOrigins = resolveAllowedOrigins(prodEnv, 'https://nadipos.biz.id')
+    expect(prodOrigins.has('https://nadipos.biz.id')).toBe(true)
+    expect(prodOrigins.has('http://192.168.111.24:3000')).toBe(false)
   })
 })
 

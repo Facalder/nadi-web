@@ -32,6 +32,7 @@ export function buildCandidateProposals(params: {
   starterProposal: ReturnType<typeof buildStarterSeedProposalDraft>
   modelProposals: NonNullable<Awaited<ReturnType<typeof askModel>>['findings']>['proposals']
   salesDaysCount: number
+  maxPriceChangePercent?: number
 }) {
   const {
     inputs,
@@ -78,7 +79,8 @@ export function buildCandidateProposals(params: {
   }))
   const modelCandidates = acceptModelProposals(params.modelProposals, {
     products: catalog,
-    maxDiscountPercent: inputs.policy.maxDiscountPercent
+    maxDiscountPercent: inputs.policy.maxDiscountPercent,
+    maxPriceChangePercent: params.maxPriceChangePercent
   }).map((d) => ({
     ...d,
     evidence: { source: 'model' as const, confidence, dataDays: salesDaysCount, metrics: [] }

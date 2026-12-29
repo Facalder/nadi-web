@@ -7,6 +7,7 @@ import { ProductImage } from '@/components/layout/product-image'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { getPublicEnv, mbToBytes } from '@/shared/env'
 import { useUploadProductImage } from '../hooks/use-catalog'
 
 export function ProductImageField({
@@ -21,9 +22,11 @@ export function ProductImageField({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const upload = useUploadProductImage()
 
+  const maxImageMb = getPublicEnv().NEXT_PUBLIC_MAX_IMAGE_UPLOAD_MB
+
   function handleFileSelect(file: File) {
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Ukuran foto maksimal 2 MB.')
+    if (file.size > mbToBytes(maxImageMb)) {
+      toast.error(`Ukuran foto maksimal ${maxImageMb} MB.`)
       return
     }
     upload.mutate(file, { onSuccess: (result) => onChange(result.imageUrl) })
@@ -81,7 +84,7 @@ export function ProductImageField({
             onChange={(e) => onChange(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Format JPG, PNG, atau WebP (maks. 2 MB) agar kasir cepat mengenali menu.
+            Format JPG, PNG, atau WebP (maks. {maxImageMb} MB) agar kasir cepat mengenali menu.
           </p>
         </div>
       </div>

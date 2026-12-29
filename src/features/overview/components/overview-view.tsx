@@ -37,6 +37,12 @@ function useOverviewActionStatus(data: ReturnType<typeof useOverviewData>) {
   return { actionLoading, actionError, retryActions }
 }
 
+function splitLowStock(items: ReturnType<typeof useOverviewData>['products']['data']) {
+  const low = (items?.items ?? []).filter((i) => i.availableQty <= i.minStockThreshold)
+  const rawCount = low.filter((i) => i.itemType === 'raw_material').length
+  return { low, menuCount: low.length - rawCount, rawCount }
+}
+
 export function OverviewView() {
   const routes = useDashboardRoutes()
   const { openQuickAction } = useQuickActions()
@@ -51,10 +57,8 @@ export function OverviewView() {
     hasPermission(permissions, 'ai:approve_draft'),
     data.today.data?.hasBeenScanned
   )
-  const lowStockItems = useMemo(
-    () => (data.products.data?.items ?? []).filter((i) => i.availableQty <= i.minStockThreshold),
-    [data.products.data?.items]
-  )
+  const stock = useMemo(() => splitLowStock(data.products.data), [data.products.data])
+  const lowStockItems = stock.low
   const hasOpenShift = data.today.isError ? undefined : data.today.data?.hasOpenShift
   const unreadInsights = selectCurrentInsights(
     data.unreadInsights.data?.items ?? [],
@@ -106,6 +110,8 @@ export function OverviewView() {
             ? lowStockItems.length
             : (data.today.data?.lowStockCount ?? lowStockItems.length)
         }
+        lowStockMenuCount={stock.menuCount}
+        lowStockRawCount={stock.rawCount}
         canForecast={data.canForecast}
         canProducts={data.canProducts}
         canAi={data.canAi}
